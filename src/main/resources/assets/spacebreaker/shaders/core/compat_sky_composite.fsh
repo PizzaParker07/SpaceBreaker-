@@ -6,7 +6,6 @@
 uniform sampler2D Sampler0; // our sky
 uniform sampler2D Sampler1; // Distant Horizons depth
 uniform float LodFar;
-uniform vec4 ColorModulator;
 
 in vec2 screenUv;
 
@@ -17,5 +16,5 @@ void main() {
     if (abs(lod - LodFar) > 1.0e-6) {
         discard;
     }
-    fragColor = vec4(texture(Sampler0, screenUv).rgb, ColorModulator.a);
+    fragColor = vec4(texture(Sampler0, screenUv).rgb, 1.0);
 }
