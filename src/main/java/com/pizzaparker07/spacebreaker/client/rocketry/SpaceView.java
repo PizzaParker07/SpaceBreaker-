@@ -254,8 +254,19 @@ public final class SpaceView {
         // DH's own fog is tuned for standing on the ground: from the first rise of the space view it would wash the
         // LOD terrain and the sky behind it, so it stays off for the climb, the orbit and the descent
         // (over LOD terrain it stays until the ball starts to take over: without it the flat land would end in a hard
-        // edge against the sky)
-        boolean noFog = rider != null && (lodFlight ? factor() > LOD_HANDOVER_FROM : factor() > 0.02F);
+        // edge against the sky. Without a shader pack it stays on through the hand-over, and the LODs fade out in it
+        // as the ball covers them)
+        float k = factor();
+        boolean fade = rider != null && lodFlight && !com.pizzaparker07.spacebreaker.compat.client.ShaderState.shaderPackInUse();
+        boolean noFog = rider != null && (fade ? lodsHidden : lodFlight ? k > LOD_HANDOVER_FROM : k > 0.02F);
+        float fadeAmount = fade && !lodsHidden ? hide(k) : 0F;
+        if (fadeAmount != lodFade) {
+            lodFade = fadeAmount;
+            // into the colour of the high sky (deep blue going black)
+            float night = Mth.clamp((k - 0.3F) / 0.6F, 0, 1);
+            int rgb = (int) Mth.lerp(night, 8, 0) << 16 | (int) Mth.lerp(night, 16, 0) << 8 | (int) Mth.lerp(night, 52, 0);
+            com.pizzaparker07.spacebreaker.compat.client.DhCompat.fadeLods(fadeAmount, rgb);
+        }
         if (noFog != dhFogHidden) {
             dhFogHidden = noFog;
             com.pizzaparker07.spacebreaker.compat.client.DhCompat.hideFog(noFog);
@@ -263,6 +274,7 @@ public final class SpaceView {
     }
 
     private static boolean dhFogHidden;
+    private static float lodFade;
 
     /** The widest the ball below is drawn (angular radius, degrees). */
     static final float MAX_BALL_ANGLE = 76F;
