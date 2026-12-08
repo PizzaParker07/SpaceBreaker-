@@ -106,6 +106,23 @@ def wall(name, tex):
     write(f'blockstates/{name}.json', {'multipart': parts})
 
 
+def glimmer_lamp():
+    """A plain cube whose faces are always fully lit, so it glows even under shader packs that ignore _s emission."""
+    name = 'glimmer_lamp'
+    write(f'blockstates/{name}.json', {'variants': {'': {'model': b(name)}}})
+    faces = {f: {'texture': '#all', 'cullface': f} for f in ('down', 'up', 'north', 'south', 'west', 'east')}
+    write(f'models/block/{name}.json', {
+        'parent': 'minecraft:block/block',
+        'textures': {'particle': b(name), 'all': b(name)},
+        'elements': [{
+            'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces,
+            'neoforge_data': {'block_light': 15, 'sky_light': 15, 'ambient_occlusion': False},
+            'shade': False,
+        }],
+    })
+    write(f'models/item/{name}.json', {'parent': b(name)})
+
+
 def generate():
     for s in SOILS:
         soil(s)
@@ -119,7 +136,7 @@ def generate():
             wall(f'{stem}_wall', tex)
     ore('ilmenite_ore', b('mare_basalt'), 'ilmenite_ore_overlay')
     ore('kreep_ore', b('impact_breccia'), 'kreep_ore_overlay')
-    simple_block('glimmer_lamp')
+    glimmer_lamp()
     for item in ('raw_ilmenite', 'kreep_fragment', 'glimmer_shell', 'ice_core_sample'):
         generated_item(item)
     for mob in ('regolith_tick', 'elder_regolith_tick', 'dust_swimmer', 'survey_drone', 'glimmer_beetle', 'heat_siphon'):
