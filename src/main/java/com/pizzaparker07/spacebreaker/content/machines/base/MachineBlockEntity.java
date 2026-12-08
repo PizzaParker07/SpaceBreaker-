@@ -99,6 +99,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
         return tanks;
     }
 
+    public int tankCount() {
+        return tanks.size();
+    }
+
     public MachineTank tank(int i) {
         return tanks.get(i);
     }
@@ -240,8 +244,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
     // ------------------------------------------------------------------ live screen
 
     /**
-     * Machines with a live screen on their front (drawn by a block entity renderer) also send their charge, progress
-     * and status to watching clients, twice a second at most and only when what the screen shows has changed.
+     * Machines with a live screen on their front (drawn by a block entity renderer) also send their charge, progress,
+     * status and slot contents to watching clients, twice a second at most and only when what the screen shows has
+     * changed.
      */
     protected boolean liveScreen() {
         return false;
@@ -253,7 +258,12 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
     private int screenSignature() {
         int cap = Math.max(1, energy.getMaxEnergyStored());
         int bars = maxProgress > 0 ? progress * 24 / maxProgress : -1;
-        return java.util.Objects.hash(energy.getEnergyStored() * 64 / cap, bars, status);
+        int stacks = 0;
+        for (int i = 0; i < items.getSlots(); i++) {
+            ItemStack st = items.getStackInSlot(i);
+            stacks = stacks * 31 + (st.isEmpty() ? 0 : java.util.Objects.hash(st.getItem(), st.getCount()));
+        }
+        return java.util.Objects.hash(energy.getEnergyStored() * 64 / cap, bars, status, stacks);
     }
 
     private void screenSync(Level level, BlockPos pos, BlockState state) {
@@ -618,6 +628,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
             tag.putInt("progress", progress);
             tag.putInt("maxProgress", maxProgress);
             tag.putInt("status", status);
+            if (items.getSlots() > 0) {
+                tag.put("items", items.serializeNBT(registries));   // what the screen and the model show
+            }
         }
         return tag;
     }

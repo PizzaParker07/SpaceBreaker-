@@ -86,7 +86,13 @@ public class HabitatKitItem extends Item {
                     }
                     boolean corner = shellR && shellF;
                     boolean windowBand = u == 2 && !shellU && !corner && Math.abs(shellR ? f : r) <= 1;
-                    level.setBlock(at(centre, forward, r, u, f), windowBand ? window : hull, 3);
+                    // one shell face only: a wall section with its panel inwards; on the edges the plain hull
+                    int faces = (shellR ? 1 : 0) + (shellF ? 1 : 0) + (shellU ? 1 : 0);
+                    Direction right = forward.getClockWise();
+                    Direction inward = shellU ? (u == 0 ? Direction.UP : Direction.DOWN)
+                            : shellR ? (r > 0 ? right.getOpposite() : right) : (f > 0 ? forward.getOpposite() : forward);
+                    BlockState shell = faces == 1 ? RocketryModule.STATION_WALL.get().defaultBlockState().setValue(StationWallBlock.FACING, inward) : hull;
+                    level.setBlock(at(centre, forward, r, u, f), windowBand ? window : shell, 3);
                 }
             }
         }

@@ -334,7 +334,7 @@ public final class ResearchTree {
                 .unlocks("launch_pad", "flame_trench", "service_tower", "crew_access_arm", "fuel_umbilical", "launch_control_console")
                 .en("Launch Infrastructure", "Pad, flame trench and service tower: a safe place to light a rocket.")
                 .tr("Fırlatma Altyapısı", "Rampa, alev kanalı ve servis kulesi: bir roketi ateşlemek için güvenli bir yer.");
-        t("pressurised_modules", CONSTRUCTION, 1).req("metal_pressing").icon("spacebreaker:station_hull").unlocks("station_hull", "station_window")
+        t("pressurised_modules", CONSTRUCTION, 1).req("metal_pressing").icon("spacebreaker:station_hull").unlocks("station_hull", "station_wall", "station_window")
                 .samples(EARTH)
                 .en("Pressurised Modules", "Sealed aluminium hulls, windows and doors that hold an atmosphere.")
                 .tr("Basınçlı Modüller", "Atmosferi içinde tutan sızdırmaz alüminyum gövdeler, pencereler ve kapılar.");

@@ -46,6 +46,7 @@ final class RocketryLang {
                 "Yanarken radyasyon yayar: motordan uzak dur. Soğukken güvenlidir; mürettebat gölge kalkanının arkasında kalır");
         l.item(RocketryModule.CREW_CAPSULE_LARGE, "Crew Capsule (3 seats)", "Mürettebat Kapsülü (3 kişilik)");
         l.block(RocketryModule.STATION_HULL, "Station Hull", "İstasyon Gövdesi");
+        l.block(RocketryModule.STATION_WALL, "Station Wall Panel", "İstasyon İç Duvar Paneli");
         l.block(RocketryModule.STATION_WINDOW, "Station Window", "İstasyon Penceresi");
         l.block(RocketryModule.DOCKING_PORT, "Docking Port", "Yanaşma Portu");
         l.item(RocketryModule.STATION_KIT, "Station Construction Kit", "İstasyon Kurulum Kiti");

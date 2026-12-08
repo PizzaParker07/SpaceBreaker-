@@ -108,7 +108,7 @@ the parts reach one block to the viewer's left, one block back and one block up
   - Top: a lattice girder bridge with a crane trolley, and a beacon.
 - **Running:** the flank impellers spin, bubbles rise in all four cells (twice as many on the hydrogen half), the
   crane travels along the bridge and the lens chase runs.
-- **Screen:** the electrolyzer's 12 × 6 layout drawn twice as large (`ElectrolyzerRenderer.PLANT`), headed
+- **Screen:** the electrolyzer's 12 × 6 layout drawn twice as large (`FlagshipCanvas.PLANT`), headed
   "SB-02 ELECTROLYSIS PLANT x4". The flanks are painted "SB-02" with "H2 OUT" / "O2 OUT".
 - **Balance:**
   - Four recipe steps per tick, so four times the output for the same FE per mB.
@@ -119,6 +119,17 @@ the parts reach one block to the viewer's left, one block back and one block up
 - **Recipe:** four electrolyzers, aluminium-lithium plates, steel plates and an advanced circuit.
 - **Item:** the item shows the electrolyzer's JSON model.
 
+## The station solar array (tools/models/modules/geo_solar_array.py)
+
+The `solar_array` tracker is a GeckoLib model in the same look:
+
+- **Pedestal:** a bolted flange, a braced mast and a white drive box with bearings and a cyan lamp.
+- **Wing:** three modules of deep blue cells with thin silver busbars (`solar_cells` material) in aluminium frames,
+  on an octagonal torque tube with flanges. Cross rails, struts and hinge knuckles join the modules.
+- **Tracking:** the `wing` bone turns to the tracker's tilt every frame (`SolarArrayGeoRenderer`; the same slewing
+  as the single tracker). It was checked side by side with the single tracker: both face the morning sun.
+- **Dust:** the dust film lies on the cells as before.
+
 ## Live parts
 
 - **Animations** (GeckoLib, `ElectrolyzerBlockEntity#registerControllers`), on three controllers:
@@ -126,9 +137,9 @@ the parts reach one block to the viewer's left, one block back and one block up
     pump runs down.
   - `lights`: an amber chase while running, all lenses blinking amber without power, red when an outlet is full.
   - `beacon`: a slow blink on the antenna.
-- **Live values** (`ElectrolyzerGeoModel`): the water level follows the input tank. Only the light set for the
+- **Live values** (`FlagshipGeoModel`): the water level follows the input tank. Only the light set for the
   current state is shown.
-- **Screen** (`ElectrolyzerRenderer`, drawn over the model; 12 × 6 px, readable from 2–3 blocks): the unit's name,
+- **Screen** (`FlagshipCanvas`, drawn over the model; 12 × 6 px, readable from 2–3 blocks): the unit's name,
   a status light, level bars (H2O / H2 / O2), a charge graph over the last 20 s and the batch progress. It is
   full-bright, so it glows under shader packs.
 - **Paint**: "SB-01" and "H2 OUT" / "O2 OUT" stencilled on the flanks. The paint takes the world light, so it is not
@@ -146,15 +157,64 @@ the parts reach one block to the viewer's left, one block back and one block up
 - Slim cyan-edged gauges, a segmented energy column, and the formula under each tank.
 - The numbers stay in the tooltips. Slot and gauge positions come from `MachineLayout.tidy()` as before.
 
+## The jaw crusher (tools/models/modules/geo_crusher.py)
+
+The first item machine in the style, and the first built on the shared rollout parts.
+
+- **Build:** the plinth, an instrument cabinet across the front (screen and a five-lens rail), the discharge chute
+  under it, two white cheek plates, the swing jaw hanging from the eccentric shaft, the fixed jaw (ridged manganese
+  steel, material `jaw`) at the back, a stepped feed hopper with a hazard rim, a spoked flywheel on each end of the
+  shaft, and the drive motor at the back with the beacon whip.
+- **Animation:** one turn every 0.6 s. The flywheels turn over the top, the jaw rocks 5° once a turn, the ore lumps
+  in the hopper (`feed`, material `rock`) jostle, and grit (`dust`) falls out of the chute.
+- **Live values:** `feed` shows while the input slot holds something, `dust` only while it runs.
+- **Screen** (`FlagshipCanvas.CRUSHER`, kind `ITEMS`): the input and the main output drawn as items in two boxes, the
+  by-product small in the output's corner, a chevron arrow lighting up with the batch, the charge graph, the progress
+  bar and the status light. For this the update tag of a live-screen machine also carries its slots (only when the
+  screen signature, which now includes the slot contents, changes; twice a second at most).
+- **GUI:** item machines draw three chevrons as the progress glyph and a process line from the inputs to the outputs.
+
+## The arc furnace (tools/models/modules/geo_arc_furnace.py)
+
+- **Build:** the plinth and the front cabinet (screen, five-lens rail; SB-04 on its sides). Behind it, the furnace
+  is built from octagonal prisms (`parts.octagon`, made exactly from four slabs):
+  - a dark steel hearth;
+  - a shell of white water-cooled panels with two orange cooling rings;
+  - a dark roof ring with a refractory brick centre (material `refractory`).
+- **Electrodes and mast:** three graphite electrodes (material `electrode`) go through the roof in a triangle. Each
+  hangs in a copper clamp (material `copper`) on its own arm to the mast at the back, which carries the beacon. The
+  fume elbow comes off the roof's fourth port, and the tapping spout sits on the left flank.
+- **Animation:** one 0.8 s cycle. The regulator hunts each electrode up and down on its own phase. The arcs at the
+  roof ports (`arc_k`, material `molten`, emissive) flicker.
+- **Live values:** `arc`, which holds the port glows and the melt in the spout, shows only while it runs.
+- **Screen** (`FlagshipCanvas.ARC_FURNACE`, kind `ITEMS`): it shows the first filled input of the three.
+
+## The hydraulic press (tools/models/modules/geo_press.py)
+
+- **Build:** the plinth and a white bed with a hazard edge, a steel bolster and the lower die. Four chrome columns
+  rise from the bed, with hazard sleeves on the front pair. The ram slide rides on guide bushings and carries the
+  upper die and the piston rod. The crown carries the screen and the six-lens rail on its front face. On top sits
+  the hydraulic cylinder with a pressure gauge, and its hoses run down the back to the power unit.
+- **Animation:** one stroke every 1.5 s. The ram waits, comes down 1.75 px onto the blank, dwells and returns. The
+  blank (`feed`) squashes at the hit.
+- **Live values:** `feed` shows while the input slot holds something.
+- **Screen** (`FlagshipCanvas.PRESS`, kind `ITEMS`): the old `PressRenderer` and its `press_ram` model are gone;
+  the JSON block model remains for the item and particles.
+
 ## Rolling it out
+
+The shared parts do most of it. `ProcessingMachineBlockEntity` is a `GeoBlockEntity` with the three controllers
+(machine: `working` / `idle`; lights: `lights_working` / `lights_no_power` / `lights_fault` / `lights_off`; `beacon`)
+for every machine whose id is in `MachinesModule.ANIMATED_MODELS`, and sends the live-screen fields for them.
+`FlagshipGeoModel`, `FlagshipGeoRenderer` and `FlagshipCanvas` draw any of them; bones a model lacks are skipped.
 
 Per machine:
 
-1. A `geo_<id>.py` module using `sbgeo` and the standard materials.
-2. `GeoBlockEntity` with its controllers, a `DefaultedBlockGeoModel` for its live bones, and a `GeoBlockRenderer`
-   with the glow layer and its screen canvas (reuse `ElectrolyzerRenderer.Quads`).
-3. `liveScreen()` on the block entity.
-4. Its id in `ANIMATED_MODELS`.
-5. Its schematic in `FlagshipScreenStyle`.
+1. A `geo_<id>.py` module using `sbgeo`, the standard materials, `parts.screen_bezel` (screen trim, light rail with
+   its lens bones, handles) and `parts.flagship_animations` (the animation set above, given the `working` tracks).
+2. Its id in `ANIMATED_MODELS`.
+3. A `FlagshipCanvas.Layout` (screen opening, flank paint, screen kind) and a `FlagshipGeoRenderer` factory,
+   registered in `IndustryClient`.
+4. If its GUI needs more than the generic process line, its schematic in `FlagshipScreenStyle`.
 
 Add a flagship showcase shot for each one, with and without shaders, plus a frame sequence.

@@ -197,6 +197,109 @@ def steel_frame(c):
             c.cv[x, y] = WHITE[3] if k == 0 else WHITE[0] if k == n - 1 else WHITE[2]
 
 
+SOLAR = [(14, 26, 62), (22, 38, 86), (32, 52, 108), (54, 78, 140)]     # cell blue, dark to light
+SILVER = (196, 204, 214)
+BACKSHEET = (226, 229, 233)
+CELL_GAP = (12, 18, 40)
+
+
+def solar_cells(c):
+    """Photovoltaic cells: deep blue squares two model pixels across with clipped corners and dark gaps between them,
+    two thin silver busbars across each cell, a soft sheen across the glass towards one corner."""
+    cell = max(4, c.px(2))
+    for y in range(c.h):
+        for x in range(c.w):
+            cx, cy = x % cell, y % cell
+            if cx == 0 or cy == 0:
+                c.cv[x, y] = CELL_GAP
+                continue
+            corner = (cx in (1, cell - 1)) and (cy in (1, cell - 1))
+            if corner:
+                c.cv[x, y] = CELL_GAP
+                continue
+            if cx in (cell // 3, 2 * cell // 3):
+                c.cv[x, y] = SILVER
+                continue
+            sheen = (x / max(1, c.w) + y / max(1, c.h)) / 2
+            base = SOLAR[1] if cy % 2 else SOLAR[0]
+            if sheen > 0.72:
+                base = SOLAR[2] if cy % 2 else SOLAR[1]
+            c.cv[x, y] = base
+    # every few cells a faint highlight streak (the glass catching the sky)
+    for y in range(c.h):
+        for x in range(c.w):
+            if (x - y) % (cell * 5) == 0 and c.cv[x, y][:3] in (SOLAR[0], SOLAR[1]):
+                c.cv[x, y] = SOLAR[3]
+
+
+ROCK = [(74, 70, 66), (98, 93, 86), (122, 116, 106), (150, 143, 132)]
+JAW = [(40, 44, 50), (66, 72, 80), (104, 112, 122)]
+
+
+def rock(c):
+    """Broken ore: grey-brown lumps, a darker crack network and lit facets."""
+    n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(2), 1.0), (c.px(1), 0.5)], grain=0.08)
+    for y in range(c.h):
+        for x in range(c.w):
+            v = n[y][x]
+            c.cv[x, y] = ROCK[0] if v < 0.22 else ROCK[1] if v < 0.5 else ROCK[2] if v < 0.82 else ROCK[3]
+
+
+def jaw(c):
+    """Manganese-steel jaw plate: dark steel with horizontal teeth, each a lit ridge over a shadowed groove."""
+    pitch = max(3, c.px(1))
+    for y in range(c.h):
+        k = y % pitch
+        col = JAW[2] if k == 0 else JAW[0] if k == pitch - 1 else JAW[1]
+        for x in range(c.w):
+            c.cv[x, y] = col
+
+
+ELECTRODE = [(34, 36, 40), (52, 55, 60), (72, 76, 82)]
+MOLTEN = [(200, 70, 16), (240, 120, 24), (255, 176, 48), (255, 232, 150)]
+COPPER = [(120, 62, 34), (170, 94, 52), (212, 132, 80), (240, 178, 128)]
+REFRACTORY = [(150, 132, 112), (176, 158, 136), (198, 182, 160)]
+
+
+def electrode(c):
+    """Graphite electrode column: matt dark grey with a lit edge and a threaded joint band every four model px."""
+    band = max(1, c.px(4))
+    for y in range(c.h):
+        joint = band > 2 and y % band in (0, 1)
+        for x in range(c.w):
+            col = ELECTRODE[0] if joint else ELECTRODE[2] if x == 0 else ELECTRODE[1]
+            c.cv[x, y] = col
+
+
+def molten(c):
+    """White-hot to orange glow (arc, molten metal), all of it emissive."""
+    n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(2), 1.0), (c.px(1), 0.4)], grain=0.06)
+    for y in range(c.h):
+        for x in range(c.w):
+            v = n[y][x]
+            c.cv[x, y] = MOLTEN[0] if v < 0.3 else MOLTEN[1] if v < 0.6 else MOLTEN[2] if v < 0.85 else MOLTEN[3]
+            c.glow[x, y] = c.cv[x, y]
+
+
+def copper(c):
+    """Bus bar copper: warm metal with a lit top row and a darker bottom row."""
+    for y in range(c.h):
+        for x in range(c.w):
+            c.cv[x, y] = COPPER[3] if y == 0 else COPPER[0] if y == c.h - 1 else COPPER[2] if (x + y) % 7 else COPPER[1]
+
+
+def refractory(c):
+    """Refractory brick: pale fired clay in a running bond, dark mortar joints a model pixel apart."""
+    bh = max(2, c.px(1))
+    bw = bh * 2
+    for y in range(c.h):
+        row = y // bh
+        for x in range(c.w):
+            xx = x + (bw // 2 if row % 2 else 0)
+            joint = y % bh == 0 or xx % bw == 0
+            c.cv[x, y] = REFRACTORY[0] if joint else REFRACTORY[2] if (xx // bw + row) % 3 else REFRACTORY[1]
+
+
 def standard(m):
     """Registers the flagship materials on a sbgeo.Model, with their LabPBR values."""
     m.material('panel', panel(), smooth=150, f0=25)
@@ -219,3 +322,10 @@ def standard(m):
         m.material('lens_' + colour, lens(colour), smooth=220, f0=30)
     m.material('steel_dark', solid((62, 68, 76)), smooth=180, f0=230)
     m.material('steel_frame', steel_frame, smooth=140, f0=25)
+    m.material('solar_cells', solar_cells, smooth=235, f0=40)
+    m.material('rock', rock, smooth=30, f0=10, porosity=50)
+    m.material('jaw', jaw, smooth=150, f0=230)
+    m.material('electrode', electrode, smooth=60, f0=20)
+    m.material('molten', molten, smooth=200, f0=20)
+    m.material('copper', copper, smooth=190, f0=234)
+    m.material('refractory', refractory, smooth=40, f0=12, porosity=40)

@@ -130,9 +130,9 @@ public final class JupiterData {
     }
 
     public static LineaeFeature.Config europaLineae() {
-        // wider, more numerous reddish-brown lineae: Europa's signature, readable from up high
+        // wider, more numerous reddish-brown lineae with broad stained margins (the "triple bands"): Europa's signature
         return new LineaeFeature.Config(s(STAINED_ICE), Optional.of(s(EUROPAN_ICE)), 560, 0.045, 2.0, 3, Optional.of(s(REFROZEN_BRINE)),
-                950, 0.62, 0, -70, "any");
+                950, 0.62, 0, -70, "any", 3.4);
     }
 
     public static TerrainProfile ioProfile() {
@@ -150,7 +150,8 @@ public final class JupiterData {
 
     public static LakeFeature.Config ioPaterae() {
         return new LakeFeature.Config(Blocks.LAVA.defaultBlockState(), Optional.of(s(IONIAN_BASALT.base())), Optional.of(s(IONIAN_BASALT.base())),
-                300, 0.45, 9, 36, 4, 0);
+                300, 0.45, 9, 36, 4, 0, Optional.of(new LakeFeature.Crust(s(IO_LAVA_CRUST), s(IONIAN_BASALT.base()),
+                9, 0.05, 0.95, 0.08, 0.035)));
     }
 
     public static VentFeature.Config ioPlumes() {

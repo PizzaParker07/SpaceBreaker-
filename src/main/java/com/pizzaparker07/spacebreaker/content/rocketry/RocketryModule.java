@@ -154,6 +154,8 @@ public final class RocketryModule implements SbModule {
 
     /** Pressurised hull panel: a full block, so rooms built of it hold air (oxygen distributor). */
     public static final DeferredBlock<net.minecraft.world.level.block.Block> STATION_HULL = BLOCKS.registerSimpleBlock("station_hull", hull());
+    /** The inside face of a module: light panels with handholds and a cable run (the hull keeps foil and rails outside). */
+    public static final DeferredBlock<com.pizzaparker07.spacebreaker.content.rocketry.station.StationWallBlock> STATION_WALL = BLOCKS.registerBlock("station_wall", com.pizzaparker07.spacebreaker.content.rocketry.station.StationWallBlock::new, hull());
     /** Hull window: see out, air stays in. */
     public static final DeferredBlock<net.minecraft.world.level.block.TransparentBlock> STATION_WINDOW = BLOCKS.registerBlock("station_window",
             net.minecraft.world.level.block.TransparentBlock::new, hull().noOcclusion().isViewBlocking((s, l, p) -> false).isSuffocating((s, l, p) -> false));
@@ -172,6 +174,7 @@ public final class RocketryModule implements SbModule {
     public static final DeferredItem<BlockItem> STATION_HATCH_ITEM = ITEMS.registerSimpleBlockItem(STATION_HATCH);
     public static final DeferredItem<BlockItem> STATION_CORE_ITEM = ITEMS.registerSimpleBlockItem(STATION_CORE);
     public static final DeferredItem<BlockItem> STATION_HULL_ITEM = ITEMS.registerSimpleBlockItem(STATION_HULL);
+    public static final DeferredItem<BlockItem> STATION_WALL_ITEM = ITEMS.registerSimpleBlockItem(STATION_WALL);
     public static final DeferredItem<BlockItem> STATION_WINDOW_ITEM = ITEMS.registerSimpleBlockItem(STATION_WINDOW);
     public static final DeferredItem<BlockItem> DOCKING_PORT_ITEM = ITEMS.registerSimpleBlockItem(DOCKING_PORT);
     public static final DeferredItem<com.pizzaparker07.spacebreaker.content.rocketry.station.StationKitItem> STATION_KIT = ITEMS.registerItem(
@@ -220,6 +223,10 @@ public final class RocketryModule implements SbModule {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlockEntity>> WARNING_LIGHT_BE =
             BLOCK_ENTITIES.register("warning_light", () -> BlockEntityType.Builder.of(
                     com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlockEntity::new, WARNING_LIGHT.get()).build(null));
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.ServiceTowerBlockEntity>> SERVICE_TOWER_BE =
+            BLOCK_ENTITIES.register("service_tower", () -> BlockEntityType.Builder.of(
+                    com.pizzaparker07.spacebreaker.content.rocketry.pad.ServiceTowerBlockEntity::new, SERVICE_TOWER.get()).build(null));
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity>> TRENCH_BE =
             BLOCK_ENTITIES.register("flame_trench", () -> BlockEntityType.Builder.of(
@@ -325,7 +332,7 @@ public final class RocketryModule implements SbModule {
                 .add(CREW_ARM_ITEM).add(FUEL_UMBILICAL_ITEM).add(LAUNCH_CONSOLE_ITEM);
         PARTS.forEach(SbTabs.SPACEFLIGHT::add);
         SbTabs.SPACEFLIGHT.add(MULTI_LAYER_INSULATION);
-        SbTabs.SPACEFLIGHT.add(STATION_KIT).add(HABITAT_KIT).add(STATION_HULL_ITEM).add(STATION_WINDOW_ITEM).add(DOCKING_PORT_ITEM).add(STATION_HATCH_ITEM).add(STATION_CORE_ITEM).add(SHIPYARD_CONSOLE_ITEM)
+        SbTabs.SPACEFLIGHT.add(STATION_KIT).add(HABITAT_KIT).add(STATION_HULL_ITEM).add(STATION_WALL_ITEM).add(STATION_WINDOW_ITEM).add(DOCKING_PORT_ITEM).add(STATION_HATCH_ITEM).add(STATION_CORE_ITEM).add(SHIPYARD_CONSOLE_ITEM)
                 .add(STATION_BUNK_ITEM).add(FUEL_DEPOT_ITEM).add(LANDING_BEACON_ITEM);
         SbTabs.SPACEFLIGHT.addStack(RocketryModule::exampleRocket);
         SbTabs.SPACEFLIGHT.addStack(() -> com.pizzaparker07.spacebreaker.content.rocketry.item.RocketItem.of(LUNAR_SHUTTLE));
@@ -417,6 +424,7 @@ public final class RocketryModule implements SbModule {
         loot.self(FUEL_UMBILICAL.get());
         loot.self(LAUNCH_CONSOLE.get());
         loot.self(STATION_HULL.get());
+        loot.self(STATION_WALL.get());
         loot.self(STATION_WINDOW.get());
         loot.self(DOCKING_PORT.get());
         loot.self(STATION_HATCH.get());
@@ -448,9 +456,9 @@ public final class RocketryModule implements SbModule {
     @Override
     public void addTags(SbTags tags) {
         tags.block(BlockTags.MINEABLE_WITH_PICKAXE, ROCKET_ASSEMBLER.get(), LAUNCH_PAD.get(), FLAME_TRENCH.get(), SERVICE_TOWER.get(),
-                CREW_ARM.get(), FUEL_UMBILICAL.get(), LAUNCH_CONSOLE.get(), STATION_HULL.get(), STATION_WINDOW.get(), DOCKING_PORT.get(), FUEL_DEPOT.get(), LANDING_BEACON.get(), WARNING_LIGHT.get(),
+                CREW_ARM.get(), FUEL_UMBILICAL.get(), LAUNCH_CONSOLE.get(), STATION_HULL.get(), STATION_WALL.get(), STATION_WINDOW.get(), DOCKING_PORT.get(), FUEL_DEPOT.get(), LANDING_BEACON.get(), WARNING_LIGHT.get(),
                 STATION_HATCH.get(), STATION_CORE.get(), SHIPYARD_CONSOLE.get());
-        tags.block(com.pizzaparker07.spacebreaker.content.suit.SuitModule.AIRTIGHT, STATION_HATCH.get(), STATION_CORE.get(), SHIPYARD_CONSOLE.get());
+        tags.block(com.pizzaparker07.spacebreaker.content.suit.SuitModule.AIRTIGHT, STATION_HATCH.get(), STATION_CORE.get(), SHIPYARD_CONSOLE.get(), STATION_WALL.get());
         tags.block(BlockTags.NEEDS_STONE_TOOL, LAUNCH_PAD.get(), FLAME_TRENCH.get(), SERVICE_TOWER.get());
         // base blocks: mined with a pickaxe; stairs, slabs and walls tagged as such; the grate lets air through
         tags.block(BlockTags.MINEABLE_WITH_PICKAXE, com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.all());

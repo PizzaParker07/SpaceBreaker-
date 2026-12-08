@@ -32,6 +32,12 @@ public class SolarArrayBlock extends SolarPanelBlock {
         return CODEC;
     }
 
+    /** Drawn by its GeckoLib renderer (geo/block/solar_array.geo.json); the block model stays for item and particles. */
+    @Override
+    protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
     @Override
     public int peak() {
         return PEAK_OUTPUT;

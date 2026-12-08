@@ -9,6 +9,7 @@
   ],
   "unlocks": [
     "spacebreaker:station_hull",
+    "spacebreaker:station_wall",
     "spacebreaker:station_window"
   ]
 }

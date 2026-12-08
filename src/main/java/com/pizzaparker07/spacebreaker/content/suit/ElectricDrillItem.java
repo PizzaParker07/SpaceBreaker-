@@ -24,7 +24,36 @@ import java.util.List;
  * is barely better than a fist. Holds {@link #CAPACITY} FE; charge it in the Suit Maintenance Station or any
  * FE item charger (standard item energy capability).
  */
-public class ElectricDrillItem extends DiggerItem {
+public class ElectricDrillItem extends DiggerItem implements software.bernie.geckolib.animatable.GeoItem {
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+
+    /** Drawn as its GeckoLib model (client/suit/ToolGeoRenderer). */
+    @Override
+    public void createGeoRenderer(java.util.function.Consumer<software.bernie.geckolib.animatable.client.GeoRenderProvider> consumer) {
+        consumer.accept(new software.bernie.geckolib.animatable.client.GeoRenderProvider() {
+            private net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer renderer;
+
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getGeoItemRenderer() {
+                if (renderer == null) {
+                    renderer = com.pizzaparker07.spacebreaker.client.suit.ToolGeoRenderer.drill();
+                }
+                return renderer;
+            }
+        });
+    }
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+        // no keyframed animation: the moving parts follow the game state (ToolGeoRenderer)
+    }
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
+
     public static final int CAPACITY = 100_000;
     public static final int FE_PER_BLOCK = 100;
     public static final int MAX_TRANSFER = 1000;

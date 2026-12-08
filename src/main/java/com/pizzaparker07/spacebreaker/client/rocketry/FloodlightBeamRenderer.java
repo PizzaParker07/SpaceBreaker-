@@ -21,7 +21,7 @@ import org.joml.Matrix4f;
  * The beam of a floodlight in dusky air: a soft cone of light from the lens, only where there is air to scatter it
  * (none on an airless world) and only as the daylight goes. It fades with distance and is not drawn beyond
  * {@link #VIEW} blocks, so a yard full of floodlights stays cheap. Drawn with the beacon beam render type (translucent,
- * full bright, no depth write), late under a shader pack.
+ * full bright, no depth write), after the shader pack's frame when one is in use.
  */
 public class FloodlightBeamRenderer implements BlockEntityRenderer<FloodlightBlockEntity> {
     private static final ResourceLocation BEAM = com.pizzaparker07.spacebreaker.Spacebreaker.id("textures/entity/floodlight_beam.png");
@@ -54,7 +54,7 @@ public class FloodlightBeamRenderer implements BlockEntityRenderer<FloodlightBlo
         pose.mulPose(facing.getRotation());
         pose.translate(0, 6 / 16F - 0.5, 0);
         int alpha = (int) (a * 64);
-        com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers, (p, b) -> {
+        com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawAfterPack(pose, buffers, (p, b) -> {
             VertexConsumer vc = b.getBuffer(RenderType.beaconBeam(BEAM, true));
             Matrix4f m = p.last().pose();
             float r0 = 0.36F, r1 = 2.6F;
