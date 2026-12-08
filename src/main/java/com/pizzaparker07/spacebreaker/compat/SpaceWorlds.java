@@ -55,6 +55,9 @@ public final class SpaceWorlds {
         if (com.pizzaparker07.spacebreaker.content.rocketry.nav.Location.Orbits.SHARED.equals(dimension)) {
             return Kind.ORBIT; // the orbit space shared by every body without an orbit world of its own (Mars, ...)
         }
+        if (com.pizzaparker07.spacebreaker.content.spaceflight.SpaceScene.EARTH_MOON.equals(dimension)) {
+            return Kind.ORBIT; // the Earth-Moon travel scene: open space with our own sky, like an orbit world
+        }
         Optional<CelestialBody> body = Bodies.forDimension(access, dimension);
         return body.map(b -> classify(b, dimension)).orElse(Kind.VANILLA);
     }
