@@ -1,6 +1,7 @@
 package com.pizzaparker07.spacebreaker.compat.client;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
+import com.pizzaparker07.spacebreaker.compat.AsyncProbe;
 import com.pizzaparker07.spacebreaker.compat.Compat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -50,10 +51,9 @@ public final class DhCompat {
     private static boolean reported;
     private static int cachedReach;
     private static int cachedCurvature;
-    private static long columnAt;
     private static Object columnLevel;
-    private static int columnX = Integer.MIN_VALUE, columnZ = Integer.MIN_VALUE;
-    private static boolean columnFound;
+    private static final AsyncProbe PROBE = new AsyncProbe("Spacebreaker DH column probe", 1_000_000_000L, 3_000_000_000L,
+            why -> Spacebreaker.LOGGER.warn("Distant Horizons' terrain query stopped answering ({}); LOD-aware effects carry on without it", why));
 
     private DhCompat() {
     }
@@ -179,20 +179,23 @@ public final class DhCompat {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        long now = System.nanoTime();
-        int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (now - columnAt < 1_000_000_000L && mc.level == columnLevel
-                && Math.abs(bx - columnX) < 16 && Math.abs(bz - columnZ) < 16) {
-            return columnFound;
-        }
         if (mc.level != columnLevel) {
-            dropColumnCache(); // the cached LOD data belongs to the world just left
+            // another world: forget the answers, close the cache on the probe's own thread
+            PROBE.reset(DhCompat::dropColumnCache);
+            columnLevel = mc.level;
         }
-        columnAt = now;
-        columnLevel = mc.level;
-        columnX = bx;
-        columnZ = bz;
-        columnFound = false;
+        if (mc.level == null) {
+            return false;
+        }
+        int bx = Mth.floor(x), bz = Mth.floor(z);
+        String dimension = mc.level.dimension().location().getPath();
+        // never on this thread: DH waits on a future inside the query, which froze the game on the render thread
+        return PROBE.get(AsyncProbe.key(bx >> 4, bz >> 4), () -> queryColumn(bx, bz, dimension));
+    }
+
+    /** One column query, on the probe's thread only. */
+    private static boolean queryColumn(int bx, int bz, String dimension) {
+        boolean columnFound = false;
         try {
             Object proxy = worldProxy.get(null);
             Object repo = terrainRepo.get(null);
@@ -215,8 +218,8 @@ public final class DhCompat {
             } catch (java.lang.reflect.InvocationTargetException e) {
                 note("col-sp", "lodUnder: getSinglePlayerLevel threw " + e.getCause());
             }
-            if (levelsNamed != null && mc.level != null) {
-                Object named = levelsNamed.invoke(proxy, mc.level.dimension().location().getPath());
+            if (levelsNamed != null) {
+                Object named = levelsNamed.invoke(proxy, dimension);
                 if (named instanceof Iterable<?> it) {
                     for (Object l : it) {
                         if (l != null && !levels.contains(l)) {
@@ -226,7 +229,7 @@ public final class DhCompat {
                 }
             }
             if (levels.isEmpty()) {
-                note("col-nolevel", "lodUnder: DH has no level wrapper for " + (mc.level == null ? "?" : mc.level.dimension().location()));
+                note("col-nolevel", "lodUnder: DH has no level wrapper for " + dimension);
                 return false;
             }
             for (int i = 0; i < levels.size(); i++) {
@@ -361,7 +364,7 @@ public final class DhCompat {
     /** Lifts every override (on logout): an override must not outlive the world. */
     public static void reset() {
         hideLods(false);
-        dropColumnCache();
+        PROBE.reset(DhCompat::dropColumnCache);
         columnLevel = null;
         if (loader != null) {
             DhFogGate.fade = 0F; // DH's classes are there (the gate class extends one of them)
