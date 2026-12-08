@@ -603,7 +603,7 @@ final class RocketryScenario implements ShowcaseScenario {
         s.add(new Shot("37_orbit_night", 6000, 0, 0, 0, 0F, 0F, true, fp, 160, p -> orbitPanelShot(p, true), null));
         s.add(new Shot("38_orbit_day", 6000, 0, 0, 0, 0F, 0F, true, fp, 160, p -> orbitPanelShot(p, false), null));
         // the Earth below from orbit at points round the orbit: day, dusk on the terminator, and the night side
-        for (float phase : new float[]{0.30F, 0.38F, 0.44F, 0.5F}) {
+        for (float phase : new float[]{0.16F, 0.22F, 0.27F, 0.5F}) {
             s.add(new Shot(String.format(java.util.Locale.ROOT, "38_earth_phase_%02d", Math.round(phase * 100)), 6000, 0, 0, 0, 0F, 0F, true, fp, 80,
                     p -> earthPhaseShot(p, phase), null));
         }

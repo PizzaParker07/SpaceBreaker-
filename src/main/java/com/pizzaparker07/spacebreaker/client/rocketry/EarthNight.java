@@ -154,7 +154,6 @@ final class EarthNight {
         // town lights on the night side
         List<Vector3f> list = towns();
         if (list != null) {
-            float size = radius * 0.0045F;
             for (Vector3f t : list) {
                 rot.transform(t, n);
                 float night = Mth.clamp((-n.dot(s) - 0.03F) / 0.12F, 0F, 1F);
@@ -170,6 +169,8 @@ final class EarthNight {
                 if (right.lengthSquared() < 1e-6F) {
                     right.set(1, 0, 0);
                 }
+                // a fixed size on screen (a few pixels), however close the ground is
+                float size = p.length() * 0.0042F;
                 right.normalize(size);
                 up.set(right).cross(p).normalize(size);
                 quad(bb, modelView, p, right, up, TOWN_RGB, night * 0.9F * alpha);
