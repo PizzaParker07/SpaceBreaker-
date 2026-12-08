@@ -45,7 +45,7 @@ public final class SpaceView {
 
     /**
      * Switches to take parts of this view out one at a time, for tracking a clash with another mod's renderer:
-     * -Dspacebreaker.spaceView.off=fog,fogColour,gradient,stars,ball,overTerrain (any of them, comma separated), or the
+     * -Dspacebreaker.spaceView.off=fog,fogColour,gradient,stars,ball,overTerrain,night (any of them, comma separated), or the
      * environment variable SB_SPACEVIEW_OFF.
      */
     private static final java.util.Set<String> OFF = java.util.Set.of(System.getProperty("spacebreaker.spaceView.off",
