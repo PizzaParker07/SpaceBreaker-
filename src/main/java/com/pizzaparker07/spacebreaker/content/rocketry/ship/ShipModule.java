@@ -52,6 +52,30 @@ public record ShipModule(String id, Slot slot, float length, float radius) {
     public static final ShipModule BODY_FIGHTER = add("body_fighter", Slot.TANK, 3.5F, 1.15F);
     public static final ShipModule ENGINE_TWIN_BOX = add("engine_twin_box", Slot.ENGINE, 2.75F, 0.9F);
     public static final ShipModule WINGS_DELTA = add("wings_delta", Slot.WINGS, 3F, 0.4F);
+    public static final ShipModule NOSE_SENSOR = add("nose_sensor", Slot.NOSE, 5.25F, 1.2F);
+    public static final ShipModule NOSE_COMMAND = add("nose_command", Slot.NOSE, 2.875F, 1.3F);
+    public static final ShipModule BODY_EXPLORER = add("body_explorer", Slot.TANK, 5F, 1.15F);
+    public static final ShipModule BODY_CARGO = add("body_cargo", Slot.CARGO, 4F, 1.0F);
+    public static final ShipModule ENGINE_QUAD_BOX = add("engine_quad_box", Slot.ENGINE, 3F, 1.3F);
+    public static final ShipModule ENGINE_SINGLE_BOX = add("engine_single_box", Slot.ENGINE, 2.75F, 0.9F);
+    public static final ShipModule ENGINE_BELL_SHROUD = add("engine_bell_shroud", Slot.ENGINE, 3F, 0.9F);
+    public static final ShipModule WINGS_FORWARD = add("wings_forward", Slot.WINGS, 3.625F, 0.4F);
+
+    /** The two looks a craft can be built in. */
+    public enum Line {
+        /** Round sections: capsules, cylinder and sphere tanks, bell engines. */
+        CIVIL,
+        /** Flat chamfered sections: wedge noses, armoured housings, wings. */
+        MILITARY
+    }
+
+    /** Which line this module belongs to (by its hull: the round ones are the civil / science line). */
+    public Line line() {
+        return CIVIL_IDS.contains(id) ? Line.CIVIL : Line.MILITARY;
+    }
+
+    private static final java.util.Set<String> CIVIL_IDS = java.util.Set.of("nose_capsule", "nose_canopy", "nose_bridge",
+            "tank_cylinder", "tank_sphere", "tank_conformal", "engine_single", "engine_twin", "engine_quad", "engine_nuclear");
 
     private static ShipModule add(String id, Slot slot, float length, float radius) {
         ShipModule m = new ShipModule(id, slot, length, radius);

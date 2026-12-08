@@ -27,7 +27,11 @@ final class ShipGarageScenario implements ShowcaseScenario {
 
     /** Crafts to show, nose first. */
     private static final List<List<ShipModule>> CRAFTS = List.of(
-            List.of(ShipModule.NOSE_FIGHTER, ShipModule.BODY_FIGHTER, ShipModule.ENGINE_TWIN_BOX, ShipModule.WINGS_DELTA));
+            // fighter, explorer, freighter, shuttle
+            List.of(ShipModule.NOSE_FIGHTER, ShipModule.BODY_FIGHTER, ShipModule.ENGINE_TWIN_BOX, ShipModule.WINGS_DELTA),
+            List.of(ShipModule.NOSE_SENSOR, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_SINGLE_BOX, ShipModule.WINGS_FORWARD),
+            List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_CARGO, ShipModule.BODY_CARGO, ShipModule.ENGINE_QUAD_BOX),
+            List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_BELL_SHROUD, ShipModule.WINGS_DELTA));
 
     @Override
     public ResourceKey<Level> dimension() {
@@ -74,15 +78,17 @@ final class ShipGarageScenario implements ShowcaseScenario {
         }
         for (int i = 0; i < CRAFTS.size(); i++) {
             List<ShipModule> c = CRAFTS.get(i);
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, 15, 4));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, 15, 2));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, 15, 5));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 2, 15));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, 17, 4));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, 17, 2));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, 17, 5));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 2, 17));
         }
         s.add(view("ship_closeup_nose", CRAFTS.get(0), 40, 7, 3, 3));
         s.add(view("ship_closeup_engines", CRAFTS.get(0), 150, 7, 2, -3.5));
-        for (int k = 0; k < 12; k++) {
-            s.add(view(String.format(Locale.ROOT, "ship_turntable_%02d", k), CRAFTS.get(0), k * 30, 14, 4));
+        for (int c = 0; c < 3; c++) {
+            for (int k = 0; k < 12; k++) {
+                s.add(view(String.format(Locale.ROOT, "ship_turntable_%d_%02d", c + 1, k), CRAFTS.get(c), k * 30, 16, 4));
+            }
         }
         return s;
     }

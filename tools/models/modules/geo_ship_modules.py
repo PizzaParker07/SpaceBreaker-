@@ -759,6 +759,13 @@ def angular_materials(m):
                 c.cv[x, y] = (150, 200, 255)
                 c.glow[x, y] = (150, 200, 255)
     m.material('exhaust_flat', exhaust_flat, smooth=60, f0=20)
+
+    def exhaust_flat_orange(c):
+        for y in range(c.h):
+            for x in range(c.w):
+                c.cv[x, y] = (255, 170, 80)
+                c.glow[x, y] = (255, 170, 80)
+    m.material('exhaust_flat_orange', exhaust_flat_orange, smooth=60, f0=20)
     m.material('intake', mt.vents, smooth=60, f0=12)
     m.material('lens_green', mt.lens('cyan'), smooth=220, f0=30)
     m.paint_mask({'hull': 1, 'capr': 1, 'hull2': 2, 'capr2': 2, 'stripe': 3})
@@ -919,6 +926,177 @@ def wings_delta():
     m.write()
 
 
+def nose_sensor():
+    """An explorer's nose: a long narrowing hull with no canopy (slit windows), a sensor boom out front with a radar
+    dome and a dish, a chin camera turret."""
+    m = amodel('nose_sensor')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 0, 14)
+    end = wedge(b, 14, [(16, 28, 12, 7, 0), (16, 22, 10, 6, 0), (12, 15, 8, 5, 0)])
+    oct_z(b, end, end + 22, 3, 'steel_frame', rear='steel_dark', front='steel_dark')
+    oct_z(b, end + 8, end + 16, 7, 'hull2', rear='capr2', front='capr2')
+    b.box([-1.5, -1.5, end + 22], [1.5, 1.5, end + 26], 'steel_dark', faces={'south': 'lens_red'})
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 28.2, side * 28.8))
+        b.box([x0, 4, 18], [x1, 7, 30], 'steel_dark', faces={'east' if side > 0 else 'west': 'window'})
+        rail(b, side, -4, 4, 28, a=30)
+    b.box([-10, 12, 12], [10, 15, 30], 'hull2', faces={'up': 'vents'})
+    b.box([-6, 15, 18], [6, 18, 26], 'mli_gold')
+    # chin camera turret
+    b.box([-5, -18, 30], [5, -12, 40], 'armor')
+    b.box([-3, -17, 40], [3, -13, 41], 'steel_dark', faces={'south': 'lens_cyan'})
+    antenna(b, 8, 15, 8, height=10)
+    nav_lights(b, 28, 0, 10)
+    m.write()
+
+
+def nose_command():
+    """A heavy hauler's command nose: a blunt armoured block wider than the hull, a raised bridge deck with a lit
+    window band, floodlights in the brow, stepped armour, a docking clamp under the chin."""
+    m = amodel('nose_command')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 0, 10)
+    section(b, 10, 36, 36, 16, 9, 'hull', rear='capr', front=None)
+    section(b, 36, 46, 32, 13, 8, 'armor', rear='capr_dark', front='capr_dark')
+    b.box([-20, 14, 14], [20, 24, 34], 'hull2', faces={'north': 'capr2'})
+    b.box([-21, 17, 33.5], [21, 22, 34.6], 'steel_dark', faces={'south': 'window'})
+    for side in (-1, 1):
+        b.box([side * 21 - 0.5, 17, 16], [side * 21 + 0.5, 22, 32], 'steel_dark',
+              faces={'east' if side > 0 else 'west': 'window'})
+        b.box([side * 14 - 3, 8, 45.5], [side * 14 + 3, 11, 46.6], 'steel_dark', faces={'south': 'lens_white'})
+        x0, x1 = sorted((side * 36, side * 39))
+        b.box([x0, -10, 12], [x1, 10, 34], 'armor')
+        b.box([x0 - 0.2, 6, 14], [x1 + 0.2, 8, 32], 'stripe')
+    b.box([-36.4, -4, 10], [36.4, -2, 36], 'hazard', faces={'north': 'capr_dark', 'south': 'capr_dark'})
+    b.box([-8, -20, 30], [8, -15, 46], 'steel_dark', faces={'south': 'hazard'})
+    antenna(b, -12, 24, 20, height=10)
+    antenna(b, 14, 24, 26, height=6)
+    valve_box(b, 0, 24, 16, w=10, h=3, d=6)
+    nav_lights(b, 38, 0, 20)
+    m.write()
+
+
+def body_explorer():
+    """An explorer's long body: the standard section with a dorsal radar dome, sensor masts on each flank, a band of
+    radiator panels, blanketed instrument bays and a ventral rail."""
+    m = amodel('body_explorer')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 0, 80)
+    b.box([-10, 14, 30], [10, 18, 50], 'hull2')
+    section(b, 32, 48, 8, 4, 3, 'hull', cy=21, rear='capr', front='capr')
+    b.box([-1, 25, 38], [1, 32, 42], 'steel_dark', faces={'up': 'lens_red'})
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 32, side * 33))
+        b.box([x0, -6, 8], [x1, 8, 28], 'mli_gold')
+        b.box([x0, -6, 54], [x1, 8, 72], 'mli_silver')
+        # a sensor mast with a small dish
+        mx0, mx1 = sorted((side * 33, side * 46))
+        b.box([mx0, 2, 40], [mx1, 4, 42], 'steel_frame')
+        dx0, dx1 = sorted((side * 46, side * 47))
+        b.box([dx0, -4, 36], [dx1, 10, 46], 'aluminium', faces={'east' if side > 0 else 'west': 'steel_dark'})
+        rx0, rx1 = sorted((side * 33, side * 50))
+        b.box([rx0, -1, 56], [rx1, 0, 76], 'radiator_panel')
+        conduit(b, side, 2, 78, y=-10, a=32)
+    b.box([-6, -17, 20], [6, -14, 60], 'steel_dark')
+    for z in (22, 38, 54):
+        b.box([-8, -18, z], [8, -16, z + 3], 'aluminium')
+    m.write()
+
+
+def body_cargo():
+    """A freighter's cargo body: the spine section carries racks of containers on both flanks and on top, in two
+    owner colours with stencilled bands, clamp frames and a crane rail."""
+    m = amodel('body_cargo')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 0, 64)
+    for z0 in (2, 22, 42):
+        for side in (-1, 1):
+            x0, x1 = sorted((side * 32, side * 50))
+            b.box([x0, -14, z0], [x1, 4, z0 + 18], 'hull2', faces={'north': 'capr2', 'south': 'capr2'})
+            b.box([x0 - 0.2, -2, z0 + 1], [x1 + 0.2, 0, z0 + 17], 'stripe')
+            b.box([min(x0, x1) - 0.4, -15, z0 - 0.5], [max(x0, x1) + 0.4, -14, z0 + 18.5], 'steel_dark')
+        b.box([-24, 14, z0], [24, 26, z0 + 18], 'hull', faces={'north': 'capr', 'south': 'capr'})
+        b.box([-24.2, 22, z0 + 1], [24.2, 23.5, z0 + 17], 'hazard')
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 24, side * 26))
+        b.box([x0, 26, 0], [x1, 28, 64], 'steel_dark')
+    nav_lights(b, 50, 4, 30)
+    m.write()
+
+
+def engine_quad_box():
+    """A freighter's quad drive: four rectangular thrusters in a 2 x 2 block of heavy armour, orange chambers."""
+    m = amodel('engine_quad_box')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 16, 48, HW + 4, HH + 6, C, mat='armor', rear='exhaust_flat_orange')
+    section(b, 44, 48, HW + 4.4, HH + 6.4, C, 'hazard', rear='capr_dark', front='capr_dark')
+    for x in (-17, 17):
+        for y in (-9.5, 9.5):
+            thruster(b, x, y, 12, 7.5, 0, 16, glow='exhaust_orange')
+    b.box([-3, -20, 14], [3, 20, 16], 'armor', faces={'north': 'soot'})
+    b.box([-36, -2, 14], [36, 2, 16], 'armor', faces={'north': 'soot'})
+    for x0, x1 in ((-36, -29), (29, 36)):
+        b.box([x0, -20, 14], [x1, 20, 16], 'armor', faces={'north': 'soot'})
+    for y0, y1 in ((-20, -17), (17, 20)):
+        b.box([-36, y0, 14], [36, y1, 16], 'armor', faces={'north': 'soot'})
+    nav_lights(b, 36, 12, 32)
+    m.write()
+
+
+def engine_single_box():
+    """An explorer's drive: one wide rectangular thruster with vectoring flaps above and below, in a slim housing."""
+    m = amodel('engine_single_box')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 16, 44, mat='armor', rear='exhaust_flat')
+    thruster(b, 0, 0, 24, 10, 0, 16)
+    for x0, x1 in ((-32, -24), (24, 32)):
+        b.box([x0, -12, 14], [x1, 12, 16], 'armor', faces={'north': 'soot'})
+    for y0, y1 in ((-14, -10), (10, 14)):
+        b.box([-32, y0, 14], [32, y1, 16], 'armor', faces={'north': 'soot'})
+    # vectoring flaps
+    b.box([-22, 10, -6], [22, 11.5, 2], 'temper6')
+    b.box([-22, -11.5, -6], [22, -10, 2], 'temper6')
+    nav_lights(b, 30, 8, 30)
+    m.write()
+
+
+def engine_bell_shroud():
+    """A bell engine inside an armoured shroud: the tempered bell under a square cowl, for a shuttle."""
+    m = amodel('engine_bell_shroud')
+    b = m.bone('root', pivot=(0, 0, 0))
+    section(b, 30, 48, mat='armor', rear='capr_dark')
+    section(b, 14, 30, 26, 14, 7, 'armor', rear='capr_dark')
+    bell_nozzle(b, 0, 0, 14, 16, 6, 13)
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 26, side * 30))
+        b.box([x0, -10, 2], [x1, 10, 30], 'armor', faces={'north': 'soot'})
+    nav_lights(b, 30, 10, 36)
+    m.write()
+
+
+def wings_forward():
+    """Forward-swept wings on hinge knuckles (they can fold up), with root fairings, tip pods and missile-rail
+    hardpoints underneath."""
+    m = amodel('wings_forward')
+    b = m.bone('root', pivot=(0, 0, 0))
+    for side in (-1, 1):
+        kx0, kx1 = sorted((side * 32, side * 36))
+        b.box([kx0, -4, 4], [kx1, 4, 40], 'steel_dark')
+        for i in range(6):
+            xa, xb = 36 + 7 * i, 43 + 7 * i
+            zb, zf = 4 + 4 * i, 30 + 5 * i
+            x0, x1 = sorted((side * xa, side * xb))
+            b.box([x0, -1.5, zb], [x1, 1.5, zf], 'hull', faces={'down': 'hull2', 'south': 'stripe'})
+        tip = side * 78
+        x0, x1 = sorted((tip, tip + side * 4))
+        b.box([x0, -3, 26], [x1, 3, 58], 'armor', faces={'south': 'lens_red' if side < 0 else 'lens_green'})
+        rx0, rx1 = sorted((side * 54, side * 57))
+        b.box([rx0, -5, 14], [rx1, -1.5, 40], 'steel_dark')
+        b.box([rx0 - 1, -6, 18], [rx1 + 1, -5, 21], 'aluminium')
+        b.box([rx0 - 1, -6, 32], [rx1 + 1, -5, 35], 'aluminium')
+    m.write()
+
+
 def generate():
     for civil in (nose_capsule, nose_canopy, nose_bridge, tank_cylinder, tank_sphere, tank_conformal, engine_single,
                   engine_twin, engine_quad, engine_nuclear):
@@ -927,3 +1105,11 @@ def generate():
     body_fighter()
     engine_twin_box()
     wings_delta()
+    nose_sensor()
+    nose_command()
+    body_explorer()
+    body_cargo()
+    engine_quad_box()
+    engine_single_box()
+    engine_bell_shroud()
+    wings_forward()
