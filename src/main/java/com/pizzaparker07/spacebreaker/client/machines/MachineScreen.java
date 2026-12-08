@@ -76,8 +76,18 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         }
     }
 
+    /** Machines drawn in the flagship style (dark glass, schematic); the pilot is the electrolyzer. */
+    private boolean flagship() {
+        return menu.machine instanceof com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity;
+    }
+
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+        if (flagship()) {
+            FlagshipScreenStyle.background(g, font, leftPos, topPos, imageWidth, imageHeight, layout(), menu,
+                    Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() + partialTick : 0F);
+            return;
+        }
         int x0 = leftPos, y0 = topPos;
         g.blit(TEX, x0, y0, 0, 0, imageWidth, imageHeight);
         MachineLayout l = layout();
@@ -154,7 +164,12 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         String name = shownTitle();
-        g.drawString(font, name, titleLabelX, titleLabelY, 0x404040, false);
+        if (flagship()) {
+            g.drawString(font, name, titleLabelX, titleLabelY, 0xFFD6EEF5, false);
+            g.drawString(font, "SB-01", titleLabelX + font.width(name) + 5, titleLabelY, 0xFF4E8A9C, false);
+        } else {
+            g.drawString(font, name, titleLabelX, titleLabelY, 0x404040, false);
+        }
         if (statusLine() != null) {
             int x = imageWidth - 33, y = 4;
             g.fill(x + 3, y, x + 6, y + 6, 0xFFB02E26);
