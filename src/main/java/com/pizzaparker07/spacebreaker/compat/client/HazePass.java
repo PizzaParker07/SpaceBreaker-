@@ -163,7 +163,9 @@ public final class HazePass {
         RenderSystem.enableBlend();
         RenderSystem.setShader(() -> shader);
         RenderSystem.setShaderTexture(0, depthCopy);
-        int lod = LodDepth.texture();
+        // while DH's LODs are held back its depth buffer keeps the last ones drawn: reading it would haze (Mode 0: blacken)
+        // whatever now stands there, such as the planet ball of the ascent
+        int lod = DhCompat.hidingLods() ? 0 : LodDepth.texture();
         RenderSystem.setShaderTexture(1, lod > 0 ? lod : depthCopy);
         shader.safeGetUniform("UseLod").set(lod > 0 ? 1 : 0);
         shader.safeGetUniform("LodFar").set(lod > 0 ? LodDepth.farDepth() : 1F);

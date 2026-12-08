@@ -70,6 +70,7 @@ public final class ShowcaseDriver {
      */
     public static volatile java.util.function.BooleanSupplier hold;
     public static volatile int holdLimitTicks = 12000;
+    private static boolean holding;
     /**
      * Promo clips: -PpromoFrames=N turns every matching (non-"stay") shot into N frames, one per rendered frame, saved as
      * {@code <name>_p000.png}..., while the camera drifts from the shot's spot by -PpromoMove="forward,right,up,yaw,pitch"
@@ -162,7 +163,10 @@ public final class ShowcaseDriver {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (++totalTicks > TIMEOUT_TICKS * (QaUiProbe.active() ? 4 : 1)) {
+        if (!holding) {
+            totalTicks++; // time spent waiting on a shot's own hold condition does not count against the run
+        }
+        if (totalTicks > TIMEOUT_TICKS * (QaUiProbe.active() ? 4 : 1)) {
             log("timed out, stopping");
             finish(mc);
             return;
@@ -297,8 +301,10 @@ public final class ShowcaseDriver {
         }
         java.util.function.BooleanSupplier h = hold;
         if (h != null && ticks < shot.minTicks() + holdLimitTicks && !h.getAsBoolean()) {
+            holding = true;
             return; // the scenario's own condition is not met yet
         }
+        holding = false;
         boolean ready = burst && shot.stays() ? ticks >= shot.minTicks()
                 : ticks >= shot.minTicks() && mc.levelRenderer.hasRenderedAllSections() && terrainLoaded(mc);
         if (ready && !QaUiProbe.finished(mc, shot.name())) {

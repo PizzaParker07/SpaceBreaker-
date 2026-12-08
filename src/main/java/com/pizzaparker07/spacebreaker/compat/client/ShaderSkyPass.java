@@ -211,7 +211,9 @@ public final class ShaderSkyPass {
             org.lwjgl.opengl.GL14.glBlendColor(0F, 0F, 0F, amount);
             RenderSystem.blendFunc(org.lwjgl.opengl.GL14.GL_CONSTANT_ALPHA, org.lwjgl.opengl.GL14.GL_ONE_MINUS_CONSTANT_ALPHA);
         }
-        int lod = LodDepth.texture();
+        // (while DH's LODs are held back it does not redraw them, and its depth buffer still holds the last ones drawn:
+        // keeping the pack's picture there would leave a pale square of it over the ball)
+        int lod = DhCompat.hidingLods() ? 0 : LodDepth.texture();
         if (lod > 0 && composite != null) {
             // Distant Horizons: LOD terrain is only in DH's depth buffer, so the shader keeps it
             RenderSystem.setShader(() -> composite);

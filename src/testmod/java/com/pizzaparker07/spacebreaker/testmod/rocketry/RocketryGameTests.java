@@ -1727,6 +1727,24 @@ public final class RocketryGameTests {
         });
     }
 
+    @GameTest(template = EMPTY)
+    public static void slowClimbAndEntry(GameTestHelper helper) {
+        // the climb through air is shown for over a minute, and the fall from entry to the chutes takes about half one,
+        // so the sky and the planet below change slowly both ways
+        helper.assertTrue(RocketEntity.ATMOSPHERE_ASCENT_SECONDS >= 60, "the climb to orbit through air is shown for at least a minute");
+        helper.assertTrue(RocketEntity.ASCENT_CEILING + 100 < 2047, "the climb stays well below y 2047, where packed block positions end");
+        double y = RocketEntity.entryHeight(helper.getLevel());
+        helper.assertTrue(y >= 1000 && y > helper.getLevel().getMaxBuildHeight() + 600, "capsules come in high above the world: " + y);
+        double chutes = helper.getLevel().getSeaLevel() + 140;
+        int t = 0;
+        while (y > chutes && t < 10000) {
+            t++;
+            y += RocketEntity.reentrySpeed(t);
+        }
+        helper.assertTrue(t >= 20 * 20 && t <= 45 * 20, "entry to the chutes takes 20 to 45 seconds: " + t / 20 + " s");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 100)
     public static void redObstructionLight(GameTestHelper helper) {
         var level = helper.getLevel();

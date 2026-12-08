@@ -28,6 +28,9 @@ public final class CompatClient {
             ShaderSkyPass.afterLevel(event.getModelViewMatrix(), event.getProjectionMatrix(), partialTick);
             HazePass.afterLevel(event.getModelViewMatrix(), event.getProjectionMatrix(), partialTick);
             LateEffects.replay(event.getModelViewMatrix(), event.getProjectionMatrix());
+            if (DhCompat.active()) {
+                LodDepth.sample();
+            }
         }
     }
 

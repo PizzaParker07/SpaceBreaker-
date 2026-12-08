@@ -45,7 +45,7 @@ public final class SpaceView {
 
     /**
      * Switches to take parts of this view out one at a time, for tracking a clash with another mod's renderer:
-     * -Dspacebreaker.spaceView.off=fog,fogColour,gradient,stars,ball,overTerrain (any of them, comma separated), or the
+     * -Dspacebreaker.spaceView.off=fog,fogColour,gradient,stars,ball,overTerrain,night (any of them, comma separated), or the
      * environment variable SB_SPACEVIEW_OFF.
      */
     private static final java.util.Set<String> OFF = java.util.Set.of(System.getProperty("spacebreaker.spaceView.off",
@@ -104,10 +104,36 @@ public final class SpaceView {
             // the ground takes over once it is well inside the view distance (and the fog), never before it is drawn
             double low = ground(level, mc.gameRenderer.getMainCamera().getPosition()) + Math.min(here.atmosphere() ? 150 : 60, reach(mc));
             float k = (float) Mth.clamp((y - low) / Math.max(1, arrivalTop - low), 0, 1);
-            return Math.max(byHeight, smooth(k));
+            return Math.max(byHeight, descending(rocket, smooth(k)));
         }
         arrivalTop = Double.NaN;
+        descentK = Float.NaN;
         return byHeight;
+    }
+
+    private static float descentK = Float.NaN;
+    private static long descentAt;
+    private static int descentRocket = -1;
+
+    /** The shortest time the view takes from the orbit's to the ground's on the way down, seconds. */
+    static final float DESCENT_HANDOVER_SECONDS = 16F;
+
+    /**
+     * The space factor coming down, never falling faster than over {@link #DESCENT_HANDOVER_SECONDS}: however late the
+     * client learns where the descent started, or however fast the capsule falls, the planet turns into its ground
+     * slowly.
+     */
+    private static float descending(RocketEntity rocket, float target) {
+        long now = System.nanoTime();
+        if (Float.isNaN(descentK) || descentRocket != rocket.getId() || now - descentAt > 1_000_000_000L) {
+            descentK = descentRocket == rocket.getId() && !Float.isNaN(descentK) ? Math.min(descentK, 1F) : 1F;
+            descentRocket = rocket.getId();
+        } else {
+            float step = (now - descentAt) / (DESCENT_HANDOVER_SECONDS * 1e9F);
+            descentK = Math.max(target, descentK - step);
+        }
+        descentAt = now;
+        return Math.min(descentK, 1F);
     }
 
     /**

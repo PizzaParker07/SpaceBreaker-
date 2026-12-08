@@ -207,6 +207,18 @@ final class RocketryScenario implements ShowcaseScenario {
         items.setStackInSlot(AssemblerSlots.TOP, new ItemStack(RocketryModule.PARACHUTE.get()));
     }
 
+    /** Looks down at the Earth from orbit with the clock at this fraction of the orbit (0.5 = deep in its shadow). */
+    private static void earthPhaseShot(ServerPlayer p, float phase) {
+        clearScene(p);
+        long now = p.server.overworld().getGameTime();
+        long orbitTicks = (long) com.pizzaparker07.spacebreaker.content.rocketry.nav.OrbitDaylight.ORBIT_TICKS;
+        long time = (now / orbitTicks + 1) * orbitTicks + (long) (phase * orbitTicks);
+        if (p.server.overworld().getLevelData() instanceof net.minecraft.world.level.storage.PrimaryLevelData data) {
+            data.setGameTime(time);
+        }
+        toDimension(p, Location.EARTH_ORBIT, 400.5, RocketEntity.ORBIT_Y + 4, 0.5, 20F, 50F);
+    }
+
     /** Rides a fuelled rocket in Earth orbit with the star map open on a chosen destination. */
     private static void mapShot(ServerPlayer p, net.minecraft.resources.ResourceLocation body, boolean orbit) {
         clearScene(p);
@@ -590,6 +602,11 @@ final class RocketryScenario implements ShowcaseScenario {
                 }, null));
         s.add(new Shot("37_orbit_night", 6000, 0, 0, 0, 0F, 0F, true, fp, 160, p -> orbitPanelShot(p, true), null));
         s.add(new Shot("38_orbit_day", 6000, 0, 0, 0, 0F, 0F, true, fp, 160, p -> orbitPanelShot(p, false), null));
+        // the Earth below from orbit at points round the orbit: day, dusk on the terminator, and the night side
+        for (float phase : new float[]{0.16F, 0.22F, 0.27F, 0.5F}) {
+            s.add(new Shot(String.format(java.util.Locale.ROOT, "38_earth_phase_%02d", Math.round(phase * 100)), 6000, 0, 0, 0, 0F, 0F, true, fp, 80,
+                    p -> earthPhaseShot(p, phase), null));
+        }
         s.add(new Shot("39_lunar_shuttle", 6000, 0, 0, 0, 0F, 0F, true, fp, 140,
                 p -> {
                     clearScene(p);

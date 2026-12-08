@@ -47,17 +47,33 @@ public final class IndustryAutomationTests {
         h.assertTrue(MachineBlockEntity.allows(0, false) && MachineBlockEntity.allows(0, true), "ignore: always runs");
         h.assertTrue(MachineBlockEntity.allows(1, true) && !MachineBlockEntity.allows(1, false), "with signal");
         h.assertTrue(MachineBlockEntity.allows(2, false) && !MachineBlockEntity.allows(2, true), "without signal");
-        MachineBlockEntity crusher = machine(h, MachinesModule.CRUSHER, new BlockPos(2, 1, 2), Direction.NORTH);
+        BlockPos pos = new BlockPos(2, 1, 2);
+        MachineBlockEntity crusher = machine(h, MachinesModule.CRUSHER, pos, Direction.NORTH);
         crusher.items().setStackInSlot(0, new ItemStack(Items.COBBLESTONE, 16));
         crusher.setRedstoneMode(1);
-        h.runAfterDelay(30, () -> {
-            h.assertTrue(crusher.progress() == 0 && crusher.data.get(6) == 9, "no signal: the crusher waits (status " + crusher.data.get(6) + ")");
-            h.setBlock(new BlockPos(3, 1, 2), Blocks.REDSTONE_BLOCK);
+        // no fixed delays: wait until the crusher has ticked and reports that it waits for a signal, then power it
+        // and wait until it runs (the timeout bounds both)
+        boolean[] powered = {false};
+        h.onEachTick(() -> {
+            if (!powered[0] && crusher.data.get(6) == 9) {
+                h.assertTrue(crusher.progress() == 0, "no signal: the crusher waits, " + diagnose(h, pos, crusher));
+                h.setBlock(new BlockPos(3, 1, 2), Blocks.REDSTONE_BLOCK);
+                powered[0] = true;
+            }
         });
-        h.runAfterDelay(60, () -> {
-            h.assertTrue(crusher.progress() > 0 || !crusher.items().getStackInSlot(1).isEmpty(), "with a signal it runs");
-            h.succeed();
+        h.succeedWhen(() -> {
+            h.assertTrue(powered[0], "no signal: the crusher should report status 9, " + diagnose(h, pos, crusher));
+            h.assertTrue(crusher.progress() > 0 || !crusher.items().getStackInSlot(1).isEmpty(),
+                    "with a signal it runs, " + diagnose(h, pos, crusher));
         });
+    }
+
+    /** What a failing redstone check needs to tell: the machine's state, the signal and whether the entity is live. */
+    private static String diagnose(GameTestHelper h, BlockPos pos, MachineBlockEntity be) {
+        return "status " + be.data.get(6) + ", progress " + be.progress() + ", mode " + be.redstoneMode()
+                + ", signal " + h.getLevel().hasNeighborSignal(h.absolutePos(pos))
+                + ", same entity " + (h.getBlockEntity(pos) == be) + ", removed " + be.isRemoved()
+                + ", tick " + h.getTick();
     }
 
     /** Contents of a chest at a test position, counted for one item. */
