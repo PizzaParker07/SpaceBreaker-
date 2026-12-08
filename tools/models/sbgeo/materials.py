@@ -1,0 +1,210 @@
+"""Painters for the flagship materials (docs/STYLE.md section 0), drawn per face at the face's own size.
+Each painter takes a sbgeo.Face; sizes in texels are c.w x c.h, and c.px(model_px) converts model pixels."""
+from sbtex.core import fbm
+
+WHITE = [(176, 182, 190), (206, 211, 217), (226, 229, 233), (244, 246, 248)]   # seam, shade, paint, highlight
+OFFWHITE = [(170, 168, 160), (204, 201, 192), (222, 219, 210), (238, 236, 228)]
+BOLT = (104, 110, 120)
+BOLT_HI = (196, 202, 210)
+ALU = [(116, 124, 134), (146, 154, 164), (174, 182, 190), (204, 210, 216)]
+FOAM = [(170, 74, 24), (204, 100, 34), (226, 126, 50), (244, 160, 84)]
+FOIL = [(170, 122, 36), (206, 158, 58), (228, 186, 84), (248, 222, 136)]
+TILE = [(14, 15, 18), (28, 30, 34), (40, 43, 48), (58, 62, 68)]
+HAZ = [(236, 184, 36), (24, 24, 26)]
+GLASS_EDGE = (160, 200, 220)
+WATER = [(40, 104, 176, 150), (60, 130, 200, 150)]
+LENS = {'cyan': ((70, 210, 236), (196, 246, 255)), 'amber': ((255, 168, 36), (255, 222, 140)),
+        'red': ((236, 60, 48), (255, 160, 140)), 'white': ((230, 236, 240), (255, 255, 255))}
+DARK_LENS = ((34, 52, 60), (60, 84, 96))
+
+
+def _fill(c, col):
+    for y in range(c.h):
+        for x in range(c.w):
+            c.cv[x, y] = col
+
+
+def panel(ramp=WHITE, bolts=True, seams=True, mottle=True):
+    """Painted panel: soft mottling, a lit top/left lip, a dark seam round the edge (the gap to the next panel)
+    and bolts one model pixel in from the corners on faces big enough for them."""
+    def paint(c):
+        n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(4), 1.0), (c.px(2), 0.4)], grain=0.04)
+        for y in range(c.h):
+            for x in range(c.w):
+                c.cv[x, y] = ramp[1] if mottle and n[y][x] > 0.88 else ramp[2]
+        if c.w >= 3 and c.h >= 3:
+            for x in range(c.w):
+                c.cv[x, 1 if c.h > 4 else 0] = ramp[3]
+            for y in range(c.h):
+                c.cv[1 if c.w > 4 else 0, y] = ramp[3]
+        if seams and c.w >= 4 and c.h >= 4:
+            for x in range(c.w):
+                c.cv[x, 0] = ramp[0]
+                c.cv[x, c.h - 1] = ramp[0]
+            for y in range(c.h):
+                c.cv[0, y] = ramp[0]
+                c.cv[c.w - 1, y] = ramp[0]
+        if bolts and c.w_px >= 5 and c.h_px >= 4:
+            # 1 model px bolt heads one model px in from each corner: dark ring, steel face, a lit texel
+            s_ = max(1, c.px(1))
+            i = c.px(1)
+            for bx, by in ((i, i), (c.w - i - s_, i), (i, c.h - i - s_), (c.w - i - s_, c.h - i - s_)):
+                for yy in range(s_):
+                    for xx in range(s_):
+                        edge = xx in (0, s_ - 1) or yy in (0, s_ - 1)
+                        c.cv[bx + xx, by + yy] = BOLT if edge or s_ < 3 else ALU[2]
+                if s_ >= 3:
+                    c.cv[bx + 1, by + 1] = BOLT_HI
+    return paint
+
+
+def aluminium(c):
+    """Brushed aluminium: long faint streaks along the face's longer side, a lit first and a dark last row."""
+    along_x = c.w >= c.h
+    lines = {}
+    for y in range(c.h):
+        for x in range(c.w):
+            k = y if along_x else x
+            if k not in lines:
+                lines[k] = c.rng.random()
+            v = lines[k] + c.rng.random() * 0.15
+            c.cv[x, y] = ALU[3] if v > 0.9 else ALU[1] if v < 0.12 else ALU[2]
+    for x in range(c.w):
+        c.cv[x, 0] = ALU[3]
+        c.cv[x, c.h - 1] = ALU[0]
+
+
+def foam(c):
+    # sprayed foam: lumps about a model pixel across, pits between them, paler crests
+    n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(2), 1.0), (c.px(1), 0.7)], grain=0.08)
+    for y in range(c.h):
+        for x in range(c.w):
+            v = n[y][x]
+            c.cv[x, y] = FOAM[0] if v < 0.14 else FOAM[1] if v < 0.48 else FOAM[2] if v < 0.86 else FOAM[3]
+
+
+def foil(c):
+    """Gold multi-layer insulation: crinkled facets and a few diagonal creases catching the light."""
+    n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(2), 1.0), (c.px(4), 0.5)], grain=0.05)
+    creases = [(c.rng.randint(-c.h, c.w), c.rng.choice((1, -1))) for _ in range(max(1, c.w * c.h // (40 * c.d * c.d)))]
+    for y in range(c.h):
+        for x in range(c.w):
+            col = FOIL[1] if n[y][x] < 0.42 else FOIL[2]
+            for c0, s in creases:
+                if x * s + y == c0:
+                    col = FOIL[3] if n[y][x] > 0.5 else FOIL[0]
+            c.cv[x, y] = col
+
+
+def tiles(c):
+    """Black heat tiles on a 4 model-px grid, each a shade apart, dark gaps, a soft lit top edge."""
+    step = c.px(4)
+    for y in range(c.h):
+        for x in range(c.w):
+            tx, ty = x // step, y // step
+            base = TILE[1] if (tx * 31 + ty * 17) % 3 else TILE[2]
+            if x % step == 0 or y % step == 0:
+                c.cv[x, y] = TILE[0]
+            elif y % step == 1:
+                c.cv[x, y] = TILE[3]
+            else:
+                c.cv[x, y] = base
+
+
+def hazard(c):
+    """Yellow and black stripes at 45 degrees, 1.5 model px wide."""
+    w = max(2, c.px(1.5))
+    for y in range(c.h):
+        for x in range(c.w):
+            c.cv[x, y] = HAZ[0] if ((x + y) // w) % 2 == 0 else HAZ[1]
+
+
+def graphite(c):
+    """Dark bezel / housing with a lit upper lip."""
+    _fill(c, TILE[1])
+    for x in range(c.w):
+        c.cv[x, 0] = TILE[3]
+        c.cv[x, c.h - 1] = TILE[0]
+
+
+def vents(c):
+    """Rear louvres: black slots every model pixel and a half in a graphite face."""
+    _fill(c, TILE[2])
+    step = max(2, c.px(1.5))
+    for y in range(step, c.h - 1, step):
+        for x in range(1, c.w - 1):
+            c.cv[x, y] = TILE[0]
+            c.cv[x, y - 1] = TILE[3]
+
+
+def glass(c):
+    """Clear window: transparent, with an aluminium frame round the edge and a glint."""
+    for y in range(c.h):
+        for x in range(c.w):
+            if x == 0 or y == 0 or x == c.w - 1 or y == c.h - 1:
+                c.cv[x, y] = ALU[2]
+    gx = max(1, c.w // 4)
+    for y in range(1, c.h - 1):
+        if y % 4 != 3 and gx < c.w - 1:
+            c.cv[gx, y] = (232, 244, 250, 140)
+
+
+def water(c):
+    for y in range(c.h):
+        for x in range(c.w):
+            c.cv[x, y] = WATER[1] if y == 0 else WATER[0]
+
+
+def bubble(c):
+    _fill(c, (220, 240, 255, 200))
+
+
+def band(col):
+    def paint(c):
+        _fill(c, col)
+        for x in range(c.w):
+            c.cv[x, 0] = tuple(min(255, v + 30) for v in col)
+    return paint
+
+
+def lens(colour, lit=True):
+    """A status lens: a dark rim and a glowing (or dark) centre with a hot spot."""
+    def paint(c):
+        base, hot = LENS[colour] if lit else DARK_LENS
+        _fill(c, base)
+        if c.w >= 2 and c.h >= 2:
+            c.cv[0, 0] = hot
+        if lit:
+            for y in range(c.h):
+                for x in range(c.w):
+                    c.glow[x, y] = c.cv[x, y]
+    return paint
+
+
+def solid(col):
+    def paint(c):
+        _fill(c, col)
+    return paint
+
+
+def standard(m):
+    """Registers the flagship materials on a sbgeo.Model, with their LabPBR values."""
+    m.material('panel', panel(), smooth=150, f0=25)
+    m.material('panel_plain', panel(bolts=False), smooth=150, f0=25)
+    m.material('offwhite', panel(OFFWHITE, bolts=False), smooth=140, f0=25)
+    m.material('aluminium', aluminium, smooth=205, f0=232)
+    m.material('foam', foam, smooth=40, f0=10, porosity=60)
+    m.material('foil', foil, smooth=215, f0=231)
+    m.material('tiles', tiles, smooth=55, f0=12, porosity=40)
+    m.material('hazard', hazard, smooth=120, f0=20)
+    m.material('graphite', graphite, smooth=170, f0=20)
+    m.material('vents', vents, smooth=60, f0=12, porosity=30)
+    m.material('glass', glass, smooth=250, f0=30)
+    m.material('water', water, smooth=240, f0=20)
+    m.material('bubble', bubble, smooth=250, f0=20)
+    m.material('band_h2', band((196, 58, 48)), smooth=90, f0=20)
+    m.material('band_o2', band((62, 150, 86)), smooth=90, f0=20)
+    m.material('lens_dark', lens('cyan', lit=False), smooth=220, f0=30)
+    for colour in LENS:
+        m.material('lens_' + colour, lens(colour), smooth=220, f0=30)
+    m.material('steel_dark', solid((62, 68, 76)), smooth=180, f0=230)
