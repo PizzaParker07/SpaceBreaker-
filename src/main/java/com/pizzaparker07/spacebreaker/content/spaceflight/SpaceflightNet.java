@@ -28,15 +28,15 @@ public final class SpaceflightNet {
         reg.playToServer(ControlPayload.TYPE, ControlPayload.STREAM_CODEC, ControlPayload::handle);
         reg.playToClient(StatePayload.TYPE, StatePayload.STREAM_CODEC, (p, ctx) -> onState.accept(p));
         reg.playToClient(ClockPayload.TYPE, ClockPayload.STREAM_CODEC,
-                (p, ctx) -> SpaceScene.clientAnchor = new SpaceScene.Anchor(p.tick(), p.time(), p.warp()));
+                (p, ctx) -> SpaceScene.clientAnchor = new com.pizzaparker07.spacebreaker.core.astro.flight.SceneClock(p.tick(), p.time(), p.warp()));
         reg.playToClient(HandOffPayload.TYPE, HandOffPayload.STREAM_CODEC, (p, ctx) -> onHandOff.accept(p));
     }
 
-    static void sendClock(ServerLevel scene, SpaceScene.Anchor a) {
+    static void sendClock(ServerLevel scene, com.pizzaparker07.spacebreaker.core.astro.flight.SceneClock a) {
         PacketDistributor.sendToPlayersInDimension(scene, new ClockPayload(a.tick(), a.time(), a.warp()));
     }
 
-    static void sendClock(ServerPlayer player, SpaceScene.Anchor a) {
+    static void sendClock(ServerPlayer player, com.pizzaparker07.spacebreaker.core.astro.flight.SceneClock a) {
         PacketDistributor.sendToPlayer(player, new ClockPayload(a.tick(), a.time(), a.warp()));
     }
 

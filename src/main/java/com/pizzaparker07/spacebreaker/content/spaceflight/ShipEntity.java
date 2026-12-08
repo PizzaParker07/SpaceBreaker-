@@ -5,9 +5,7 @@ import com.pizzaparker07.spacebreaker.core.astro.BodyAdapter;
 import com.pizzaparker07.spacebreaker.core.astro.BodyLook;
 import com.pizzaparker07.spacebreaker.core.astro.BodySystem;
 import com.pizzaparker07.spacebreaker.core.astro.StateVector;
-import com.pizzaparker07.spacebreaker.core.astro.flight.EntryGate;
-import com.pizzaparker07.spacebreaker.core.astro.flight.FlightState;
-import com.pizzaparker07.spacebreaker.core.astro.flight.Gravity;
+import com.pizzaparker07.spacebreaker.core.astro.flight.ShipFlight;
 import com.pizzaparker07.spacebreaker.core.astro.flight.ShipRules;
 import com.pizzaparker07.spacebreaker.core.astro.flight.SurfacePoint;
 import com.pizzaparker07.spacebreaker.core.body.Bodies;
@@ -64,7 +62,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     /** Default craft: a small lander-capable ship (kg, N, s). The shipyard sets its own figures with {@link #setSpec}. */
     public static final double DEFAULT_DRY = 5_000;
-    public static final double DEFAULT_PROPELLANT = 30_000;
+    public static final double DEFAULT_PROPELLANT = 32_000;
     public static final double DEFAULT_THRUST = 120_000;
     public static final double DEFAULT_ISP = 450;
     /** Attitude thrusters, share of the main engine. */
@@ -73,6 +71,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     public static final double POCKET_EXIT = 256;
     /** Where a craft entering a pocket appears (and faces the origin from). */
     public static final Vec3 POCKET_ARRIVAL = new Vec3(0, 160, 200);
+    /** Altitude of a station's orbit (the pocket's), m. */
+    public static final double STATION_ALTITUDE = 400_000;
     /** Surface map scale for landing spots: blocks per degree of longitude. */
     public static final double BLOCKS_PER_DEGREE = 100;
     /** Hand-over height above a world's build limit when landing, blocks. */
@@ -171,7 +171,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         rel = state;
         setMode(SCENE);
         lastTime = Double.NaN;
-        Vec3 at = SpaceScene.toBlocks(state.position());
+        Vec3 at = SpaceScene.craftBlocks(level(), state.position());
         setPos(at.x, at.y, at.z);
     }
 
@@ -246,6 +246,20 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return new ItemStack(SpaceflightModule.SPACECRAFT_ITEM.get());
     }
 
+    /**
+     * The craft brakes its own fall with its engine: Minecraft's fall distance (which counts every block dropped, however
+     * slowly) must not reach the crew as fall damage. A hard touchdown is judged by speed instead ({@link #tickSurface}).
+     */
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        return false;
+    }
+
+    @Override
+    protected void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
+        resetFallDistance();
+    }
+
     @Override
     protected void onBelowWorld() {
         // the travel scene spans the whole dimension; the craft never falls out of it
@@ -314,11 +328,6 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         }
     }
 
-    private Vec3 pilotLook() {
-        Player p = pilot();
-        return p == null ? Vec3.ZERO : p.getLookAngle();
-    }
-
     /** Thrust direction (unit-ish, Minecraft frame) from the pilot's keys: W/S along the view, A/D sideways, jump up. */
     private Vec3 input() {
         Player p = pilot();
@@ -370,9 +379,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             return;
         }
         entityData.set(BURNING, burn);
-        if (tickCount % 5 == 0) {
-            sendState(server);
-        }
+        // every tick: the pilot's readout (and anything steering by it) must not lag a burn
+        sendState(server);
     }
 
     /** How a craft moves in a level: on an orbit in the scene, zero-g in an orbit pocket, else under the world's gravity. */
@@ -405,130 +413,59 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     }
 
     private boolean tickScene(ServerLevel scene) {
-        Optional<BodySystem> sysOpt = SpaceScene.system(scene);
-        if (sysOpt.isEmpty()) {
+        Optional<ShipFlight> flightOpt = SpaceScene.flight(scene);
+        if (flightOpt.isEmpty()) {
             return false;
         }
-        BodySystem sys = sysOpt.get();
-        AstroBody earth = sys.require(SpaceScene.CENTRAL);
-        List<AstroBody> bodies = SpaceScene.BODIES.stream().map(sys::require).toList();
+        ShipFlight flight = flightOpt.get();
         double t = SpaceScene.time(scene);
         if (rel == null) {
             // placed by hand: a low circular orbit over the spot it was put down
-            rel = lowOrbitOver(sys, earth, SpaceScene.toEcliptic(position()), t);
+            rel = lowOrbitOver(flight.central(), SpaceScene.toEcliptic(position()));
         }
         double t0 = Double.isNaN(lastTime) || lastTime > t ? t : lastTime;
         double dt = Math.min(t - t0, MAX_TICK_SECONDS);
         lastTime = t;
         int warp = SpaceScene.warp(scene);
         Vec3 dir = ShipRules.thrustAllowed(warp) ? input() : Vec3.ZERO;
-        double force = thrust * dir.length();
         boolean burn = false;
         if (dt > 0) {
-            double share = force > 0 ? burn(force, dt) : 0;
+            double share = burn(thrust * dir.length(), dt);
             burn = share > 0;
-            com.pizzaparker07.spacebreaker.core.astro.Vec3 f = SpaceScene.toEcliptic(dir).scale(thrust * share);
-            double r = rel.position().length();
-            int n = Math.min(4000, ShipRules.substeps(dt, r, earth.mu()));
-            FlightState s = new FlightState(rel.position(), rel.velocity(), mass())
-                    .advance((pos, time) -> Gravity.acceleration(sys, earth, bodies, pos, time), f, 0, t0, dt, n);
-            rel = new StateVector(s.position(), s.velocity());
-            if (assist && !burn && ShipRules.thrustAllowed(warp) && dir.lengthSqr() == 0) {
-                burn = circularize(sys, earth, t, dt);
+            rel = flight.step(rel, SpaceScene.toEcliptic(dir).scale(thrust * share), mass(), t0, dt);
+            if (assist && dir.lengthSqr() == 0 && ShipRules.thrustAllowed(warp)) {
+                ShipFlight.Assist a = flight.circularize(rel, t, RCS_SHARE * thrust / mass() * dt);
+                if (a.deltaV() > 1e-6 && spend(a.deltaV())) {
+                    rel = a.state();
+                    burn = a.deltaV() > 1e-3;
+                }
             }
         }
-        if (checkLanding(scene, sys, earth, t)) {
+        Optional<ShipFlight.Contact> contact = flight.contact(rel, t);
+        if (contact.isPresent() && land(scene, flight, contact.get(), t)) {
             return false;
         }
-        Vec3 at = SpaceScene.toBlocks(rel.position());
+        Vec3 at = SpaceScene.place(flight.drawn(rel.position(), t));
         setPos(at.x, at.y, at.z);
         setDeltaMovement(Vec3.ZERO);
         return burn;
     }
 
-    /** The body whose pull dominates at the craft (the Moon inside its sphere of influence, else Earth). */
-    private AstroBody dominant(BodySystem sys, AstroBody earth, double t) {
-        for (String id : SpaceScene.BODIES) {
-            AstroBody b = sys.require(id);
-            if (b == earth) {
-                continue;
-            }
-            Vec3Ecl d = bodyRel(sys, earth, b, t);
-            if (rel.position().sub(d.p).length() < com.pizzaparker07.spacebreaker.core.astro.flight.OrbitPredictor.soi(sys, b)) {
-                return b;
-            }
-        }
-        return earth;
-    }
-
-    private record Vec3Ecl(com.pizzaparker07.spacebreaker.core.astro.Vec3 p, com.pizzaparker07.spacebreaker.core.astro.Vec3 v) {
-    }
-
-    private static Vec3Ecl bodyRel(BodySystem sys, AstroBody earth, AstroBody b, double t) {
-        if (b == earth) {
-            return new Vec3Ecl(com.pizzaparker07.spacebreaker.core.astro.Vec3.ZERO, com.pizzaparker07.spacebreaker.core.astro.Vec3.ZERO);
-        }
-        return new Vec3Ecl(sys.position(b, t).sub(sys.position(earth, t)), sys.velocity(b, t).sub(sys.velocity(earth, t)));
-    }
-
-    /** Flight assist: the attitude thrusters ease the orbit round about the dominant body. */
-    private boolean circularize(BodySystem sys, AstroBody earth, double t, double dt) {
-        AstroBody b = dominant(sys, earth, t);
-        Vec3Ecl c = bodyRel(sys, earth, b, t);
-        var p = rel.position().sub(c.p);
-        var v = rel.velocity().sub(c.v);
-        double r = p.length();
-        var radial = p.normalize();
-        var horizontal = v.sub(radial.scale(v.dot(radial)));
-        if (horizontal.length() < 1 || r < b.radius()) {
-            return false;
-        }
-        var target = horizontal.normalize().scale(Math.sqrt(b.mu() / r));
-        double maxDv = RCS_SHARE * thrust / mass() * dt;
-        var nv = FlightState.assist(v, target, maxDv);
-        double used = nv.sub(v).length();
-        if (used < 1e-6 || !spend(used)) {
-            return false;
-        }
-        rel = new StateVector(rel.position(), nv.add(c.v));
-        return used > 1e-3;
-    }
-
-    /** Hands over to a world's surface when the craft reaches it (in the picture or for real). */
-    private boolean checkLanding(ServerLevel scene, BodySystem sys, AstroBody earth, double t) {
-        Vec3 craft = SpaceScene.toBlocks(rel.position());
-        for (String id : SpaceScene.BODIES) {
-            AstroBody b = sys.require(id);
-            Vec3Ecl c = bodyRel(sys, earth, b, t);
-            var p = rel.position().sub(c.p);
-            var v = rel.velocity().sub(c.v);
-            double alt = p.length() - b.radius();
-            double drawn = b == earth ? SpaceScene.SCALE.radiusBlocks()
-                    : SpaceScene.SCALE.displayRadius(b.radius(), Math.max(c.p.length(), earth.radius()),
-                    com.pizzaparker07.spacebreaker.content.worldgen.SpaceSceneLayout.minRadius(id));
-            boolean touching = craft.distanceTo(SpaceScene.toBlocks(c.p)) < drawn * 1.02 && p.dot(v) < 0;
-            if (touching || alt < EntryGate.entryAltitude(b) && p.dot(v) < 0) {
-                return land(scene, sys, b, new StateVector(p, v), t);
-            }
-        }
-        return false;
-    }
-
-    private boolean land(ServerLevel scene, BodySystem sys, AstroBody b, StateVector local, double t) {
+    /** Lands on the body met, paying the Δv from where the craft is; without it (or a surface), swings back out. */
+    private boolean land(ServerLevel scene, ShipFlight flight, ShipFlight.Contact contact, double t) {
+        AstroBody b = contact.body();
+        StateVector local = contact.local();
         ResourceLocation id = ResourceLocation.parse(b.id());
         Optional<CelestialBody> body = Bodies.registry(scene.registryAccess()).flatMap(r -> r.getOptional(id));
         ServerLevel target = body.flatMap(CelestialBody::dimension).map(scene.getServer()::getLevel).orElse(null);
         double dv = ShipRules.landingDeltaV(b, local.position().length(), local.velocity().length());
         if (target == null || !spend(dv)) {
-            // not enough left to land (or nowhere to land): the craft swings back out
-            var radial = local.position().normalize();
-            var v = local.velocity();
-            var out = v.sub(radial.scale(2 * v.dot(radial)));
-            rel = new StateVector(rel.position(), rel.velocity().add(out.sub(v)));
+            rel = ShipFlight.bounce(rel, contact);
             warn(target == null ? Component.translatable("message.spacebreaker.ship.no_surface")
                     : Component.translatable("message.spacebreaker.ship.low_dv_landing", Math.round(dv), Math.round(deltaV())));
             return false;
         }
+        BodySystem sys = flight.sys();
         BodyLook look = BodyAdapter.look(sys, id, body.get(), sys.position(b, t).add(local.position()), t);
         SurfacePoint sp = SurfacePoint.of(local.position(), look, b.radius());
         long[] xz = sp.mapXZ(BLOCKS_PER_DEGREE);
@@ -537,6 +474,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         handOff(target, pos, new Vec3(0, -1, 0), SURFACE);
         return true;
     }
+
 
     private boolean tickSurface(ServerLevel level) {
         double g = Environment.gravity(level);
@@ -556,12 +494,30 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (onGround() && v.y < 0) {
             v = new Vec3(v.x * 0.6, 0, v.z * 0.6);
         }
+        boolean airborne = !onGround();
         setDeltaMovement(v);
         move(MoverType.SELF, v);
+        if (airborne && onGround()) {
+            touchdown(-v.y * 20);
+        }
         if (getY() > level.getMaxBuildHeight() + TAKEOFF_HEIGHT && getDeltaMovement().y > 0) {
             takeOff(level);
         }
         return share > 0;
+    }
+
+    /** A touchdown faster than this hurts the crew, m/s (a landing leg's stroke takes up the rest). */
+    public static final double SAFE_TOUCHDOWN = 10;
+
+    private void touchdown(double speed) {
+        if (speed <= SAFE_TOUCHDOWN) {
+            return;
+        }
+        float damage = (float) ((speed - SAFE_TOUCHDOWN) * 1.5);
+        for (Entity e : getPassengers()) {
+            e.hurt(damageSources().fall(), damage);
+        }
+        warn(Component.translatable("message.spacebreaker.ship.hard_landing", Math.round(speed)));
     }
 
     /** Climbing past the top of the world: into a low orbit over this spot, in the travel scene. */
@@ -583,13 +539,12 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             return;
         }
         double t = SpaceScene.time(scene);
-        AstroBody earth = sys.require(SpaceScene.CENTRAL);
         BodyLook look = BodyAdapter.look(sys, ResourceLocation.parse(id), Bodies.forLevel(level).get(), sys.position(b, t), t);
         SurfacePoint sp = new SurfacePoint(-getZ() / BLOCKS_PER_DEGREE, getX() / BLOCKS_PER_DEGREE, b.lowOrbitRadius() - b.radius());
         var up = sp.toEcliptic(look, b.radius()).normalize();
         StateVector orbit = ShipRules.circular(b, up, look.spinAxis().cross(up), b.lowOrbitRadius());
-        Vec3Ecl c = bodyRel(sys, earth, b, t);
-        StateVector state = new StateVector(orbit.position().add(c.p), orbit.velocity().add(c.v));
+        StateVector c = SpaceScene.flight(level).orElseThrow().bodyState(b, t);
+        StateVector state = new StateVector(orbit.position().add(c.position()), orbit.velocity().add(c.velocity()));
         toScene(scene, state);
     }
 
@@ -632,8 +587,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         BodyLook look = BodyAdapter.look(sys, ResourceLocation.parse(id), Bodies.forLevel(level).get(), sys.position(earth, t), t);
         // the station's orbit is equatorial at 400 km; where along it follows the way the craft left
         double phase = Math.atan2(getZ(), getX());
-        var up = look.toEcliptic(new com.pizzaparker07.spacebreaker.core.astro.Vec3(Math.cos(phase), Math.sin(phase), 0)).normalize();
-        toScene(scene, ShipRules.circular(earth, up, look.spinAxis().cross(up), earth.radius() + 400_000));
+        toScene(scene, ShipFlight.equatorialOrbit(earth, look.spinAxis(), look.primeMeridian(), STATION_ALTITUDE, phase));
     }
 
     private void tryPocket(ServerPlayer player) {
@@ -656,7 +610,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     }
 
     /** A low circular orbit over the given direction from the central body. */
-    private static StateVector lowOrbitOver(BodySystem sys, AstroBody earth, com.pizzaparker07.spacebreaker.core.astro.Vec3 dir, double t) {
+    private static StateVector lowOrbitOver(AstroBody earth, com.pizzaparker07.spacebreaker.core.astro.Vec3 dir) {
         var up = dir.length() < 1e-9 ? new com.pizzaparker07.spacebreaker.core.astro.Vec3(1, 0, 0) : dir.normalize();
         var east = new com.pizzaparker07.spacebreaker.core.astro.Vec3(0, 0, 1).cross(up);
         if (east.length() < 1e-6) {
@@ -666,7 +620,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     }
 
     private void toScene(ServerLevel scene, StateVector state) {
-        Vec3 at = SpaceScene.toBlocks(state.position());
+        Vec3 at = SpaceScene.craftBlocks(scene, state.position());
         ShipEntity moved = handOff(scene, at, Vec3.ZERO, SCENE);
         if (moved != null) {
             moved.setSceneState(state);

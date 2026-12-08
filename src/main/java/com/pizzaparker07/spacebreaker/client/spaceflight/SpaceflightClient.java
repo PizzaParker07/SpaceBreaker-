@@ -39,6 +39,9 @@ public final class SpaceflightClient {
     /** Prediction horizon and sampling for the cockpit's orbit readout, s. */
     static final double HORIZON = 10 * 86_400, STEP = 120;
 
+    /** Third-person camera distance while aboard a craft, blocks. */
+    static final float CAMERA_DISTANCE = 11F;
+
     private static volatile SpaceflightNet.StatePayload last;
     private static volatile CockpitReadout readout;
     private static long lastAt;
@@ -59,6 +62,25 @@ public final class SpaceflightClient {
     }
 
     @SubscribeEvent
+    static void gui(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, Spacebreaker.id("ship_warp"), SpaceflightClient::renderWarp);
+    }
+
+    /** The scene's time warp, top centre, while flying a craft there. */
+    static void renderWarp(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        SpaceflightNet.StatePayload s = last;
+        if (mc.options.hideGui || mc.player == null || !(mc.player.getVehicle() instanceof ShipEntity) || s == null || s.mode() != ShipEntity.SCENE) {
+            return;
+        }
+        var text = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.warp", s.warp());
+        int w = mc.font.width(text);
+        int x = (g.guiWidth() - w) / 2, y = 6;
+        g.fill(x - 4, y - 3, x + w + 4, y + 11, 0x90000000);
+        g.drawString(mc.font, text, x, y, s.warp() > 1 ? 0xFFE0B040 : 0xFF9FE3EA, false);
+    }
+
+    @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SpaceflightModule.SPACECRAFT.get(), ShipRenderer::new);
     }
@@ -73,6 +95,14 @@ public final class SpaceflightClient {
         });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
                 e -> tick());
+        // the hull is several blocks long: in third person, stand the camera off far enough to see the whole craft
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent.class,
+                e -> {
+                    var mc = Minecraft.getInstance();
+                    if (mc.player != null && mc.player.getVehicle() instanceof ShipEntity) {
+                        e.setDistance(Math.max(e.getDistance(), CAMERA_DISTANCE));
+                    }
+                });
     }
 
     private static void tick() {
@@ -88,7 +118,7 @@ public final class SpaceflightClient {
         send(ship, WARP_UP, SpaceflightNet.ControlPayload.WARP_UP);
         send(ship, WARP_DOWN, SpaceflightNet.ControlPayload.WARP_DOWN);
         send(ship, POCKET, SpaceflightNet.ControlPayload.POCKET);
-        if (readout != null && mc.level != null && mc.level.getGameTime() - lastAt > 60) {
+        if (readout != null && mc.level != null && Math.abs(mc.level.getGameTime() - lastAt) > 60) {
             readout = null;
         }
     }
@@ -105,9 +135,13 @@ public final class SpaceflightClient {
             return;
         }
         last = p;
-        lastAt = mc.level.getGameTime();
-        readout = build(p);
-        CockpitHud.setSource(() -> readout);
+        long now = mc.level.getGameTime();
+        // states come every tick; the orbit prediction behind the readout is redone a few times a second
+        if (readout == null || now - lastAt >= 5 || now < lastAt) {
+            lastAt = now;
+            readout = build(p);
+            CockpitHud.setSource(() -> readout);
+        }
     }
 
     /** The cockpit readout for a state from the server: in the scene, the orbit about the dominant body and its path. */

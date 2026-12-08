@@ -1125,15 +1125,31 @@ There are two layers, so the station never has to move:
   shared by everyone in it. With nobody in the scene it follows the world clock again. `BodyAdapter.registerClock`
   makes `BodyAdapter.simTime(level)` return scene time there, so the sky renderer follows it with no change.
 - **Flight assist** (V) eases the orbit round about the dominant body with the attitude thrusters, paying the Δv.
-- **Landing.** Reaching a body (the drawn sphere, or the entry interface for real) costs
+- **Drawing near a moon.** The Moon is drawn at least 24 blocks across, about twelve times its true local size, so
+  inside its sphere of influence `ShipFlight.drawn` stretches the craft's height above it to match. Low lunar orbit
+  is drawn 4 blocks above the drawn surface. The stretch blends back into the plain compression and meets it exactly
+  at the sphere's edge.
+- **Landing.** A body is reached at its entry interface: the top of the air, or half the low-orbit height on an
+  airless world (43 km on the Moon). That is also where the craft's picture reaches the drawn body. The landing costs
   `ShipRules.landingDeltaV` from there. With enough propellant the craft arrives above that latitude/longitude on
-  the surface (`SurfacePoint.mapXZ`, 100 blocks per degree), 40 blocks over the build limit; without, it swings back
-  out and the pilot is told the cost.
+  the surface (`SurfacePoint.mapXZ`, 100 blocks per degree), 40 blocks over the build limit, and flies down under
+  power; without it, it swings back out and the pilot is told the cost. Touching down faster than 10 m/s hurts the
+  crew; Minecraft's fall distance never does.
+- **Flight computer.** `LunarAutopilot` flies low Earth orbit → Moon surface using only the pilot's controls:
+  1. departure burn until the apoapsis reaches the Moon;
+  2. Lambert mid-course correction after 4 h;
+  3. sideways correction inside the Moon's sphere of influence;
+  4. orbit insertion at the closest approach;
+  5. de-orbit and descent.
+
+  `LunarAutopilotTest` runs it tick by tick under the game's rules: 2.6 days, 7.6 real minutes, departure 3.18 km/s,
+  low lunar orbit 235 km, landing 1.74 km/s, 2.5 km/s left after landing. The showcase scenario `spaceflight` flies
+  it in the game.
 - **Take-off.** Climbing 64 blocks over the build limit costs `ShipRules.ascentDeltaV` and puts the craft on a low
   circular orbit over the same spot, in the scene. Only bodies of the scene (Earth, Moon) lead there for now.
 - **Pocket ⇄ scene.** More than 256 blocks from the pocket origin, the craft enters the scene on the 400 km
   equatorial station orbit. In the scene, O drops it back into the pocket when `ShipRules.pocketReady`.
 - **Crew** stay seated through every hand-over (the rocketry recipe); a `HandOffPayload` lets the client call
   `SeamlessHandOff.expect`. Nobody can step out into the scene.
-- **Default figures:** 5 t dry, 30 t propellant, 120 kN, Isp 450 s (≈ 8.6 km/s): enough for low Earth orbit →
+- **Default figures:** 5 t dry, 32 t propellant, 120 kN, Isp 450 s (≈ 8.8 km/s): enough for low Earth orbit →
   Moon landing → back to Earth. The shipyard sets its own with `ShipEntity.setSpec(dry, propellant, thrust, isp)`.

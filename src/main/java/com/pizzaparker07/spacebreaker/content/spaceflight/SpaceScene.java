@@ -5,6 +5,7 @@ import com.pizzaparker07.spacebreaker.content.worldgen.SpaceSceneLayout;
 import com.pizzaparker07.spacebreaker.core.astro.BodyAdapter;
 import com.pizzaparker07.spacebreaker.core.astro.Vec3;
 import com.pizzaparker07.spacebreaker.core.astro.flight.SceneScale;
+import com.pizzaparker07.spacebreaker.core.astro.flight.SceneClock;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -42,14 +43,30 @@ public final class SpaceScene {
                 .map(reg -> SYSTEMS.computeIfAbsent(reg, r -> BodyAdapter.system(reg)));
     }
 
+    /** The scene's flight model (Earth at the centre, Earth and the Moon pulling). */
+    public static java.util.Optional<com.pizzaparker07.spacebreaker.core.astro.flight.ShipFlight> flight(Level level) {
+        return system(level).map(sys -> new com.pizzaparker07.spacebreaker.core.astro.flight.ShipFlight(sys, sys.require(CENTRAL),
+                BODIES.stream().map(sys::require).toList(), SCALE, SpaceSceneLayout::minRadius));
+    }
+
     public static boolean isScene(Level level) {
         return level.dimension() == EARTH_MOON || level.dimension().equals(EARTH_MOON);
     }
 
-    /** Block position of a point given relative to the central body (ecliptic, m). */
+    /** Block position of a point given relative to the central body (ecliptic, m), at the plain compression. */
     public static net.minecraft.world.phys.Vec3 toBlocks(Vec3 relMetres) {
-        Vector3d v = SpaceSceneLayout.toScene(SCALE.toBlocks(relMetres)).add(SpaceSceneLayout.ORIGIN);
+        return place(SCALE.toBlocks(relMetres));
+    }
+
+    /** Block position of a point in the compressed frame (ecliptic, blocks): the scene's rotation, kept inside the dimension. */
+    public static net.minecraft.world.phys.Vec3 place(Vec3 compressedBlocks) {
+        Vector3d v = SpaceSceneLayout.toScene(compressedBlocks).add(SpaceSceneLayout.ORIGIN);
         return new net.minecraft.world.phys.Vec3(v.x, Math.max(-MAX_Y, Math.min(MAX_Y, v.y)), v.z);
+    }
+
+    /** Where a craft at this state is drawn (magnified near the Moon, see ShipFlight.drawn). */
+    public static net.minecraft.world.phys.Vec3 craftBlocks(Level level, Vec3 relMetres) {
+        return flight(level).map(f -> place(f.drawn(relMetres, time(level)))).orElseGet(() -> toBlocks(relMetres));
     }
 
     /** Direction (or any vector) in the Minecraft scene frame as an ecliptic vector. */
@@ -65,18 +82,8 @@ public final class SpaceScene {
 
     // ---------------------------------------------------------------- clock
 
-    /**
-     * The scene clock: simulated time {@code time} at game tick {@code tick}, advancing {@code warp} simulated seconds
-     * per real second from there.
-     */
-    public record Anchor(long tick, double time, int warp) {
-        public double at(long gameTick) {
-            return time + (gameTick - tick) * TICK_SECONDS * warp;
-        }
-    }
-
     /** Clock on the client, set by {@link SpaceflightNet.ClockPayload}. */
-    static volatile Anchor clientAnchor;
+    static volatile SceneClock clientAnchor;
 
     public static void registerClock() {
         BodyAdapter.registerClock(EARTH_MOON, SpaceScene::time);
@@ -87,7 +94,7 @@ public final class SpaceScene {
         if (level instanceof ServerLevel server) {
             return Clock.of(server).anchor(server).at(server.getGameTime());
         }
-        Anchor a = clientAnchor;
+        SceneClock a = clientAnchor;
         return a == null ? BodyAdapter.worldSimTime(level) : a.at(level.getGameTime());
     }
 
@@ -95,32 +102,32 @@ public final class SpaceScene {
         if (level instanceof ServerLevel server) {
             return Clock.of(server).anchor(server).warp();
         }
-        Anchor a = clientAnchor;
+        SceneClock a = clientAnchor;
         return a == null ? 1 : a.warp();
     }
 
     /** Changes the scene's warp from now on, keeping time continuous, and tells the clients there. */
     public static void setWarp(ServerLevel scene, int warp) {
         Clock c = Clock.of(scene);
-        Anchor now = c.anchor(scene);
+        SceneClock now = c.anchor(scene);
         long tick = scene.getGameTime();
-        c.anchor = new Anchor(tick, now.at(tick), warp);
+        c.anchor = now.rewarp(tick, warp);
         c.setDirty();
         SpaceflightNet.sendClock(scene, c.anchor);
     }
 
     /** The scene's saved clock. While nobody is in the scene it re-joins the world clock at warp 1. */
     public static final class Clock extends SavedData {
-        private Anchor anchor;
+        private SceneClock anchor;
 
         static Clock of(ServerLevel scene) {
             return scene.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Clock::new, Clock::load), "spacebreaker_scene_clock");
         }
 
-        Anchor anchor(ServerLevel scene) {
+        SceneClock anchor(ServerLevel scene) {
             // nobody here: the scene follows the world clock, so it is never behind when someone arrives
             if (anchor == null || scene.players().isEmpty()) {
-                Anchor world = new Anchor(scene.getGameTime(), BodyAdapter.worldSimTime(scene), 1);
+                SceneClock world = new SceneClock(scene.getGameTime(), BodyAdapter.worldSimTime(scene), 1);
                 if (anchor == null || Math.abs(anchor.at(world.tick()) - world.time()) > 1 || anchor.warp() != 1) {
                     anchor = world;
                     setDirty();
@@ -132,7 +139,7 @@ public final class SpaceScene {
         static Clock load(CompoundTag tag, HolderLookup.Provider registries) {
             Clock c = new Clock();
             if (tag.contains("time")) {
-                c.anchor = new Anchor(tag.getLong("tick"), tag.getDouble("time"), Math.max(1, tag.getInt("warp")));
+                c.anchor = new SceneClock(tag.getLong("tick"), tag.getDouble("time"), Math.max(1, tag.getInt("warp")));
             }
             return c;
         }
