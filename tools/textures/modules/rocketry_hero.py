@@ -8,6 +8,8 @@ addressed in texels: column c (0..63) across the 32 px body, height y (0..63) fr
 import math
 import random
 
+from PIL import Image
+
 from sbtex.core import Canvas, clustered, mix, ramp
 
 K = 2  # texels per sheet pixel
@@ -37,7 +39,7 @@ FONT = {
 def up(cv):
     """The sheet at K times the size, pixel for pixel."""
     out = Canvas(cv.w * K, cv.h * K)
-    out.img = cv.img.resize((cv.w * K, cv.h * K))
+    out.img = cv.img.resize((cv.w * K, cv.h * K), Image.NEAREST)
     out.p = out.img.load()
     return out
 
@@ -265,8 +267,16 @@ def stringers(cv):
     return out
 
 
+LIMIT = 12  # STYLE.md: model sheets and hero parts
+
+
 def enhance(name, cv):
-    """The hero version of one part sheet (unchanged parts come back at the larger size only)."""
+    """The hero version of one part sheet, within the colour budget of a hero part."""
+    from modules.rocketry import limit_colours
+    return limit_colours(_enhance(name, cv), LIMIT)
+
+
+def _enhance(name, cv):
     if name.startswith('fuel_tank') and name.endswith('insulated'):
         return insulated(cv)
     if name.startswith('fuel_tank'):
