@@ -97,6 +97,7 @@ neoForge {
             // promo clips (tools/promo): -PpromoFrames=N frames per shot, -PpromoMove="forward,right,up,yaw,pitch"
             systemProperty 'spacebreaker.promoFrames', (project.findProperty('promoFrames') ?: '0').toString()
             systemProperty 'spacebreaker.promoMove', (project.findProperty('promoMove') ?: '0,0,0,0,0').toString()
+            systemProperty 'spacebreaker.promoFrom', (project.findProperty('promoFrom') ?: '0,0,0,0,0').toString()
             systemProperty 'spacebreaker.promoSettle', (project.findProperty('promoSettle') ?: '8').toString()
             jvmArguments.addAll '-Xmx3G'
         }

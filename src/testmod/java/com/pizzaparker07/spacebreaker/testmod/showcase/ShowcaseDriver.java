@@ -72,6 +72,8 @@ public final class ShowcaseDriver {
      */
     private static final int PROMO_FRAMES = Integer.getInteger("spacebreaker.promoFrames", 0);
     private static final double[] PROMO_MOVE = promoMove(System.getProperty("spacebreaker.promoMove", "0,0,0,0,0"));
+    /** -PpromoFrom="forward,right,up,yaw,pitch": where the clip starts, relative to the shot's own view (to frame it). */
+    private static final double[] PROMO_FROM = promoMove(System.getProperty("spacebreaker.promoFrom", "0,0,0,0,0"));
     private static final int PROMO_SETTLE = Integer.getInteger("spacebreaker.promoSettle", 8);
     private static boolean promoActive;
     private static int promoFrame;
@@ -297,6 +299,13 @@ public final class ShowcaseDriver {
             promoZ = mc.player.getZ();
             promoYaw = mc.player.getYRot();
             promoPitch = mc.player.getXRot();
+            double yawRad = Math.toRadians(promoYaw);
+            double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
+            promoX += fx * PROMO_FROM[0] - fz * PROMO_FROM[1];
+            promoY += PROMO_FROM[2];
+            promoZ += fz * PROMO_FROM[0] + fx * PROMO_FROM[1];
+            promoYaw += (float) PROMO_FROM[3];
+            promoPitch += (float) PROMO_FROM[4];
             promoFrame = -PROMO_SETTLE;
             promoActive = true;
             log("promo clip " + shot.name() + ": " + PROMO_FRAMES + " frames");
