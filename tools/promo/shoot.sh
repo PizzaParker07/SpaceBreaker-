@@ -21,8 +21,8 @@ mkdir -p "$OUT"
 
 SCENES=(
   "moon_earth|moon|03_earth_quarter|0,0,0,-24,6|1.5,0,0.4,-4,0|EARTH FROM THE MOON|384,400 km away, right where it should be"
-  "mars_rover|rover_mars|mars_02_driving|0,0,0,-16,0|1.5,1.5,0.2,-5,0|DRIVE ON MARS|Pressurised rovers, real Martian terrain"
-  "space_station|rocketry|38_orbit_day|0,0,0,-16,0|1.5,1,0,-5,0|BUILD A SPACE STATION|Modules, docking and solar wings in orbit"
+  "mars_rover|rover_mars|mars_02_driving|0,0,0,-27,0|1.5,1.5,0.2,-5,0|DRIVE ON MARS|Pressurised rovers, real Martian terrain"
+  "space_station|rocketry|38_orbit_day|0,0,0,-23,0|1.5,1,0,-5,0|BUILD A SPACE STATION|Modules, docking and solar wings in orbit"
   "io_lava|io|04_lava_lake|0,0,0,-18,-4|2,0,0,-5,0|THE LAVA LAKES OF IO|Jupiter's volcanic moon"
   "saturn_rings|enceladus|01_saturn_over_enceladus|0,0,0,-12,-12|0,2,0,-4,-2|SATURN'S RINGS|Seen from the ice of Enceladus"
 )
@@ -49,11 +49,11 @@ done
 
 # Launch and descent: one burst flight, 10 game ticks per frame.
 if want launch "$@" || want reentry "$@"; then
-  SB_FLIGHT_FRAMES=${FLIGHT_FRAMES:-110} run -Pscenario=rocketry '-Pshots=69_.*' -PshotPrefix=promo_flight
+  SB_FLIGHT_FRAMES=${FLIGHT_FRAMES:-150} run -Pscenario=rocketry '-Pshots=69_.*' -PshotPrefix=promo_flight
   want launch "$@" && python3 tools/promo/make_banner.py --frames "$SHOTS/promo_flight_69_flight_*.png" \
-      --select "${LAUNCH_SELECT:-0:40}" --crossfade 4 --fps 12 \
+      --select "${LAUNCH_SELECT:-12:58}" --crossfade 4 --fps 12 \
       --title 'FROM THE PAD TO ORBIT' --subtitle 'One seamless flight, no loading screen' --out "$OUT/launch"
   want reentry "$@" && python3 tools/promo/make_banner.py --frames "$SHOTS/promo_flight_69_flight_*.png" \
-      --select "${REENTRY_SELECT:-60:110}" --crossfade 4 --fps 12 \
+      --select "${REENTRY_SELECT:-84:150}" --crossfade 4 --fps 12 \
       --title 'REENTRY AND PARACHUTES' --subtitle 'Bring the crew home' --out "$OUT/reentry"
 fi
