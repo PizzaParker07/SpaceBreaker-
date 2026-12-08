@@ -104,6 +104,36 @@
     "facing=west,shape=refinery_top": {
       "model": "spacebreaker:block/refinery_top",
       "y": 270
+    },
+    "facing=north,shape=plant_lower": {
+      "model": "spacebreaker:block/empty_part"
+    },
+    "facing=east,shape=plant_lower": {
+      "model": "spacebreaker:block/empty_part",
+      "y": 90
+    },
+    "facing=south,shape=plant_lower": {
+      "model": "spacebreaker:block/empty_part",
+      "y": 180
+    },
+    "facing=west,shape=plant_lower": {
+      "model": "spacebreaker:block/empty_part",
+      "y": 270
+    },
+    "facing=north,shape=plant_upper": {
+      "model": "spacebreaker:block/empty_part"
+    },
+    "facing=east,shape=plant_upper": {
+      "model": "spacebreaker:block/empty_part",
+      "y": 90
+    },
+    "facing=south,shape=plant_upper": {
+      "model": "spacebreaker:block/empty_part",
+      "y": 180
+    },
+    "facing=west,shape=plant_upper": {
+      "model": "spacebreaker:block/empty_part",
+      "y": 270
     }
   }
 }

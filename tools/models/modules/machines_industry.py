@@ -372,7 +372,9 @@ def refinery():
 def parts():
     shapes = {'pumpjack_well': 'pumpjack_well', 'pumpjack_rear': 'pumpjack_rear', 'pumpjack_post': 'pumpjack_post',
               'pumpjack_beam': 'empty_part', 'pumpjack_head': 'empty_part',
-              'refinery_column': 'refinery_column', 'refinery_top': 'refinery_top'}
+              'refinery_column': 'refinery_column', 'refinery_top': 'refinery_top',
+              # the electrolysis plant draws itself (GeckoLib, from its controller); its parts only collide
+              'plant_lower': 'empty_part', 'plant_upper': 'empty_part'}
     variants = {}
     for shape, model in shapes.items():
         for facing, y in ROT.items():

@@ -109,7 +109,7 @@ final class ResearchLang {
         l.add("gui.spacebreaker.tablet.tab.guide", "Field guide", "Saha rehberi");
         l.add("gui.spacebreaker.tablet.tab.tech", "Technology", "Teknoloji");
         l.add("gui.spacebreaker.tablet.tab.missions", "Missions", "Görevler");
-        l.add("gui.spacebreaker.tablet.tab.planets", "Worlds", "Gezegenler");
+        l.add("gui.spacebreaker.tablet.tab.planets", "Worlds", "Dünyalar");
         l.add("gui.spacebreaker.tablet.tab_tip", "%s  [%s]", "%s  [%s]");
         l.add("gui.spacebreaker.tablet.header", "SPACEBREAKER · MISSION CONTROL", "SPACEBREAKER · GÖREV KONTROL");
         l.add("gui.spacebreaker.tablet.clock", "%s · %s", "%s · %s");

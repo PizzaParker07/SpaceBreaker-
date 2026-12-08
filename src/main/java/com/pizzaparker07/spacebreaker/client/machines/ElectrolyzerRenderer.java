@@ -31,20 +31,37 @@ import net.minecraft.world.phys.AABB;
  */
 public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachineBlockEntity> {
     private static final net.minecraft.resources.ResourceLocation WHITE = Spacebreaker.id("block/flagship_white");
-    /** Screen opening in the head (model px): x 2..14, y 8..14, front of the bezel at z 1. */
-    static final float SCREEN_X0 = 2F, SCREEN_X1 = 14F, SCREEN_Y0 = 8F, SCREEN_Y1 = 14F, SCREEN_Z = 0.96F;
+    /**
+     * Where a unit's canvas sits on its model (model px, front = north, viewer's left = +x): the screen opening
+     * (x0..x1, y0..y1, just in front of the bezel at z) whose 12 x 6 layout is drawn `scale` times larger and centred;
+     * the flank planes (x) with the centre z of the paint, the name's and the outlet label's heights and sizes.
+     */
+    public record Layout(String name, String header, float x0, float x1, float y0, float y1, float z, float scale,
+                         float leftX, float rightX, float flankZ, float nameY, float nameScale, float labelY, float labelScale) {
+    }
+
+    public static final Layout ELECTROLYZER = new Layout("SB-01", "SB-01  H2O ELECTROLYSIS", 2F, 14F, 8F, 14F, 0.96F, 1F,
+            15.02F, 0.98F, 8F, 12.3F, 0.27F, 9.2F, 0.12F);
+    public static final Layout PLANT = new Layout("SB-02", "SB-02  ELECTROLYSIS PLANT  x4", 2F, 30F, 16F, 28F, 0.96F, 2F,
+            31.02F, 0.98F, 10.5F, 26.5F, 0.5F, 21.5F, 0.22F);
     static final int GLASS = 0xF2071219, FRAME = 0xFF1E5468, CYAN = 0xFF5ADCF0, AMBER = 0xFFFFB028, RED = 0xFFF0483C;
     static final int WATER = 0xFF3C8CDC, H2 = 0xFFE05A48, O2 = 0xFF4CC07A, TRACK = 0xFF102630, DIM = 0xFF5E7580;
 
     private final Font font;
+    private final Layout layout;
 
     public ElectrolyzerRenderer(BlockEntityRendererProvider.Context ctx) {
+        this(ctx, ELECTROLYZER);
+    }
+
+    public ElectrolyzerRenderer(BlockEntityRendererProvider.Context ctx, Layout layout) {
         this.font = ctx.getFont();
+        this.layout = layout;
     }
 
     @Override
     public AABB getRenderBoundingBox(ProcessingMachineBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(0.25);
+        return new AABB(be.getBlockPos()).inflate(layout.scale() > 1F ? 2.5 : 0.25);
     }
 
     @Override
@@ -87,15 +104,16 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
             int light = LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().relative(out));
             pose.pushPose();
             if (left) {
-                pose.translate(15.02F, 0F, 8F);
+                pose.translate(layout.leftX(), 0F, layout.flankZ());
                 pose.mulPose(Axis.YP.rotationDegrees(90F));
             } else {
-                pose.translate(0.98F, 0F, 8F);
+                pose.translate(layout.rightX(), 0F, layout.flankZ());
                 pose.mulPose(Axis.YP.rotationDegrees(-90F));
             }
             // now +x runs along the flank to the viewer's right, +z points out of it, origin at the flank's middle
-            paint(pose, buffers, "SB-01", 12.3F, 0.27F, 0xFF2C3038, light);
-            paint(pose, buffers, left ? "H2 OUT" : "O2 OUT", 9.2F, 0.12F, left ? 0xFFB8392E : 0xFF2E7C4A, light);
+            paint(pose, buffers, layout.name(), layout.nameY(), layout.nameScale(), 0xFF2C3038, light);
+            paint(pose, buffers, left ? "H2 OUT" : "O2 OUT", layout.labelY(), layout.labelScale(),
+                    left ? 0xFFB8392E : 0xFF2E7C4A, light);
             pose.popPose();
         }
     }
@@ -127,15 +145,19 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
      */
     private void screen(PoseStack pose, Quads q, MultiBufferSource buffers, ElectrolyzerBlockEntity be, boolean lit, float t) {
         pose.pushPose();
-        pose.translate(SCREEN_X1, SCREEN_Y0, SCREEN_Z);
+        pose.translate(layout.x1(), layout.y0(), layout.z());
         pose.mulPose(Axis.YP.rotationDegrees(180F));
-        float w = SCREEN_X1 - SCREEN_X0, h = SCREEN_Y1 - SCREEN_Y0;
+        // the 12 x 6 layout, scaled up for bigger screens and centred in the opening
+        float k = layout.scale();
+        float w = 12F, h = 6F;
+        pose.translate(((layout.x1() - layout.x0()) - w * k) / 2F, ((layout.y1() - layout.y0()) - h * k) / 2F, 0F);
+        pose.scale(k, k, 1F);
         int fb = LightTexture.FULL_BRIGHT;
         q.rect(pose, 0F, 0F, w, h, 0F, GLASS, fb, 1);
         q.frame(pose, 0.1F, 0.1F, w - 0.1F, h - 0.1F, 0.002F, 0.08F, FRAME, fb);
 
         // header: name, divider, status light
-        text(pose, buffers, "SB-01  H2O ELECTROLYSIS", 0.45F, h - 0.35F, 0.068F, 0xFFBFE9F5);
+        text(pose, buffers, layout.header(), 0.45F, h - 0.35F, 0.068F * Math.min(1F, 9.5F / Math.max(1F, font.width(layout.header()) * 0.068F)), 0xFFBFE9F5);
         q.rect(pose, 0.4F, h - 1.05F, w - 0.4F, h - 1.0F, 0.004F, 0xFF285A6A, fb, 1);
         int st = statusColor(be, lit, t);
         q.rect(pose, w - 1.0F, h - 0.85F, w - 0.45F, h - 0.3F, 0.006F, st, fb, 1);

@@ -25,6 +25,7 @@ import org.joml.Matrix4f;
 public class PadFittingsRenderer implements BlockEntityRenderer<TrenchBlockEntity> {
     private static final ResourceLocation MOUNT = Spacebreaker.id("textures/entity/pad_mount.png");
     private static final ResourceLocation MARKING = Spacebreaker.id("textures/entity/pad_marking.png");
+    private static final ResourceLocation SCORCH = Spacebreaker.id("textures/entity/pad_scorch.png");
 
     public PadFittingsRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -71,6 +72,14 @@ public class PadFittingsRenderer implements BlockEntityRenderer<TrenchBlockEntit
                 float ix = sx * 0.84F, iz = sz * 0.84F;
                 box(mount, pose, Math.min(cx, ix) - 0.06F, 0.7F, Math.min(cz, iz) - 0.06F, Math.max(cx, ix) + 0.06F, 0.84F, Math.max(cz, iz) + 0.06F, lit);
             }
+        }
+        // the heat stain the launches have left round the trench
+        VertexConsumer soot = buffers.getBuffer(RenderType.entityTranslucent(SCORCH));
+        float e = 4.6F, sy = 0.002F;
+        float[][] q = {{-e, -e, 0, 0}, {-e, e, 0, 1}, {e, e, 1, 1}, {e, -e, 1, 0}};
+        for (float[] c : q) {
+            soot.addVertex(m, c[0], sy, c[1]).setColor(255, 255, 255, 255).setUv(c[2], c[3]).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(lit).setNormal(pose.last(), 0, 1, 0);
         }
         // painted markings on the plating: hazard stripes round the trench, a yellow line at the pad's edge
         VertexConsumer paint = buffers.getBuffer(RenderType.entityCutout(MARKING));
@@ -120,6 +129,6 @@ public class PadFittingsRenderer implements BlockEntityRenderer<TrenchBlockEntit
 
     @Override
     public AABB getRenderBoundingBox(TrenchBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(3, 2, 3);
+        return new AABB(be.getBlockPos()).inflate(5, 2, 5);
     }
 }

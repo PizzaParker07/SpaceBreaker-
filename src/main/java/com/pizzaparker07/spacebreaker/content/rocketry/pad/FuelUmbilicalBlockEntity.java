@@ -97,7 +97,7 @@ public class FuelUmbilicalBlockEntity extends BlockEntity {
             level.setBlock(pos, state.setValue(FuelUmbilicalBlock.CONNECTED, connect), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
             if (!connect && level instanceof net.minecraft.server.level.ServerLevel server) {
                 var facing = state.getValue(TowerAttachmentBlock.FACING);
-                server.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5 + facing.getStepX() * 1.2, pos.getY() + 0.4,
+                server.sendParticles(ParticleTypes.WHITE_SMOKE, pos.getX() + 0.5 + facing.getStepX() * 1.2, pos.getY() + 0.4,
                         pos.getZ() + 0.5 + facing.getStepZ() * 1.2, 18, 0.25, 0.2, 0.25, 0.06);
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 0.5F);
             }
@@ -114,7 +114,7 @@ public class FuelUmbilicalBlockEntity extends BlockEntity {
             var facing = state.getValue(TowerAttachmentBlock.FACING);
             double x = pos.getX() + 0.5 + facing.getStepX() * 0.9;
             double z = pos.getZ() + 0.5 + facing.getStepZ() * 0.9;
-            level.addParticle(ParticleTypes.CLOUD, x, pos.getY() + 0.5, z, facing.getStepX() * 0.03, -0.01, facing.getStepZ() * 0.03);
+            level.addParticle(ParticleTypes.WHITE_SMOKE, x, pos.getY() + 0.5, z, facing.getStepX() * 0.03, -0.01, facing.getStepZ() * 0.03);
         }
     }
 }

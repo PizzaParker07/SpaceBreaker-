@@ -42,7 +42,7 @@ final class FlagshipScenario implements ShowcaseScenario {
     @Override
     public void build(ServerLevel level) {
         gy = ground(level);
-        for (int x = X0 - 6; x <= X0 + 12; x++) {
+        for (int x = X0 - 6; x <= X0 + 17; x++) {
             for (int z = Z0 - 5; z <= Z0 + 8; z++) {
                 level.setBlock(new BlockPos(x, gy - 1, z), Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(), 2);
                 for (int y = gy; y < gy + 6; y++) {
@@ -54,7 +54,19 @@ final class FlagshipScenario implements ShowcaseScenario {
             level.setBlock(unit(i), MachinesModule.ELECTROLYZER.block().get().defaultBlockState()
                     .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
         }
+        // the electrolysis plant, facing the camera, its parts reaching one block west and one north
+        var plantBlock = MachinesModule.ELECTROLYSIS_PLANT.block().get();
+        var ps = plantBlock.defaultBlockState().setValue(MachineBlock.FACING, Direction.SOUTH);
+        level.setBlock(plant(), ps, Block.UPDATE_ALL);
+        plantBlock.build(level, plant(), ps);
+        // the station solar array (GeckoLib) beside a single tracker (block model): both must lean the same way
+        level.setBlock(new BlockPos(X0 - 4, gy, Z0), MachinesModule.SOLAR_ARRAY.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X0 - 4, gy, Z0 + 4), MachinesModule.SOLAR_PANEL.get().defaultBlockState(), Block.UPDATE_ALL);
         stage(level);
+    }
+
+    private BlockPos plant() {
+        return new BlockPos(X0 + 11, gy, Z0);
     }
 
     /** Puts each unit in its state: 0 running (charged, water in, outlets part full), 1 no power, 2 outlet full. */
@@ -67,6 +79,13 @@ final class FlagshipScenario implements ShowcaseScenario {
             be.tank(1).setFluid(new FluidStack(FluidsModule.HYDROGEN.get(), i == 2 ? 8_000 : 2_400));
             be.tank(2).setFluid(new FluidStack(FluidsModule.OXYGEN.get(), i == 2 ? 8_000 : 1_200));
             be.energy().setStored(i == 1 ? 0 : 31_000);
+            be.setChanged();
+        }
+        if (level.getBlockEntity(plant()) instanceof MachineBlockEntity be) {
+            be.tank(0).setFluid(new FluidStack(Fluids.WATER, 24_000));
+            be.tank(1).setFluid(new FluidStack(FluidsModule.HYDROGEN.get(), 9_000));
+            be.tank(2).setFluid(new FluidStack(FluidsModule.OXYGEN.get(), 4_500));
+            be.energy().setStored(120_000);
             be.setChanged();
         }
     }
@@ -95,6 +114,24 @@ final class FlagshipScenario implements ShowcaseScenario {
             s.add(new ShowcaseDriver.Shot(String.format("flagship_anim_%02d", f), 6000, cx + 0.8, gy + 0.95, cz + 1.25,
                     MoonScenario.yaw(-0.8, -1.25), 18F, true, fp, 3, f == 0 ? restage() : null, null));
         }
+        // the electrolysis plant (controller at x 11; the plant spans x 10..11, z -1..0, two blocks tall)
+        double px = X0 + 11.0, pz = Z0 + 0.5;
+        s.add(new ShowcaseDriver.Shot("flagship_10_plant_three_quarter", 6000, px + 1.9, gy + 2.3, pz + 2.6,
+                MoonScenario.yaw(-2.4, -3.1), 24F, true, fp, 120, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_11_plant_front_3m", 6000, px, gy + 1.7, pz + 3.5, 180F, 8F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_12_plant_hydrogen_flank", 6000, px - 4.0, gy + 2.2, pz + 1.0,
+                MoonScenario.yaw(3.0, -1.5), 16F, true, fp, 40, restage(), null));
+        for (int f = 0; f < 8; f++) {
+            s.add(new ShowcaseDriver.Shot(String.format("flagship_plant_anim_%02d", f), 6000, px + 2.0, gy + 2.3, pz + 3.0,
+                    MoonScenario.yaw(-2.0, -3.2), 18F, true, fp, f == 0 ? 60 : 5, f == 0 ? restage() : null, null));
+        }
+        // the solar array in the morning (sun in the east: the cells face east) and at noon, beside a single tracker
+        // from the east, looking west: in the morning both must show their cells
+        s.add(new ShowcaseDriver.Shot("flagship_20_solar_morning", 1500, X0 - 3.5 + 5.0, gy + 2.2, Z0 + 2.5, 90F, 14F, true, fp, 80, null, null));
+        s.add(new ShowcaseDriver.Shot("flagship_21_solar_close", 1500, X0 - 3.5 + 2.6, gy + 2.2, Z0 + 2.6,
+                MoonScenario.yaw(-2.4, -2.0), 26F, true, fp, 40, null, null));
+        s.add(new ShowcaseDriver.Shot("flagship_22_solar_noon", 6000, X0 - 3.5 + 2.6, gy + 2.2, Z0 + 2.6,
+                MoonScenario.yaw(-2.4, -2.0), 26F, true, fp, 80, null, null));
         // the screen in its new style, opened on the running unit
         s.add(new ShowcaseDriver.Shot("flagship_07_gui", 6000, cx, gy + 1.62, cz + 2.5, 180F, 20F, false, fp, 50, p -> {
             stage(p.serverLevel());

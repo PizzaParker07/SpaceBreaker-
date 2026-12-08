@@ -55,7 +55,7 @@ final class RocketryScenario implements ShowcaseScenario {
                 for (int y = F + 1; y <= F + 24; y++) {
                     level.setBlock(new BlockPos(x, y, z), air, Block.UPDATE_CLIENTS);
                 }
-                level.setBlock(new BlockPos(x, F, z), (Math.abs(x) <= 12 && Math.abs(z) <= 12 ? Blocks.SMOOTH_STONE : Blocks.GRASS_BLOCK).defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(new BlockPos(x, F, z), (Math.abs(x) <= 12 && Math.abs(z) <= 12 ? RocketryModule.LAUNCH_PAD.get() : Blocks.GRASS_BLOCK).defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
         // launch pad and flame trench
@@ -172,12 +172,18 @@ final class RocketryScenario implements ShowcaseScenario {
         level.setBlock(PAD.offset(-4, 24, -1), RocketryModule.WARNING_LIGHT.get().defaultBlockState()
                 .setValue(com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.COLOR,
                         com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.Colour.RED), Block.UPDATE_CLIENTS);
-        for (int[] c : new int[][]{{10, -9}, {-10, 9}, {-10, -9}}) {
-            for (int y = 1; y <= 9; y++) {
-                level.setBlock(PAD.offset(c[0], y, c[1]), rail, Block.UPDATE_ALL);
+        // light masts: a lattice column with a head of three lamps, two aimed at the pad and one up
+        BlockState lattice = RocketryModule.SERVICE_TOWER.get().defaultBlockState();
+        BlockState lamp = com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.FLOODLIGHT.get().defaultBlockState();
+        for (int[] c : new int[][]{{10, -9}, {-12, 7}, {-10, -9}}) {
+            for (int y = 1; y <= 10; y++) {
+                level.setBlock(PAD.offset(c[0], y, c[1]), lattice, Block.UPDATE_CLIENTS);
             }
-            level.setBlock(PAD.offset(c[0], 10, c[1]), com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.FLOODLIGHT.get().defaultBlockState(),
-                    Block.UPDATE_CLIENTS);
+            BlockPos head = PAD.offset(c[0], 10, c[1]);
+            Direction toX = c[0] > 0 ? Direction.WEST : Direction.EAST, toZ = c[1] > 0 ? Direction.NORTH : Direction.SOUTH;
+            level.setBlock(head.relative(toX), lamp.setValue(net.minecraft.world.level.block.DirectionalBlock.FACING, toX), Block.UPDATE_CLIENTS);
+            level.setBlock(head.relative(toZ), lamp.setValue(net.minecraft.world.level.block.DirectionalBlock.FACING, toZ), Block.UPDATE_CLIENTS);
+            level.setBlock(head.above(), lamp, Block.UPDATE_CLIENTS);
         }
     }
 
