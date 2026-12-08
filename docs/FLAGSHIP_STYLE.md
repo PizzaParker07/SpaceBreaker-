@@ -119,6 +119,17 @@ the parts reach one block to the viewer's left, one block back and one block up
 - **Recipe:** four electrolyzers, aluminium-lithium plates, steel plates and an advanced circuit.
 - **Item:** the item shows the electrolyzer's JSON model.
 
+## The station solar array (tools/models/modules/geo_solar_array.py)
+
+The `solar_array` tracker is a GeckoLib model in the same look:
+
+- **Pedestal:** a bolted flange, a braced mast and a white drive box with bearings and a cyan lamp.
+- **Wing:** three modules of deep blue cells with thin silver busbars (`solar_cells` material) in aluminium frames,
+  on an octagonal torque tube with flanges. Cross rails, struts and hinge knuckles join the modules.
+- **Tracking:** the `wing` bone turns to the tracker's tilt every frame (`SolarArrayGeoRenderer`; the same slewing
+  as the single tracker). It was checked side by side with the single tracker: both face the morning sun.
+- **Dust:** the dust film lies on the cells as before.
+
 ## Live parts
 
 - **Animations** (GeckoLib, `ElectrolyzerBlockEntity#registerControllers`), on three controllers:

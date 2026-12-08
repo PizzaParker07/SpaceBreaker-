@@ -59,6 +59,9 @@ final class FlagshipScenario implements ShowcaseScenario {
         var ps = plantBlock.defaultBlockState().setValue(MachineBlock.FACING, Direction.SOUTH);
         level.setBlock(plant(), ps, Block.UPDATE_ALL);
         plantBlock.build(level, plant(), ps);
+        // the station solar array (GeckoLib) beside a single tracker (block model): both must lean the same way
+        level.setBlock(new BlockPos(X0 - 4, gy, Z0), MachinesModule.SOLAR_ARRAY.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X0 - 4, gy, Z0 + 4), MachinesModule.SOLAR_PANEL.get().defaultBlockState(), Block.UPDATE_ALL);
         stage(level);
     }
 
@@ -122,6 +125,13 @@ final class FlagshipScenario implements ShowcaseScenario {
             s.add(new ShowcaseDriver.Shot(String.format("flagship_plant_anim_%02d", f), 6000, px + 2.0, gy + 2.3, pz + 3.0,
                     MoonScenario.yaw(-2.0, -3.2), 18F, true, fp, f == 0 ? 60 : 5, f == 0 ? restage() : null, null));
         }
+        // the solar array in the morning (sun in the east: the cells face east) and at noon, beside a single tracker
+        // from the east, looking west: in the morning both must show their cells
+        s.add(new ShowcaseDriver.Shot("flagship_20_solar_morning", 1500, X0 - 3.5 + 5.0, gy + 2.2, Z0 + 2.5, 90F, 14F, true, fp, 80, null, null));
+        s.add(new ShowcaseDriver.Shot("flagship_21_solar_close", 1500, X0 - 3.5 + 2.6, gy + 2.2, Z0 + 2.6,
+                MoonScenario.yaw(-2.4, -2.0), 26F, true, fp, 40, null, null));
+        s.add(new ShowcaseDriver.Shot("flagship_22_solar_noon", 6000, X0 - 3.5 + 2.6, gy + 2.2, Z0 + 2.6,
+                MoonScenario.yaw(-2.4, -2.0), 26F, true, fp, 80, null, null));
         // the screen in its new style, opened on the running unit
         s.add(new ShowcaseDriver.Shot("flagship_07_gui", 6000, cx, gy + 1.62, cz + 2.5, 180F, 20F, false, fp, 50, p -> {
             stage(p.serverLevel());
