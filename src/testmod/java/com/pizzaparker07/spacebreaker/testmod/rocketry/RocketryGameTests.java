@@ -1732,6 +1732,7 @@ public final class RocketryGameTests {
         // the climb through air is shown for over a minute, and the fall from entry to the chutes takes about half one,
         // so the sky and the planet below change slowly both ways
         helper.assertTrue(RocketEntity.ATMOSPHERE_ASCENT_SECONDS >= 60, "the climb to orbit through air is shown for at least a minute");
+        helper.assertTrue(RocketEntity.ASCENT_CEILING + 100 < 2047, "the climb stays well below y 2047, where packed block positions end");
         double y = RocketEntity.entryHeight(helper.getLevel());
         helper.assertTrue(y >= 1000 && y > helper.getLevel().getMaxBuildHeight() + 600, "capsules come in high above the world: " + y);
         double chutes = helper.getLevel().getSeaLevel() + 140;

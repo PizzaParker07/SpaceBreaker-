@@ -1238,6 +1238,12 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
     /** Top climbing speed through an atmosphere, blocks a tick (a slower, longer climb ends at a sensible height). */
     public static final double ATMOSPHERE_ASCENT_MAX_SPEED = 1.6;
 
+    /**
+     * Highest a climb goes: past y 2047 a position no longer fits the game's packed block positions, and the light
+     * engine reads a rocket up there as in the dark.
+     */
+    public static final double ASCENT_CEILING = 1900;
+
     /** Shortest climb shown, ticks: on a tiny asteroid the burn to orbit is a nudge, but the rocket still lifts off. */
     public static final int MIN_ASCENT_TICKS = 100;
 
@@ -1257,7 +1263,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         if (coast > 0) {
             coast--;
             setBurning(coast == 0);
-            vy = Math.max(0.2, vy - 0.004);
+            vy = Math.min(Math.max(0.2, vy - 0.004), Math.max(0.15, (ASCENT_CEILING - getY()) * 0.02));
         } else if (s < l.stages().size() && l.stages().get(s).hasEngine() && fuel[s] > 1e-6) {
             RocketLayout.Stage stage = l.stages().get(s);
             double atmosphere = s == ascentFirstStage && location().atmosphere() ? RocketMath.ASCENT_ATMOSPHERE : 0;
@@ -1275,6 +1281,8 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
             double twr = RocketMath.twr(l, s, fuel, g);
             double accel = Mth.clamp(0.004 + 0.008 * (twr - 1), 0.003, 0.03);
             vy = Math.min(location().atmosphere() ? ATMOSPHERE_ASCENT_MAX_SPEED : 5.0, vy + accel);
+            // ease off below the ceiling: block positions (and so the light the rocket is drawn with) stop at y 2047
+            vy = Math.min(vy, Math.max(0.15, (ASCENT_CEILING - getY()) * 0.02));
             if (t % 10 == 0) {
                 syncFuel();
             }
