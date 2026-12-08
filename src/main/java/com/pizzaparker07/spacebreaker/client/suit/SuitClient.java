@@ -2,16 +2,11 @@ package com.pizzaparker07.spacebreaker.client.suit;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
 import com.pizzaparker07.spacebreaker.content.suit.SuitModule;
-import com.pizzaparker07.spacebreaker.content.suit.SuitTanks;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,17 +19,10 @@ import com.pizzaparker07.spacebreaker.content.suit.SpaceSuitItem;
 import com.pizzaparker07.spacebreaker.content.suit.SuitTier;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.item.component.DyedItemColor;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
-import java.util.HashMap;
-import java.util.Map;
-
-/** Client registration for the EVA suit: armour models, overlay layer. */
+/** Client registration for the EVA suit: lamp beam layer, dye colours (the suit itself is a GeckoLib model, SuitArmorRenderer). */
 @EventBusSubscriber(modid = Spacebreaker.MOD_ID, value = Dist.CLIENT)
 public final class SuitClient {
-    private static final Map<String, EvaSuitModel> MODELS = new HashMap<>();
-
     private SuitClient() {
     }
 
@@ -85,34 +73,20 @@ public final class SuitClient {
     }
 
     @SubscribeEvent
-    static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(EvaSuitModel.HELMET, EvaSuitModel::createHelmet);
-        event.registerLayerDefinition(EvaSuitModel.TORSO, EvaSuitModel::createTorso);
-        event.registerLayerDefinition(EvaSuitModel.LEGS, EvaSuitModel::createLegs);
-        event.registerLayerDefinition(EvaSuitModel.BOOTS, EvaSuitModel::createBoots);
-        event.registerLayerDefinition(EvaSuitModel.OVERLAY, EvaSuitModel::createOverlay);
-    }
-
-    @SubscribeEvent
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void addLayers(EntityRenderersEvent.AddLayers event) {
-        MODELS.clear(); // re-bake after resource reloads
         for (PlayerSkin.Model skin : event.getSkins()) {
             PlayerRenderer renderer = event.getSkin(skin);
             if (renderer != null) {
-                renderer.addLayer(new SuitOverlayLayer<>(renderer, event.getEntityModels()));
+                renderer.addLayer(new SuitOverlayLayer<>(renderer));
             }
         }
         for (EntityType<?> type : new EntityType<?>[]{EntityType.ARMOR_STAND, EntityType.ZOMBIE, EntityType.HUSK, EntityType.SKELETON,
                 EntityType.STRAY, EntityType.DROWNED, EntityType.PIGLIN, EntityType.ZOMBIFIED_PIGLIN, EntityType.WITHER_SKELETON}) {
             if (event.getRenderer(type) instanceof LivingEntityRenderer living && living.getModel() instanceof HumanoidModel) {
-                living.addLayer(new SuitOverlayLayer(living, event.getEntityModels()));
+                living.addLayer(new SuitOverlayLayer(living));
             }
         }
-    }
-
-    private static EvaSuitModel model(ModelLayerLocation layer, String tier) {
-        return MODELS.computeIfAbsent(layer + "/" + tier, k -> new EvaSuitModel(Minecraft.getInstance().getEntityModels().bakeLayer(layer), tier));
     }
 
     /** Default colour of the dyeable accent parts (bearing rings, patches) per tier. */
@@ -134,43 +108,35 @@ public final class SuitClient {
         return FastColor.ARGB32.opaque(DyedItemColor.getOrDefault(stack, defaultAccent(tier)));
     }
 
-    private static IClientItemExtensions armour(ModelLayerLocation layer) {
-        return new IClientItemExtensions() {
-            @Override
-            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
-                String tier = stack.getItem() instanceof SpaceSuitItem suit ? suit.tier().id() : "eva";
-                EvaSuitModel model = model(layer, tier);
-                model.showManeuveringUnit(SuitTanks.hasManeuveringUnit(stack));
-                if (slot == EquipmentSlot.CHEST) {
-                    model.animatePack(entity, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-                }
-                return model;
-            }
-
-            @Override
-            public int getDefaultDyeColor(ItemStack stack) {
-                return accentColor(stack);
-            }
-        };
-    }
-
     @SubscribeEvent
     static void itemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> tintIndex == 1 ? accentColor(stack) : -1,
                 SuitModule.ALL_PIECES.stream().map(DeferredItem::get).toArray(net.minecraft.world.level.ItemLike[]::new));
     }
 
+    /**
+     * First person: the suit's sleeve and glove over the player's own arm. The player model is posed the way the
+     * hand renderer poses it, then only the suit's arm bone of that side is drawn.
+     */
     @SubscribeEvent
-    static void registerClientExtensions(RegisterClientExtensionsEvent event) {
-        for (DeferredItem<SpaceSuitItem> piece : SuitModule.ALL_PIECES) {
-            SpaceSuitItem item = piece.get();
-            ModelLayerLocation layer = switch (item.getType()) {
-                case HELMET -> EvaSuitModel.HELMET;
-                case CHESTPLATE -> EvaSuitModel.TORSO;
-                case LEGGINGS -> EvaSuitModel.LEGS;
-                default -> EvaSuitModel.BOOTS;
-            };
-            event.registerItem(armour(layer), item);
+    static void firstPersonGlove(net.neoforged.neoforge.client.event.RenderArmEvent event) {
+        var player = event.getPlayer();
+        ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        if (!(chest.getItem() instanceof SpaceSuitItem)
+                || !(net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) {
+            return;
         }
+        var model = renderer.getModel();
+        if (!(software.bernie.geckolib.animatable.client.GeoRenderProvider.of(chest)
+                .getGeoArmorRenderer(player, chest, net.minecraft.world.entity.EquipmentSlot.CHEST, model) instanceof SuitArmorRenderer geo)) {
+            return;
+        }
+        model.attackTime = 0F;
+        model.crouching = false;
+        model.swimAmount = 0F;
+        model.setupAnim(player, 0F, 0F, 0F, 0F, 0F);
+        net.minecraft.client.model.geom.ModelPart arm = event.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
+        arm.xRot = 0F;
+        geo.renderFirstPersonArm(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), chest, event.getArm(), arm);
     }
 }

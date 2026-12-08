@@ -381,6 +381,10 @@ public final class HelmetHud {
             int ww = font.width(warning);
             int wx = (g.guiWidth() - ww) / 2;
             int wy = g.guiHeight() - 59 - (player.isCreative() ? 0 : 10);
+            if (Minecraft.getInstance().gui.overlayMessageTime > 0) {
+                // the action bar message sits at guiHeight - 72; the warning goes a line above it instead of over it
+                wy = Math.min(wy, g.guiHeight() - 84);
+            }
             // fades in and out softly instead of blinking
             g.drawString(font, warning, wx, wy, argb(warningColor, alpha * Math.max(0.15F, pulse)), true);
         }
