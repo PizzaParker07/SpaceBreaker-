@@ -74,14 +74,16 @@ final class ShipGarageScenario implements ShowcaseScenario {
     public List<ShowcaseDriver.Shot> shots() {
         List<ShowcaseDriver.Shot> s = new ArrayList<>();
         for (ShipModule m : ShipModule.all()) {
-            s.add(view("ship_module_" + m.id(), List.of(m), 70, 10, 3));
+            s.add(m.slot() == ShipModule.Slot.WINGS ? view("ship_module_" + m.id(), List.of(m), 25, 7.5, 4)
+                    : view("ship_module_" + m.id(), List.of(m), 70, 6.5, 2));
         }
         for (int i = 0; i < CRAFTS.size(); i++) {
             List<ShipModule> c = CRAFTS.get(i);
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, 17, 4));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, 17, 2));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, 17, 5));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 2, 17));
+            double d = 0.5 * com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(c).length() + 1.5;
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, d, 0.25 * d));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, d, 0.12 * d));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, d, 0.3 * d));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 0.2, 1.05 * d));
         }
         s.add(view("ship_closeup_nose", CRAFTS.get(0), 40, 7, 3, 3));
         s.add(view("ship_closeup_engines", CRAFTS.get(0), 150, 7, 2, -3.5));

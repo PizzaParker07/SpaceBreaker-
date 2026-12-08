@@ -37,7 +37,17 @@ public final class ShipAssembler {
         List<ShipModule> spine = noseFirst.stream().filter(m -> m.slot().spine).toList();
         // (a layout lists the spine nose first, then the modules that hang on it)
         if (spine.isEmpty()) {
-            return Layout.EMPTY;
+            // modules that hang on a spine, shown on their own (a garage preview): centred
+            float r = 0;
+            List<Placed> out = new ArrayList<>();
+            for (ShipModule m : noseFirst) {
+                r = Math.max(r, m.radius());
+            }
+            for (ShipModule m : noseFirst) {
+                out.add(new Placed(m, -m.length() / 2, r + 0.1F));
+            }
+            float len = (float) noseFirst.stream().mapToDouble(ShipModule::length).max().orElse(0);
+            return out.isEmpty() ? Layout.EMPTY : new Layout(List.copyOf(out), len, r + 0.1F, r);
         }
         float length = 0, radius = 0;
         for (ShipModule m : spine) {
