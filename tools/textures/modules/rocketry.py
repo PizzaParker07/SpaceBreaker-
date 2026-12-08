@@ -2910,11 +2910,14 @@ def warning_light_lens(phase=None):
     return cv
 
 
+GREEN_LENS = ramp('#082a10', '#0d4219', '#166628', '#21923a', '#3cc458', '#86eb94', '#d4fbd8')
 RED_LENS = ramp('#3a0806', '#5e0d0a', '#8c1610', '#c4231a', '#ee3b2c', '#ff7a66', '#ffd0c4')
 
 
-def warning_light_lens_red(on=None):
-    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks)."""
+def warning_light_lens_red(on=None, lens=None):
+    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks).
+    With another lens ramp, the same dome in that colour (the green position light)."""
+    RED_LENS = lens or globals()['RED_LENS']
     cv = Canvas()
     for y in range(16):
         for x in range(16):
@@ -3248,6 +3251,8 @@ def export_facility(save):
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
     save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(None, GREEN_LENS)), 'block', 'warning_light_lens_green', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, None))
     # red, lit: a slow blink (one second on, one off), the bright frame glowing
     blink = Canvas(16, 32)
     for f, on in enumerate((True, False)):

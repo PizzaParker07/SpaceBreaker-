@@ -887,12 +887,14 @@ def station_blocks():
     write('models/block/warning_light_on.json', light_model('warning_light_lens_on', True))
     write('models/block/warning_light_red.json', light_model('warning_light_lens_red', False))
     write('models/block/warning_light_red_on.json', light_model('warning_light_lens_red_on', True))
+    write('models/block/warning_light_green.json', light_model('warning_light_lens_green', False))
+    write('models/block/warning_light_green_on.json', light_model('warning_light_lens_green_on', True))
     frot = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'south': {'x': 90, 'y': 180}, 'west': {'x': 90, 'y': 270}, 'east': {'x': 90, 'y': 90}}
     variants = {}
     for f, r in frot.items():
         for lit in ('false', 'true'):
             for powered in ('false', 'true'):
-                for colour, suffix in (('amber', ''), ('red', '_red')):
+                for colour, suffix in (('amber', ''), ('red', '_red'), ('green', '_green')):
                     model = b('warning_light' + suffix + ('_on' if lit == 'true' else ''))
                     variants[f'color={colour},facing={f},lit={lit},powered={powered}'] = dict({'model': model}, **r)
     write('blockstates/warning_light.json', {'variants': variants})

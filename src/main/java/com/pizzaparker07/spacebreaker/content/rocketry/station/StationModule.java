@@ -1,5 +1,7 @@
 package com.pizzaparker07.spacebreaker.content.rocketry.station;
 
+import com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock;
+
 import com.pizzaparker07.spacebreaker.content.rocketry.RocketryModule;
 import com.pizzaparker07.spacebreaker.content.suit.SuitModule;
 import net.minecraft.core.BlockPos;
@@ -179,6 +181,12 @@ public enum StationModule {
         return RocketryModule.STATION_WALL.get().defaultBlockState().setValue(StationWallBlock.FACING, inward);
     }
 
+    /** A light on the hull pointing {@code out}: green and red position lights, amber docking beacons. */
+    private static BlockState positionLight(Direction out, WarningLightBlock.Colour colour) {
+        return RocketryModule.WARNING_LIGHT.get().defaultBlockState().setValue(WarningLightBlock.FACING, out)
+                .setValue(WarningLightBlock.COLOR, colour).setValue(WarningLightBlock.LIT, colour != WarningLightBlock.Colour.AMBER);
+    }
+
     private static BlockState trim() {
         return com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.ALUMINUM_PANEL.base().get().defaultBlockState();
     }
@@ -341,8 +349,15 @@ public enum StationModule {
         }
         level.setBlock(at(wall, forward, halfWidth - 1, up + 1, length - 1), Blocks.END_ROD.defaultBlockState(), 3);
         level.setBlock(at(wall, forward, halfWidth - 1, up + 2, length - 1), Blocks.END_ROD.defaultBlockState(), 3);
-        level.setBlock(at(wall, forward, halfWidth + 1, -1, length - 1), Blocks.VERDANT_FROGLIGHT.defaultBlockState(), 3);
-        level.setBlock(at(wall, forward, -halfWidth - 1, -1, length - 1), Blocks.SHROOMLIGHT.defaultBlockState(), 3);
+        level.setBlock(at(wall, forward, halfWidth + 1, -1, length - 1), positionLight(right, WarningLightBlock.Colour.GREEN), 3);
+        level.setBlock(at(wall, forward, -halfWidth - 1, -1, length - 1), positionLight(right.getOpposite(), WarningLightBlock.Colour.RED), 3);
+        if (this == DOCKING) {
+            // amber beacons either side of the port, turning while a ship docks
+            for (int sgn : new int[]{-1, 1}) {
+                level.setBlock(at(wall, forward, sgn * (halfWidth - 1), up + 1, length - 1),
+                        positionLight(Direction.UP, WarningLightBlock.Colour.AMBER), 3);
+            }
+        }
         // a hazard band round the hull next to the far flange
         for (int r = -halfWidth + 1; r <= halfWidth - 1; r++) {
             level.setBlock(at(wall, forward, r, up, length - 1), stripe(), 3);
@@ -412,6 +427,24 @@ public enum StationModule {
             level.setBlock(at(wall, forward, 2, up + h, 1), Blocks.END_ROD.defaultBlockState(), 3);
             level.setBlock(at(wall, forward, -2, up + h, length - 1), Blocks.END_ROD.defaultBlockState(), 3);
         }
+        // EVA handrails round the roof edge, and the position lights at two corners (green right, red left)
+        BlockState rail = com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.RAILING.get().defaultBlockState();
+        java.util.List<BlockPos> rails = new java.util.ArrayList<>();
+        for (int f = 0; f <= length; f++) {
+            for (int r = -halfWidth; r <= halfWidth; r++) {
+                boolean edge = Math.abs(r) == halfWidth || f == 0 || f == length;
+                BlockPos p = at(wall, forward, r, up + 1, f);
+                if (edge && level.getBlockState(p).isAir()) {
+                    level.setBlock(p, rail, 3);
+                    rails.add(p);
+                }
+            }
+        }
+        for (BlockPos p : rails) {
+            level.setBlock(p, Block.updateFromNeighbourShapes(level.getBlockState(p), level, p), 3);
+        }
+        level.setBlock(at(wall, forward, halfWidth, up + 2, length), positionLight(Direction.UP, WarningLightBlock.Colour.GREEN), 3);
+        level.setBlock(at(wall, forward, -halfWidth, up + 2, length), positionLight(Direction.UP, WarningLightBlock.Colour.RED), 3);
     }
 
     /** Railings join up with their neighbours once all of them are placed. */
