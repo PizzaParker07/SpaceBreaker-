@@ -46,6 +46,15 @@ Parametric parts (`sbgeo/parts.py`):
 - `pipe(bone, start, end, radius, flanges=...)`: an axis-aligned pipe with an octagonal section and bolted flanges.
 - `pipe_path(bone, points, radius)`: axis-aligned runs with elbow bodies at the corners.
 - `blink(model, name, bones, period, on, phase)`: an on/off animation for lamp bones.
+- `swing_arm(model, name, parent, hinge, length)` and `swing_animations(model, bone, angle=90, seconds=2)`: a
+  crew access arm on a vertical hinge (an enclosed white walkway with a window band, ribs, a roof, a hand rail and
+  a hinge drum). Animations: `extend` and `retract` (held at the end), plus `stowed` and `extended` poses.
+- `umbilical(model, name, parent, root, reach)` and `umbilical_animations(model, name)`: two lagged hoses to a
+  quick-disconnect plate (bones `<name>` and `<name>_plate`). Animations: `connected`, and `release` (the plate
+  kicks off and drops, the hoses swing down and hold).
+- `tower_segment(model, parent, kind, blocks, width, depth, x0, z0)`: a lattice service tower section, `base`
+  (tiled footing with hazard edges, anchor plates), `middle` (stack it) or `top` (closed with a mast and
+  `lamp_amber` / `lamp_cyan` bones).
 
 On the Java side: the block entity implements `GeoBlockEntity` with its animation controllers, and a
 `DefaultedBlockGeoModel` sets the bones that follow live values (scale, hidden). A `GeoBlockRenderer` adds

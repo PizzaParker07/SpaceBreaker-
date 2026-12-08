@@ -224,8 +224,9 @@ class Model:
             'bones': bones}]}
 
     def animation(self, name, length, loop=True, bones=None):
-        """bones: {bone: {'rotation'|'position'|'scale': {time_s: [x, y, z] or {'vector': [...], 'easing': ...}}}}.
-        Vectors are in Java model space; x is mirrored here for Bedrock (rotation y/z and position x flip sign)."""
+        """bones: {bone: {'rotation'|'position'|'scale': {time_s: [x, y, z]}}}. loop: True, False or
+        'hold_on_last_frame'. Vectors are in Java model space; x is mirrored here for Bedrock (rotation y/z and
+        position x flip sign)."""
         conv = {}
         for bone, chans in (bones or {}).items():
             conv[bone] = {}
