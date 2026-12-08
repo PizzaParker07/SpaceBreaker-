@@ -2215,6 +2215,32 @@ def rocket_plume_nuclear():
     return cv
 
 
+def pad_mount():
+    """Painted steel of the launch mount: light grey with a lit edge, a shaded edge and a weld line."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            v = 4 if y < 2 or x < 2 else (1 if y > 13 or x > 13 else 3)
+            cv[x, y] = TOWER[v]
+    for x in range(2, 14):
+        cv[x, 8] = TOWER[2]
+    return cv
+
+
+def pad_marking():
+    """Pad paint, as horizontal strips: rows 0-7 hazard stripes (yellow and black), rows 8-9 a plain yellow line."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            if y < 8:
+                cv[x, y] = HAZARD[3] if ((x + y) // 4) % 2 == 0 else CARBON[1]
+            elif y < 10:
+                cv[x, y] = HAZARD[3] if y == 8 else HAZARD[2]
+            else:
+                cv[x, y] = HAZARD[2]
+    return cv
+
+
 def rocket_steam(i):
     """A billow of launch steam (32x32, tinted in game): a cauliflower of round lumps, each lit from the top-left
     (bright sunlit crowns, soft grey undersides), with feathered translucent edges; three variants."""
@@ -3156,6 +3182,8 @@ def export_facility(save):
     save(moon_map(), 'environment', 'orbit_moon')
     save(disc(earth_map, 2048, 1024, limb=(110, 170, 240, 120)), 'environment', 'orbit_earth_disc')
     save(disc(moon_map, 512, 256), 'environment', 'orbit_moon_disc')
+    save(pad_mount(), 'entity', 'pad_mount')
+    save(pad_marking(), 'entity', 'pad_marking')
     save(rocket_plume(), 'entity', 'rocket_plume')
     save(rocket_plume_nuclear(), 'entity', 'rocket_plume_nuclear')
     save(rocket_smoke_column(), 'entity', 'rocket_smoke_column')
