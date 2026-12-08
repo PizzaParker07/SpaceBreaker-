@@ -3,6 +3,7 @@ package com.pizzaparker07.spacebreaker.testmod.showcase;
 import com.pizzaparker07.spacebreaker.Spacebreaker;
 import com.pizzaparker07.spacebreaker.client.guide.GuideScreen;
 import com.pizzaparker07.spacebreaker.client.research.ResearchScreen;
+import com.pizzaparker07.spacebreaker.client.tablet.TabletScreen;
 import com.pizzaparker07.spacebreaker.content.machines.MachinesModule;
 import com.pizzaparker07.spacebreaker.content.research.Research;
 import com.pizzaparker07.spacebreaker.content.research.ResearchModule;
@@ -180,6 +181,37 @@ final class ResearchScenario implements ShowcaseScenario {
         };
     }
 
+    private static Runnable tablet(TabletScreen.Tab tab, long frozenMs) {
+        return () -> {
+            Minecraft.getInstance().getToasts().clear();
+            TabletScreen.freezePowerOn(frozenMs);
+            TabletScreen.open(tab);
+        };
+    }
+
+    private static Runnable tabletChapter(String chapter) {
+        return () -> {
+            Minecraft.getInstance().getToasts().clear();
+            TabletScreen.freezePowerOn(-1);
+            TabletScreen.openChapter(Spacebreaker.id(chapter));
+        };
+    }
+
+    private static Runnable tabletWorld(String world) {
+        return () -> {
+            Minecraft.getInstance().getToasts().clear();
+            TabletScreen.freezePowerOn(-1);
+            TabletScreen.selectWorld(Spacebreaker.id(world));
+            TabletScreen.open(TabletScreen.Tab.PLANETS);
+        };
+    }
+
+    private static void holdTablet(ServerPlayer player) {
+        hands(player);
+        player.getInventory().selected = 8;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(8));
+    }
+
     private static Runnable guideContents() {
         return () -> {
             Minecraft.getInstance().getToasts().clear();
@@ -259,6 +291,17 @@ final class ResearchScenario implements ShowcaseScenario {
         s.add(new Shot("14_test_stand", 9500, 31.5, m + 4.5, 20.5, 200F, 14F, true, fp, 80, null, null));
         s.add(new Shot("15_observatory_dusk", 12600, 4.5, m + 5.5, 22.5, 225F, 8F, true, fp, 120, null, null));
         s.add(new Shot("16_hotbar", 6000, 0.5, g + 1.62, 4.5, 180F, 30F, false, fp, 40, ResearchScenario::hands, null));
+        // mission tablet (the field guide and the tree on one hand-held screen)
+        s.add(new Shot("30_tablet_guide", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, ResearchScenario::emptyHand, tablet(TabletScreen.Tab.GUIDE, -1)));
+        s.add(new Shot("31_tablet_chapter", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tabletChapter("first_flight")));
+        s.add(new Shot("32_tablet_tech", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, ResearchScenario::learnSome, tablet(TabletScreen.Tab.TECH, -1)));
+        s.add(new Shot("33_tablet_missions", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tablet(TabletScreen.Tab.MISSIONS, -1)));
+        s.add(new Shot("34_tablet_planets", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tabletWorld("mars")));
+        s.add(new Shot("35_tablet_boot_1", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 120)));
+        s.add(new Shot("36_tablet_boot_2", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 330)));
+        s.add(new Shot("37_tablet_boot_3", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 470)));
+        s.add(new Shot("38_tablet_boot_4", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 640)));
+        s.add(new Shot("39_tablet_in_hand", 6000, 0.5, g + 1.62, 4.5, 180F, 20F, false, fp, 40, ResearchScenario::holdTablet, null));
         s.add(new Shot("17_creative_tab", 6000, 0.5, g + 1.62, 4.5, 180F, 30F, false, fp, 30, ResearchScenario::hands, ResearchScenario::researchTab));
         // Turkish field guide (docs/screenshots/guide): contents, a machine with its recipe, first flight, the Moon, the launch pad.
         s.add(new Shot("20_tr_switch", 6000, 0.5, g + 1.62, 4.5, 180F, 30F, false, fp, 600, null, turkish()));
