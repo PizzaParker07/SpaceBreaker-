@@ -61,12 +61,12 @@ def jupiter(lon, lat):
             if abs(((lon - fl - (7 - ll) * 2.5) + 180) % 360 - 180) < 2.2 * (ll / 7):
                 tone = 'festoon'
     # the Great Red Spot in its pale hollow (south of the equator)
-    g = math.hypot(((lon - 290 + 180) % 360 - 180) / 13, (lat + 22) / 6)
+    g = math.hypot(((lon - 290 + 180) % 360 - 180) / 22, (lat + 22) / 8.5)
     if g < 1.3:
         tone = 'zone' if g > 1.0 else ('grs2' if g > 0.6 else 'grs')
     # white ovals along the south temperate belt
     for k in range(5):
-        if math.hypot(((lon - 30 - k * 70 + 180) % 360 - 180) / 3.4, (lat + 36) / 2.2) < 1:
+        if math.hypot(((lon - 30 - k * 70 + 180) % 360 - 180) / 6, (lat + 36) / 3.4) < 1:
             tone = 'oval'
     return JUP[tone]
 
@@ -134,8 +134,8 @@ def neptune(lon, lat):
 
 IO = [_hex(c) for c in ('#1b1612', '#6e2f1b', '#b5512e', '#b39a58', '#ddc35e', '#e9d985', '#f2efd8', '#8a7558')]
 IO_N = _value_noise(9411, [(16, 8), (48, 22), (120, 60)])
-IO_VENTS = [(255, -19, 5.5), (310, 10, 2.5), (95, 5, 3), (180, -40, 2.5), (40, 30, 2), (130, -25, 2.5), (350, -60, 2), (210, 45, 2),
-            (70, -5, 2.2), (280, 55, 1.8)]
+IO_VENTS = [(255, -19, 8), (310, 10, 5), (95, 5, 5.5), (180, -40, 4.5), (40, 30, 4), (130, -25, 4.5), (350, -60, 4), (210, 45, 4),
+            (70, -5, 4.2), (280, 55, 3.6)]
 
 
 def io(lon, lat):
@@ -149,7 +149,7 @@ def io(lon, lat):
         tone = IO[3] if abs(lat) < 70 else IO[7]
     for k, (vl, vla, r) in enumerate(IO_VENTS):
         d = _ang(lon, lat, vl, vla)
-        if k == 0 and abs(d - r * 2.3) < r * 0.45 * (0.7 + 0.6 * n(u * 5, v)):
+        if k == 0 and abs(d - r * 2.4) < r * 0.6 * (0.8 + 0.5 * n(u * 5, v)):
             tone = IO[2]          # the big red plume ring
         if d < r * (0.6 + 0.5 * n(u * 7 + k, v)):
             tone = IO[0] if d < r * 0.35 else IO[1]
@@ -183,9 +183,9 @@ def europa(lon, lat):
     if n(u * 2 + 0.3, v) > 0.64:
         tone = EUR[2]
     # the lineae: reddish-brown crack bands with dark centres, crossing the whole moon
-    d = _arcs(lon + 4 * (n(u * 3, v) - 0.5), lat, 9422, 11, 0.7)
+    d = _arcs(lon + 4 * (n(u * 3, v) - 0.5), lat, 9422, 8, 2.4)
     if d < 1:
-        tone = EUR[0] if d < 0.45 else EUR[1]
+        tone = EUR[0] if d < 0.35 else EUR[1]
     return tone
 
 
@@ -209,9 +209,9 @@ def ganymede(lon, lat):
         tone = GAN[4] if abs(lat) < 72 else GAN[5]
     # a bright young crater with rays
     d = _ang(lon, lat, 200, 18)
-    if d < 2.2:
+    if d < 5:
         tone = GAN[5]
-    elif d < 14 and math.sin(math.atan2(lat - 18, lon - 200) * 9) > 0.8 and n(u * 9, v) > 0.45:
+    elif d < 22 and math.sin(math.atan2(lat - 18, lon - 200) * 9) > 0.8 and n(u * 9, v) > 0.45:
         tone = GAN[4]
     return tone
 
@@ -229,9 +229,9 @@ def callisto(lon, lat):
     tone = _pick(CAL[:4], 0.25 + (n(u, v) - 0.5) * 1.4 + 0.25)
     # the great multi-ring basin: a bright centre and pale rings
     d = _ang(lon, lat, 56, 15)
-    if d < 6:
+    if d < 11:
         tone = CAL[4]
-    elif d < 30 and abs(math.sin(d * 0.75)) < 0.12:
+    elif d < 40 and abs(math.sin(d * 0.45)) < 0.22:
         tone = CAL[3]
     # bright young craters peppering the dark crust
     for cl, cla, r in CAL_CRATERS:
@@ -267,18 +267,18 @@ def enceladus(lon, lat):
     if n(u * 3, v) > 0.7:
         tone = ENC[4]
     # the south polar tiger stripes: four parallel blue-grey fractures
-    if lat < -58:
+    if lat < -48:
         for k in range(4):
             off = -1.5 + k
-            stripe = -72 + off * 4.2 + 1.6 * math.sin(math.radians(lon * 2 + k * 40))
-            if abs(lat - stripe) < 0.8 and (lon % 360) < 300:
-                return ENC[0] if abs(lat - stripe) < 0.4 else ENC[1]
+            stripe = -66 + off * 6.5 + 2.4 * math.sin(math.radians(lon * 2 + k * 40))
+            if abs(lat - stripe) < 2.0 and (lon % 360) < 300:
+                return ENC[0] if abs(lat - stripe) < 1.0 else ENC[1]
     return tone
 
 
 TRI = [_hex(c) for c in ('#3a3433', '#7a8e86', '#98a69e', '#c9b6b0', '#dcc6bf', '#ece0db')]
 TRI_N = _value_noise(9461, [(16, 8), (50, 24), (130, 60)])
-TRI_STREAKS = [(random.Random(9462 + i).uniform(0, 360), random.Random(9562 + i).uniform(-75, -25)) for i in range(40)]
+TRI_STREAKS = [(random.Random(9462 + i).uniform(0, 360), random.Random(9562 + i).uniform(-75, -25)) for i in range(22)]
 
 
 def triton(lon, lat):
@@ -291,18 +291,27 @@ def triton(lon, lat):
         for sl, sla in TRI_STREAKS:
             dl = ((lon - sl + 180) % 360) - 180
             dla = lat - sla
-            if 0 < dl < 9 and abs(dla - dl * 0.35) < 0.7 * (1 - dl / 9):
+            if 0 < dl < 20 and abs(dla - dl * 0.35) < 2.2 * (1 - dl / 20):
                 return TRI[0]
         return tone
     # cantaloupe terrain: grey-green dimples
     w = 30 * (n(u * 4, v) - 0.5)
-    c = math.sin(math.radians((lon + w) * 21)) * math.sin(math.radians((lat - w) * 23)) + (n(u * 6, v) - 0.5) * 2.2
+    c = math.sin(math.radians((lon + w) * 9)) * math.sin(math.radians((lat - w) * 10)) + (n(u * 3, v) - 0.5) * 1.6
     return TRI[1] if c > 0.45 else TRI[2] if c > -0.2 else TRI[3]
 
 
 MAPS = {'jupiter': jupiter, 'saturn': saturn, 'uranus': uranus, 'neptune': neptune, 'io': io, 'europa': europa,
         'ganymede': ganymede, 'callisto': callisto, 'titan': titan, 'enceladus': enceladus, 'triton': triton}
 GIANTS = ('jupiter', 'saturn', 'uranus', 'neptune')
+
+
+def export(save):
+    """orbit_<body>.png: giants 1024 x 512, moons 512 x 256 (the space scene's maps, read by the sky renderer)."""
+    out = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'src', 'main', 'resources', 'assets', 'spacebreaker',
+                       'textures', 'environment')
+    for name in MAPS:
+        w, h = (1024, 512) if name in GIANTS else (512, 256)
+        render(name, w, h).save(os.path.join(out, 'orbit_' + name + '.png'))
 
 
 def render(name, w, h):

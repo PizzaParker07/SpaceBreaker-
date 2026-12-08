@@ -148,7 +148,9 @@ public final class SpaceflightClient {
     static CockpitReadout build(SpaceflightNet.StatePayload p) {
         Minecraft mc = Minecraft.getInstance();
         if (p.mode() != ShipEntity.SCENE || mc.level == null) {
-            return CockpitReadout.of(new FlightReadout(p.body(), 0, p.altitude(), true, p.dv(), p.dvMax(), p.assist(), List.of(), Double.NaN, Double.NaN));
+            // on a surface: the vertical speed (negative going down) and the height above the ground
+            return CockpitReadout.of(new FlightReadout(p.body(), p.vy(), Math.max(0, p.altitude()), true, p.dv(), p.dvMax(), p.assist(),
+                    List.of(), Double.NaN, Double.NaN));
         }
         var sysOpt = SpaceScene.system(mc.level);
         if (sysOpt.isEmpty()) {

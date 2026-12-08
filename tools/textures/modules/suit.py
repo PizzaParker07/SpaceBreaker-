@@ -910,6 +910,16 @@ def boots_extras(cv, tier):
 SHEET_COLOURS = 12
 
 
+def lit_only(off: Canvas, on: Canvas) -> Canvas:
+    """The texels a lit front adds or changes against the unlit one; the rest transparent."""
+    out = Canvas(on.w, on.h)
+    for y in range(on.h):
+        for x in range(on.w):
+            if on[x, y] != off[x, y]:
+                out[x, y] = on[x, y]
+    return out
+
+
 def limit_colours(cv, n=SHEET_COLOURS, keep=()):
     """Brings a model sheet down to {@code n} opaque colours (STYLE.md: model sheets up to 12): the least used colour
     is folded into its nearest neighbour until {@code n} are left. Colours in {@code keep} (markings, lights) stay."""
@@ -1771,6 +1781,10 @@ def export_blocks(save):
     save(distributor_front(True), 'block', 'oxygen_distributor_front_on', paint, wrap=False)
     save(station_front(), 'block', 'suit_station_front', paint, wrap=False)
     save(station_front(True), 'block', 'suit_station_front_on', paint, wrap=False)
+    # the lit texels alone, drawn full bright over the front while running (shader packs that skip the _s emission
+    # in their default settings still show them lit)
+    for name, fn in (('oxygen_filler', filler_front), ('oxygen_distributor', distributor_front), ('suit_station', station_front)):
+        save(lit_only(fn(), fn(True)), 'block', name + '_front_glow')
     save(station_top(), 'block', 'suit_station_top', metal, wrap=False)
     save(airlock_frame(), 'block', 'airlock_door_frame', metal, wrap=False)
     save(airlock_panel(), 'block', 'airlock_door_panel', paint, wrap=False)
