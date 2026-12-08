@@ -82,7 +82,7 @@ class Face:
         rot = self.cube.rotation
         if rot and rot[2]:
             piv = self.cube.pivot or [(self.cube.fr[i] + self.cube.to[i]) / 2 for i in range(3)]
-            a = math.radians(rot[2])
+            a = -math.radians(rot[2])    # a positive z turn renders clockwise seen from +z
             dx, dy = x - piv[0], y - piv[1]
             x, y = piv[0] + dx * math.cos(a) - dy * math.sin(a), piv[1] + dx * math.sin(a) + dy * math.cos(a)
         return x, y, z

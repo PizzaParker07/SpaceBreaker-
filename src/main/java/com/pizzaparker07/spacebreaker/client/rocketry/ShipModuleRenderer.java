@@ -68,11 +68,51 @@ public final class ShipModuleRenderer {
         @Override
         public net.minecraft.client.renderer.RenderType getRenderType(Part part, ResourceLocation texture) {
             return GLASSY.contains(part.module.id()) ? net.minecraft.client.renderer.RenderType.entityTranslucent(texture)
-                    : super.getRenderType(part, texture);
+                    : net.minecraft.client.renderer.RenderType.entityCutoutNoCull(texture);
         }
     }
 
     private static final java.util.Set<String> GLASSY = java.util.Set.of("nose_canopy");
+
+    /**
+     * GeckoLib's object renderer, without the half-block shift it applies to centre a block-sized object: ours are
+     * placed already. (It applies that shift on every pass, so a counter-shift from outside held for the model but
+     * left the glow layer's second pass half a block off.)
+     */
+    static final class ModuleRenderer extends GeoObjectRenderer<Part> {
+        ModuleRenderer() {
+            super(new PartModel());
+        }
+
+        @Override
+        public void preRender(PoseStack pose, Part part, software.bernie.geckolib.cache.object.BakedGeoModel model,
+                              MultiBufferSource buffers, com.mojang.blaze3d.vertex.VertexConsumer buffer, boolean reRender,
+                              float partialTick, int light, int overlay, int colour) {
+            this.objectRenderTranslations = new org.joml.Matrix4f(pose.last().pose());
+            scaleModelForRender(this.scaleWidth, this.scaleHeight, pose, part, model, reRender, partialTick, light, overlay);
+        }
+    }
+
+    /**
+     * GeckoLib's glow layer, drawn only after the module's own faces are in the depth buffer: otherwise a batching
+     * buffer can draw the glow first, and glowing faces inside the hull (a thruster's chamber, a lamp behind a panel)
+     * show through it.
+     */
+    static final class DepthSafeGlow extends AutoGlowingGeoLayer<Part> {
+        DepthSafeGlow(GeoObjectRenderer<Part> renderer) {
+            super(renderer);
+        }
+
+        @Override
+        public void render(PoseStack pose, Part part, software.bernie.geckolib.cache.object.BakedGeoModel model,
+                           net.minecraft.client.renderer.RenderType renderType, MultiBufferSource buffers,
+                           com.mojang.blaze3d.vertex.VertexConsumer buffer, float partialTick, int light, int overlay) {
+            if (renderType != null && buffers instanceof MultiBufferSource.BufferSource source) {
+                source.endBatch(renderType);
+            }
+            super.render(pose, part, model, renderType, buffers, buffer, partialTick, light, overlay);
+        }
+    }
 
     private record Entry(Part part, GeoObjectRenderer<Part> renderer) {
     }
@@ -84,8 +124,8 @@ public final class ShipModuleRenderer {
 
     private static Entry entry(ShipModule module) {
         return ENTRIES.computeIfAbsent(module, m -> {
-            GeoObjectRenderer<Part> r = new GeoObjectRenderer<>(new PartModel());
-            r.addRenderLayer(new AutoGlowingGeoLayer<>(r));
+            GeoObjectRenderer<Part> r = new ModuleRenderer();
+            r.addRenderLayer(new DepthSafeGlow(r));
             return new Entry(new Part(m), r);
         });
     }
@@ -93,11 +133,7 @@ public final class ShipModuleRenderer {
     /** One module with its rear ring on the pose's origin and its axis along +z through it. */
     public static void renderModule(ShipModule module, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
         Entry e = entry(module);
-        pose.pushPose();
-        // GeoObjectRenderer centres a block-sized object on its own; ours are already placed
-        pose.translate(-0.5F, -0.51F, -0.5F);
         e.renderer().render(pose, e.part(), buffers, null, null, light, partialTick);
-        pose.popPose();
     }
 
     /** A laid-out craft in the craft's frame. */

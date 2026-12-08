@@ -35,6 +35,7 @@ public final class ShipAssembler {
     /** Lays out spine modules given nose first. */
     public static Layout layout(List<ShipModule> noseFirst) {
         List<ShipModule> spine = noseFirst.stream().filter(m -> m.slot().spine).toList();
+        // (a layout lists the spine nose first, then the modules that hang on it)
         if (spine.isEmpty()) {
             return Layout.EMPTY;
         }
@@ -43,13 +44,30 @@ public final class ShipAssembler {
             length += m.length();
             radius = Math.max(radius, m.radius());
         }
+        for (ShipModule m : noseFirst) {
+            if (!m.slot().spine) {
+                radius = Math.max(radius, m.radius());
+            }
+        }
         float axis = radius + 0.1F;
         List<Placed> out = new ArrayList<>();
         float z = -length / 2;
+        Placed body = null;
         for (int i = spine.size() - 1; i >= 0; i--) {
             ShipModule m = spine.get(i);
-            out.add(new Placed(m, z, axis));
+            Placed p = new Placed(m, z, axis);
+            out.add(p);
+            if (body == null && (m.slot() == ShipModule.Slot.TANK || m.slot() == ShipModule.Slot.HAB || m.slot() == ShipModule.Slot.CARGO)) {
+                body = p;
+            }
             z += m.length();
+        }
+        // modules that hang on the spine (wings...) sit over the middle of the rearmost body module, or of the craft
+        for (ShipModule m : noseFirst) {
+            if (!m.slot().spine) {
+                float at = body != null ? body.z() + (body.module().length() - m.length()) / 2 : -m.length() / 2;
+                out.add(new Placed(m, at, axis));
+            }
         }
         return new Layout(List.copyOf(out), length, axis, radius);
     }

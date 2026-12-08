@@ -1729,9 +1729,9 @@ public final class RocketryGameTests {
 
     @GameTest(template = EMPTY)
     public static void shipModulesLayOutEndToEnd(GameTestHelper helper) {
-        var capsule = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE;
-        var tank = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER;
-        var engine = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_SINGLE;
+        var capsule = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER;
+        var tank = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_FIGHTER;
+        var engine = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX;
         // a layout names modules nose first; anything that is not a module is left out
         var ids = List.of(capsule.layoutId(), tank.layoutId(), Spacebreaker.id("ship/cabin"), engine.layoutId());
         var modules = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.modules(ids);
@@ -1747,14 +1747,13 @@ public final class RocketryGameTests {
             helper.assertTrue(Math.abs(layout.parts().get(i).z() - (prev.z() + prev.module().length())) < 1e-4, "modules meet end to end");
         }
         helper.assertTrue(layout.axisY() > layout.radius(), "the widest module clears the ground");
-        for (var slot : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.values()) {
-            if (slot == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.NOSE
-                    || slot == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.TANK
-                    || slot == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.ENGINE) {
-                helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.inSlot(slot).size() >= 3,
-                        slot + " offers at least three modules");
-            }
-        }
+        // wings hang on the body: centred on it, not lengthening the craft
+        var wings = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA;
+        var winged = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(capsule, tank, engine, wings));
+        helper.assertTrue(Math.abs(winged.length() - length) < 1e-4, "wings do not lengthen the craft");
+        var body = winged.parts().stream().filter(p -> p.module() == tank).findFirst().orElseThrow();
+        var wing = winged.parts().stream().filter(p -> p.module() == wings).findFirst().orElseThrow();
+        helper.assertTrue(Math.abs(wing.z() + wings.length() / 2 - (body.z() + tank.length() / 2)) < 1e-4, "wings centred on the body");
         helper.succeed();
     }
 

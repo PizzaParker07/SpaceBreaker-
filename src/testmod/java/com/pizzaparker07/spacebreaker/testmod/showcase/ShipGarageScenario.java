@@ -27,10 +27,7 @@ final class ShipGarageScenario implements ShowcaseScenario {
 
     /** Crafts to show, nose first. */
     private static final List<List<ShipModule>> CRAFTS = List.of(
-            List.of(ShipModule.NOSE_CAPSULE, ShipModule.TANK_CYLINDER, ShipModule.ENGINE_SINGLE),
-            List.of(ShipModule.NOSE_CANOPY, ShipModule.TANK_CONFORMAL, ShipModule.ENGINE_TWIN),
-            List.of(ShipModule.NOSE_BRIDGE, ShipModule.TANK_SPHERE, ShipModule.ENGINE_NUCLEAR),
-            List.of(ShipModule.NOSE_CANOPY, ShipModule.TANK_CYLINDER, ShipModule.TANK_CYLINDER, ShipModule.ENGINE_QUAD));
+            List.of(ShipModule.NOSE_FIGHTER, ShipModule.BODY_FIGHTER, ShipModule.ENGINE_TWIN_BOX, ShipModule.WINGS_DELTA));
 
     @Override
     public ResourceKey<Level> dimension() {
@@ -80,13 +77,12 @@ final class ShipGarageScenario implements ShowcaseScenario {
             s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, 15, 4));
             s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, 15, 2));
             s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, 15, 5));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 2, 15));
         }
-        s.add(view("ship_closeup_canopy", CRAFTS.get(1), 40, 10, 5, 4));
-        s.add(view("ship_closeup_bridge", CRAFTS.get(2), 35, 11, 3, 5));
-        s.add(view("ship_closeup_engines", CRAFTS.get(3), 145, 10, 3, -6));
-        s.add(view("ship_closeup_spheres", CRAFTS.get(2), 80, 10, 4, 0));
+        s.add(view("ship_closeup_nose", CRAFTS.get(0), 40, 7, 3, 3));
+        s.add(view("ship_closeup_engines", CRAFTS.get(0), 150, 7, 2, -3.5));
         for (int k = 0; k < 12; k++) {
-            s.add(view(String.format(Locale.ROOT, "ship_turntable_%02d", k), CRAFTS.get(2), k * 30, 16, 4));
+            s.add(view(String.format(Locale.ROOT, "ship_turntable_%02d", k), CRAFTS.get(0), k * 30, 14, 4));
         }
         return s;
     }

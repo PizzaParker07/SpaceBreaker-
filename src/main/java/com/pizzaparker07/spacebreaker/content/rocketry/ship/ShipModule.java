@@ -19,7 +19,7 @@ import java.util.Optional;
  * @param id     the module's name (also its model's: ship_&lt;id&gt;)
  * @param slot   the slot it fills
  * @param length blocks along the craft
- * @param radius blocks from the axis to the module's widest point
+ * @param radius blocks from the axis down to the module's lowest point (how high the axis must ride to clear the ground)
  */
 public record ShipModule(String id, Slot slot, float length, float radius) {
     /** Where on a craft a module goes. Spine slots join end to end, nose first; the rest hang on the spine. */
@@ -36,16 +36,10 @@ public record ShipModule(String id, Slot slot, float length, float radius) {
 
     private static final Map<String, ShipModule> ALL = new LinkedHashMap<>();
 
-    public static final ShipModule NOSE_CAPSULE = add("nose_capsule", Slot.NOSE, 4F, 2.6F);
-    public static final ShipModule NOSE_CANOPY = add("nose_canopy", Slot.NOSE, 5.125F, 2.9F);
-    public static final ShipModule NOSE_BRIDGE = add("nose_bridge", Slot.NOSE, 5.5F, 3.3F);
-    public static final ShipModule TANK_CYLINDER = add("tank_cylinder", Slot.TANK, 5F, 2.7F);
-    public static final ShipModule TANK_SPHERE = add("tank_sphere", Slot.TANK, 6F, 2.5F);
-    public static final ShipModule TANK_CONFORMAL = add("tank_conformal", Slot.TANK, 5F, 3.7F);
-    public static final ShipModule ENGINE_SINGLE = add("engine_single", Slot.ENGINE, 4F, 2.5F);
-    public static final ShipModule ENGINE_TWIN = add("engine_twin", Slot.ENGINE, 4F, 2.5F);
-    public static final ShipModule ENGINE_QUAD = add("engine_quad", Slot.ENGINE, 4F, 2.5F);
-    public static final ShipModule ENGINE_NUCLEAR = add("engine_nuclear", Slot.ENGINE, 6F, 2.8F);
+    public static final ShipModule NOSE_FIGHTER = add("nose_fighter", Slot.NOSE, 5.25F, 1.0F);
+    public static final ShipModule BODY_FIGHTER = add("body_fighter", Slot.TANK, 3.5F, 1.15F);
+    public static final ShipModule ENGINE_TWIN_BOX = add("engine_twin_box", Slot.ENGINE, 2.75F, 0.9F);
+    public static final ShipModule WINGS_DELTA = add("wings_delta", Slot.WINGS, 3F, 0.4F);
 
     private static ShipModule add(String id, Slot slot, float length, float radius) {
         ShipModule m = new ShipModule(id, slot, length, radius);
