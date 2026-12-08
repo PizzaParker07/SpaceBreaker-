@@ -715,7 +715,13 @@ def _wall(name, tex):
 
 
 def station_blocks():
-    write('blockstates/station_hull.json', {'variants': {'': {'model': b('station_hull')}}})
+    # the hull breaks up into differently fitted panels: plain ones, EVA handrails, gold foil blankets, vents
+    hull_variants = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        if name != 'station_hull':
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b(name)}})
+        hull_variants.append({'model': b(name), 'weight': weight})
+    write('blockstates/station_hull.json', {'variants': {'': hull_variants}})
     write('models/block/station_hull.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b('station_hull')}})
     write('models/item/station_hull.json', {'parent': b('station_hull')})
     write('blockstates/station_window.json', {'variants': {'': {'model': b('station_window')}}})
