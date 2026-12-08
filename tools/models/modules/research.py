@@ -1,4 +1,4 @@
-"""Research: Research Lab (bench cabinet + analyser + microscope), tech disk, samples, kit, field guide."""
+"""Research: Research Lab (bench cabinet + analyser + microscope), tech disk, samples, kit, mission tablet."""
 from sbmodels.common import *  # noqa: F401,F403
 
 LAB_TEX = {
@@ -56,9 +56,72 @@ def items():
     write('models/item/experiment_data.json', {'parent': 'minecraft:item/generated',
                                                 'textures': {'layer0': i('experiment_data'), 'layer1': i('experiment_data_band')}})
     write('models/item/sample_kit.json', {'parent': 'minecraft:item/handheld', 'textures': {'layer0': i('sample_kit')}})
-    generated_item('guide_book')
+
+
+SIX = ('north', 'south', 'east', 'west', 'up', 'down')
+GLOW = {'block_light': 15, 'sky_light': 15}
+
+
+def _box(fr, to, tex, name):
+    return {'from': fr, 'to': to, 'faces': {f: {'texture': tex} for f in SIX}, 'name': name}
+
+
+def _face(tex, uv, lit):
+    f = {'texture': tex, 'uv': uv}
+    if lit:
+        f['neoforge_data'] = dict(GLOW)
+    return f
+
+
+def tablet_elements(lit: bool):
+    """The mission tablet (item guide_book): white aluminium body, gold foil on the back, a screen and keys on the
+    front, amber and cyan status lights, orange foam bumpers on the corners. Lit (held): the screen and keys glow."""
+    return [
+        _box([1, 3, 7], [15, 13, 9], '#shell', 'shell'),
+        {'from': [3, 5, 6.9], 'to': [13, 11, 7], 'faces': {'north': {'texture': '#gold'}}, 'name': 'gold foil'},
+        {'from': [2.5, 4.5, 9], 'to': [13.5, 11.5, 9.05], 'faces': {'south': _face('#screen', [0, 0, 16, 16], lit)}, 'name': 'screen'},
+        {'from': [6, 3.4, 9], 'to': [10, 4.1, 9.15], 'faces': {'south': _face('#keys', [0, 0, 15, 2], lit),
+                                                              'up': _face('#keys', [0, 0, 15, 1], lit)}, 'name': 'keys'},
+        {'from': [13.9, 9.6, 9], 'to': [14.5, 10.6, 9.12], 'faces': {'south': _face('#keys', [0, 2, 4, 6], True)}, 'name': 'amber led'},
+        {'from': [13.9, 8.2, 9], 'to': [14.5, 9.2, 9.12], 'faces': {'south': _face('#keys', [6, 2, 9, 6], True)}, 'name': 'cyan led'},
+        _box([0.5, 2.5, 6.5], [3.5, 5.5, 9.5], '#foam', 'foam bumper'),
+        _box([12.5, 2.5, 6.5], [15.5, 5.5, 9.5], '#foam', 'foam bumper'),
+        _box([0.5, 10.5, 6.5], [3.5, 13.5, 9.5], '#foam', 'foam bumper'),
+        _box([12.5, 10.5, 6.5], [15.5, 13.5, 9.5], '#foam', 'foam bumper'),
+    ]
+
+
+def _tablet_display():
+    def t(rot, tr, sc):
+        return {'rotation': rot, 'translation': tr, 'scale': [sc, sc, sc]}
+    return {
+        'gui': t([0, 0, 0], [0, 0, 0], 1),
+        'ground': t([0, 0, 0], [0, 2, 0], 0.5),
+        'fixed': t([0, 180, 0], [0, 0, 0], 1),
+        'head': t([0, 180, 0], [0, 13, 7], 1),
+        'thirdperson_righthand': t([-20, 0, 0], [0, 2, 2], 0.55),
+        'thirdperson_lefthand': t([-20, 0, 0], [0, 2, 2], 0.55),
+        'firstperson_righthand': t([-20, -30, 0], [1.5, 3.2, -1], 0.42),
+        'firstperson_lefthand': t([-20, 30, 0], [1.5, 3.2, -1], 0.42),
+    }
+
+
+def tablet():
+    for name, lit in (('guide_book', False), ('guide_book_lit', True)):
+        model = {
+            'credit': 'PizzaParker07 / Pizzacı Çocuk',
+            'textures': {'particle': i('tablet_shell'), 'shell': i('tablet_shell'), 'gold': i('tablet_gold'),
+                         'screen': i('tablet_screen_on' if lit else 'tablet_screen_off'), 'keys': i('tablet_keys'),
+                         'foam': i('tablet_foam')},
+            'elements': tablet_elements(lit),
+            'display': _tablet_display(),
+        }
+        if not lit:
+            model['overrides'] = [{'predicate': {'spacebreaker:lit': 1}, 'model': i('guide_book_lit')}]
+        write(f'models/item/{name}.json', model)
 
 
 def generate():
     research_lab()
     items()
+    tablet()
