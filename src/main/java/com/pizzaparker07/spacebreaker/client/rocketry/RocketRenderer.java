@@ -89,8 +89,11 @@ public class RocketRenderer extends EntityRenderer<RocketEntity> {
             // the plume writes no depth: with a shader pack and our sky it is drawn after the sky (LateEffects)
             var layout = rocket.layout();
             int stage = rocket.activeStage();
+            float ground = (float) (Mth.lerp(partialTick, rocket.yo, rocket.getY())
+                    - rocket.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, rocket.getBlockX(), rocket.getBlockZ()));
+            float toGround = rocket.tilt() > 5 ? Float.MAX_VALUE : Math.max(0F, ground);
             com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers,
-                    (p, b) -> RocketStackRenderer.renderPlume(layout, geo, stage, p, b, time, plume, vacuum));
+                    (p, b) -> RocketStackRenderer.renderPlume(layout, geo, stage, p, b, time, plume, vacuum, toGround));
         }
         // atmospheric entry: the shock glowing in front of the shield, the wake streaming back, sparks shed into it
         if (state == FlightState.REENTRY) {
