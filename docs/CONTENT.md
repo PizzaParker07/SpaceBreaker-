@@ -120,7 +120,7 @@ Her içerik paketi gerçek istemcide vitrin dünyasında fotoğraflanır; onayda
 | 🎨 | Eski Buz Sondaj İstasyonu | yalnız kutup kraterlerinin kalıcı gölgeli tabanında (soğuk tuzak, ısıtmalı giysi gerekir): sondaj kulesi ve buza inen sondaj dizisi, hâlâ çalışan RTG'li hazır kabin kontrol kulübesi (Kontrol Masaları, kulübeden sondaja kablo), çekirdek rafları; ödül: **Buz Çekirdeği Numunesi** (→ 4 Ay buzu), RTG yakıt peleti şansı, araştırma diski; muhafız: Isı Emiciler (soğuk tuzakta sürekli yaşar, RTG'nin enerjisini emer) |
 | 🎨 | Ganimet | `chests/moon/tech_data` araştırma diskleri için kanca tablosu (Araştırma alanı `spacebreaker:tech_disk` ekler) |
 | 🎨 | Üs blokları (1. kısım): alüminyum panel (+merdiven, basamak, duvar), titanyum güverte levhası (+merdiven, basamak), basınçlı cam, lombar, ızgara zemin, kayar kapı | tam bloklar, basınçlı cam, lombar ve kapalı kayar kapı hava tutar (oksijen dağıtıcısı); ızgara, basamaklar ve açık kapı havayı geçirir; kayar kapı 2 blok yüksek, kanatları yana kayar, el ya da redstone ile açılır; cam ve lombar: opak çerçeve + yarı saydam cam (shader güvenli); taş kesicide de yapılır |
-| 🎨 | Üs blokları (2. kısım): uyarı şeridi, LED/panel lamba/projektör, kablo ve boru kanalları, merdiven/korkuluk/platform | |
+| 🎨 | Üs blokları (2. kısım): uyarı şeridi, LED/panel lamba/projektör, kablo ve boru kanalları, merdiven/korkuluk/platform | projektör, havası olan dünyalarda alacakaranlıkta ve gece görünür bir ışık hüzmesi çizer (uzaklıkla söner, 96 blok sınırı, shader güvenli) |
 
 ### Paket ④ Araştırma, zindanlar ve rehber
 | Durum | İçerik | Not |
