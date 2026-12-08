@@ -95,7 +95,8 @@ public record ShipStats(double dryKg, double propKg, double thrustKn, double isp
             }
         }
         double isp = thrust > 0 ? ispThrust / thrust : 0;
-        double dv = dry > 0 && isp > 0 ? isp * G0 * Math.log((dry + prop) / dry) : 0;
+        // the same sum the flying craft spends from (its setSpec takes these figures)
+        double dv = dry > 0 && isp > 0 ? com.pizzaparker07.spacebreaker.core.astro.flight.ShipRules.deltaVLeft(dry, prop, isp) : 0;
         double twr = dry + prop > 0 ? thrust * 1000 / ((dry + prop) * G0) : 0;
         return new ShipStats(dry, prop, thrust, isp, dv, twr, cargo, seats);
     }
