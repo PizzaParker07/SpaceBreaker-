@@ -25,6 +25,7 @@ public class ShipyardScreen extends Screen {
     private final BlockPos console;
     private ShipDesign design;
     private int panelX;
+    private Button build;
     /** Screen pixels (GUI units) per block of the craft drawing, at most. */
     private static final int MAX_DRAW_SCALE = 10;
 
@@ -59,7 +60,12 @@ public class ShipyardScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("ship.spacebreaker.save"), b -> {
             PacketDistributor.sendToServer(new ShipDesignPayload(console, design));
             onClose();
-        }).bounds(panelX + 8, height - 28, 134, 20).build());
+        }).bounds(panelX + 8, height - 28, 65, 20).build());
+        build = addRenderableWidget(Button.builder(Component.translatable("ship.spacebreaker.build"), b -> {
+            PacketDistributor.sendToServer(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuildPayload(console, design));
+            onClose();
+        }).bounds(panelX + 77, height - 28, 65, 20)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("ship.spacebreaker.build.tooltip"))).build());
     }
 
     private int rcsRowY() {
@@ -84,6 +90,9 @@ public class ShipyardScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (build != null) {
+            build.active = design.problems().isEmpty();   // the server checks again (and the berth and the bill)
+        }
         renderBackground(g, mouseX, mouseY, partialTick);
         g.drawString(font, title.copy().withStyle(ChatFormatting.BOLD), 8, 8, INK, false);
         int ry = rcsRowY();
