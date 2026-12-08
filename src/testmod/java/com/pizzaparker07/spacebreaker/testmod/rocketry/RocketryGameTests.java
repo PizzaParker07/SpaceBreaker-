@@ -1777,6 +1777,40 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void shipStatsFollowTheParts(GameTestHelper helper) {
+        for (var m : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.all()) {
+            helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.covers(m), m.id() + " has its figures");
+        }
+        var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_FIGHTER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA));
+        var explorer = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_SENSOR,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_EXPLORER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_SINGLE_BOX));
+        var freighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_COMMAND,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_CARGO,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_CARGO,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_QUAD_BOX));
+        // each type is best at its job: the fighter pushes hardest, the explorer goes furthest, the freighter carries most
+        helper.assertTrue(fighter.twr() > explorer.twr() && fighter.twr() > freighter.twr(), "the fighter has the best thrust to weight");
+        helper.assertTrue(explorer.deltaV() > fighter.deltaV() && explorer.deltaV() > freighter.deltaV(), "the explorer has the most delta-v");
+        helper.assertTrue(freighter.cargo() > fighter.cargo() && freighter.cargo() > explorer.cargo(), "the freighter carries the most");
+        helper.assertTrue(fighter.twr() > 1 && freighter.twr() > 1, "they all lift off at 1 g");
+        // mixing lines adds the collars' mass
+        var mixed = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX));
+        double plain = 2200 + 1100 + 1600;
+        helper.assertTrue(Math.abs(mixed.dryKg() - plain - 800) < 1e-6, "two collars of 400 kg: " + mixed.dryKg());
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void slowClimbAndEntry(GameTestHelper helper) {
         // the climb through air is shown for over a minute, and the fall from entry to the chutes takes about half one,
         // so the sky and the planet below change slowly both ways

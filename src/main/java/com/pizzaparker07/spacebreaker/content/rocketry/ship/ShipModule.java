@@ -62,6 +62,14 @@ public record ShipModule(String id, Slot slot, Line line, float length, float ra
     public static final ShipModule ENGINE_QUAD_BOX = add("engine_quad_box", Slot.ENGINE, Line.MILITARY, 3F, 1.3F);
     public static final ShipModule ENGINE_SINGLE_BOX = add("engine_single_box", Slot.ENGINE, Line.MILITARY, 2.75F, 0.9F);
     public static final ShipModule ENGINE_BELL_SHROUD = add("engine_bell_shroud", Slot.ENGINE, Line.MILITARY, 3F, 0.9F);
+    public static final ShipModule RCS_QUADS = add("rcs_quads", Slot.RCS, Line.MILITARY, 3F, 1.1F);
+    public static final ShipModule RCS_PODS = add("rcs_pods", Slot.RCS, Line.MILITARY, 3F, 0.5F);
+    public static final ShipModule SENSOR_DISH = add("sensor_dish", Slot.SENSOR, Line.MILITARY, 3F, 0F);
+    public static final ShipModule SENSOR_DOME = add("sensor_dome", Slot.SENSOR, Line.MILITARY, 3F, 0F);
+    public static final ShipModule SENSOR_MAST = add("sensor_mast", Slot.SENSOR, Line.MILITARY, 3F, 0F);
+    public static final ShipModule LEGS_HYDRAULIC = add("legs_hydraulic", Slot.LEGS, Line.MILITARY, 3F, 2.5F);
+    public static final ShipModule LEGS_SKIDS = add("legs_skids", Slot.LEGS, Line.MILITARY, 3.5F, 1.9F);
+    public static final ShipModule HARDPOINTS = add("hardpoints", Slot.HARDPOINT, Line.MILITARY, 3F, 1.2F);
     public static final ShipModule ADAPTER_ROUND_FLAT = add("adapter_round_flat", Slot.ADAPTER, Line.MILITARY, 1.5F, 2.6F);
     public static final ShipModule ADAPTER_FLAT_ROUND = add("adapter_flat_round", Slot.ADAPTER, Line.MILITARY, 1.5F, 2.6F);
     public static final ShipModule WINGS_FORWARD = add("wings_forward", Slot.WINGS, Line.MILITARY, 3.625F, 0.4F);

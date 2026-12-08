@@ -125,7 +125,12 @@ public final class ShipModuleRenderer {
     private static Entry entry(ShipModule module) {
         return ENTRIES.computeIfAbsent(module, m -> {
             GeoObjectRenderer<Part> r = new ModuleRenderer();
-            r.addRenderLayer(new DepthSafeGlow(r));
+            // (GeckoLib draws a model black when it is given a glow layer without a glow mask: sbgeo writes none for a
+            // module with nothing lit)
+            var glow = Spacebreaker.id("textures/ship/ship_" + m.id() + "_glowmask.png");
+            if (net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(glow).isPresent()) {
+                r.addRenderLayer(new DepthSafeGlow(r));
+            }
             return new Entry(new Part(m), r);
         });
     }

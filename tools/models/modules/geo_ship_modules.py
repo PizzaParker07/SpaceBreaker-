@@ -1097,6 +1097,124 @@ def wings_forward():
     m.write()
 
 
+def rcs_block(b, x, y, z, sx, sy):
+    """A four-way RCS thruster block at a hull corner: a housing with three tempered nozzles pointing out."""
+    b.box([x - 3, y - 3, z - 3], [x + 3, y + 3, z + 3], 'armor')
+    nx = x + sx * 3
+    b.box([min(nx, nx + sx * 1.5), y - 1, z - 1], [max(nx, nx + sx * 1.5), y + 1, z + 1], 'temper2', faces={'east' if sx > 0 else 'west': 'bell_core'})
+    ny = y + sy * 3
+    b.box([x - 1, min(ny, ny + sy * 1.5), z - 1], [x + 1, max(ny, ny + sy * 1.5), z + 1], 'temper2', faces={'up' if sy > 0 else 'down': 'bell_core'})
+    b.box([x - 1, y - 1, z - 4.5], [x + 1, y + 1, z - 3], 'temper2', faces={'north': 'bell_core'})
+
+
+def rcs_quads():
+    """RCS thruster blocks on the four long edges, fore and aft (centred on the body)."""
+    m = amodel('rcs_quads')
+    b = m.bone('root', pivot=(0, 0, 0))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for z in (5, 43):
+                rcs_block(b, sx * 31, sy * 13, z, sx, sy)
+    m.write()
+
+
+def rcs_pods():
+    """Two streamlined RCS pods on short pylons, one on each flank, with thrusters at both ends."""
+    m = amodel('rcs_pods')
+    b = m.bone('root', pivot=(0, 0, 0))
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 32, side * 38))
+        b.box([x0, -1.5, 16], [x1, 1.5, 32], 'steel_dark')
+        section(b, 6, 42, 5, 4, 2, 'hull2', cx=side * 42, rear='capr2', front='capr2')
+        for z, f in ((5, 'north'), (42, 'south')):
+            b.box([side * 42 - 2, -1.5, min(z, z + (1 if f == 'south' else -1))],
+                  [side * 42 + 2, 1.5, max(z, z + (1 if f == 'south' else -1))], 'temper2', faces={f: 'bell_core'})
+        b.box([side * 42 - 1, 4, 20], [side * 42 + 1, 5, 28], 'lens_amber')
+    m.write()
+
+
+def sensor_dish():
+    """A dorsal parabolic dish on a turret: a stepped octagonal reflector, a feed horn on struts."""
+    m = amodel('sensor_dish')
+    b = m.bone('root', pivot=(0, 0, 0))
+    b.box([-6, 14, 18], [6, 18, 30], 'armor')
+    b.box([-2, 18, 22], [2, 26, 26], 'steel_dark')
+    dish = m.bone('dish', parent='root', pivot=(0, 30, 24))
+    for i, (r, z0) in enumerate(((14, 20), (11, 22), (7, 24))):
+        dish.box([-r, 26 + i * 0.5, z0 - 2], [r, 27 + i * 0.5, z0 + 6 - i], 'aluminium' if i % 2 else 'hull2')
+    dish.box([-1, 27, 23], [1, 36, 25], 'steel_frame')
+    dish.box([-2, 36, 22], [2, 38, 26], 'steel_dark', faces={'up': 'lens_red'})
+    m.write()
+
+
+def sensor_dome():
+    """A radar dome on the back: a stepped white radome on a ringed base, a blinking anticollision light."""
+    m = amodel('sensor_dome')
+    b = m.bone('root', pivot=(0, 0, 0))
+    b.box([-10, 14, 14], [10, 17, 34], 'armor')
+    for i, (hw, y0, y1) in enumerate(((10, 17, 21), (8, 21, 24), (5, 24, 26))):
+        b.box([-hw, y0, 24 - hw], [hw, y1, 24 + hw], 'hull', faces={'up': 'capr' if i < 2 else 'hull'})
+    b.box([-1, 26, 23], [1, 28, 25], 'steel_dark', faces={'up': 'lens_red'})
+    m.write()
+
+
+def sensor_mast():
+    """A tall sensor mast: a lattice post with cross-arms, whip antennas and lamps."""
+    m = amodel('sensor_mast')
+    b = m.bone('root', pivot=(0, 0, 0))
+    b.box([-4, 14, 20], [4, 17, 28], 'armor')
+    b.box([-1.5, 17, 22.5], [1.5, 44, 25.5], 'steel_frame')
+    for y, w in ((28, 10), (36, 7)):
+        b.box([-w, y, 23.5], [w, y + 1, 24.5], 'aluminium')
+        b.box([-w - 1, y - 1, 23], [-w, y + 2, 25], 'steel_dark', faces={'west': 'lens_red'})
+        b.box([w, y - 1, 23], [w + 1, y + 2, 25], 'steel_dark', faces={'east': 'lens_green'})
+    b.box([-0.5, 44, 23.5], [0.5, 52, 24.5], 'aluminium')
+    b.box([-1, 52, 23], [1, 53.5, 25], 'steel_dark', faces={'up': 'lens_white'})
+    m.write()
+
+
+def legs_hydraulic():
+    """Four thick hydraulic landing legs: a strut housing, a chromed piston, a knee, a broad pad (deployed)."""
+    m = amodel('legs_hydraulic')
+    b = m.bone('root', pivot=(0, 0, 0))
+    for sx in (-1, 1):
+        for z in (6, 42):
+            x = sx * 24
+            b.box([x - 4, -20, z - 4], [x + 4, -14, z + 4], 'armor', faces={'down': 'hazard'})
+            b.box([x - 2, -32, z - 2], [x + 2, -20, z + 2], 'aluminium')
+            b.box([x - 3, -34, z - 3], [x + 3, -32, z + 3], 'steel_dark')
+            b.box([x - 2.5, -38, z - 2.5], [x + 2.5, -34, z + 2.5], 'foam', faces={'north': 'aluminium', 'south': 'aluminium'})
+            b.box([x - 6, -40, z - 6], [x + 6, -38, z + 6], 'armor', faces={'up': 'hazard'})
+            b.box([x - 1, -30, z + 2], [x + 1, -18, z + 4], 'steel_dark')
+    m.write()
+
+
+def legs_skids():
+    """Two long landing skids on raked struts."""
+    m = amodel('legs_skids')
+    b = m.bone('root', pivot=(0, 0, 0))
+    for sx in (-1, 1):
+        x = sx * 22
+        b.box([x - 3, -30, -4], [x + 3, -27, 52], 'steel_dark', faces={'south': 'hazard', 'north': 'hazard'})
+        for z in (6, 40):
+            b.box([x - 1.5, -27, z - 1.5], [x + 1.5, -14, z + 1.5], 'aluminium')
+    m.write()
+
+
+def hardpoints():
+    """Empty weapon / shield hardpoints for later: a dorsal and a ventral mount plate with locking rails and caps."""
+    m = amodel('hardpoints')
+    b = m.bone('root', pivot=(0, 0, 0))
+    for sy in (1, -1):
+        y0, y1 = (14, 17) if sy > 0 else (-17, -14)
+        b.box([-10, y0, 10], [10, y1, 38], 'armor', faces={'up' if sy > 0 else 'down': 'hazard'})
+        yr0, yr1 = (17, 19) if sy > 0 else (-19, -17)
+        for x in (-7, 5):
+            b.box([x, yr0, 12], [x + 2, yr1, 36], 'steel_dark')
+        b.box([-3, yr0, 22], [3, yr1 + sy * 0.5 if sy > 0 else yr1, 26], 'steel_frame', faces={'up' if sy > 0 else 'down': 'lens_amber'})
+    m.write()
+
+
 def adapter(name, round_rear):
     """A collar joining the two lines: a full round ring at one end, the flat chamfered section at the other, a
     stepped transition between them with a hazard band and clamps."""
@@ -1134,5 +1252,13 @@ def generate():
     engine_single_box()
     engine_bell_shroud()
     wings_forward()
+    rcs_quads()
+    rcs_pods()
+    sensor_dish()
+    sensor_dome()
+    sensor_mast()
+    legs_hydraulic()
+    legs_skids()
+    hardpoints()
     adapter('adapter_round_flat', True)
     adapter('adapter_flat_round', False)

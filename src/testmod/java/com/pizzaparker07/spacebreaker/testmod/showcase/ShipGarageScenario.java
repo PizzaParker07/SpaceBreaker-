@@ -28,9 +28,12 @@ final class ShipGarageScenario implements ShowcaseScenario {
     /** Crafts to show, nose first. */
     private static final List<List<ShipModule>> CRAFTS = List.of(
             // fighter, explorer, freighter, shuttle
-            List.of(ShipModule.NOSE_FIGHTER, ShipModule.BODY_FIGHTER, ShipModule.ENGINE_TWIN_BOX, ShipModule.WINGS_DELTA),
-            List.of(ShipModule.NOSE_SENSOR, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_SINGLE_BOX, ShipModule.WINGS_FORWARD),
-            List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_CARGO, ShipModule.BODY_CARGO, ShipModule.ENGINE_QUAD_BOX),
+            List.of(ShipModule.NOSE_FIGHTER, ShipModule.BODY_FIGHTER, ShipModule.ENGINE_TWIN_BOX, ShipModule.WINGS_DELTA,
+                    ShipModule.RCS_QUADS, ShipModule.SENSOR_DOME, ShipModule.LEGS_HYDRAULIC, ShipModule.HARDPOINTS),
+            List.of(ShipModule.NOSE_SENSOR, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_SINGLE_BOX, ShipModule.WINGS_FORWARD,
+                    ShipModule.RCS_PODS, ShipModule.SENSOR_DISH, ShipModule.LEGS_SKIDS),
+            List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_CARGO, ShipModule.BODY_CARGO, ShipModule.ENGINE_QUAD_BOX,
+                    ShipModule.RCS_QUADS, ShipModule.SENSOR_MAST, ShipModule.LEGS_HYDRAULIC),
             List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_BELL_SHROUD, ShipModule.WINGS_DELTA),
             // a hybrid: a military nose and drive on a civil tank, joined by collars
             List.of(ShipModule.NOSE_FIGHTER, ShipModule.TANK_SPHERE, ShipModule.ENGINE_QUAD_BOX));
