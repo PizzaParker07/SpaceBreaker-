@@ -36,6 +36,7 @@ public final class IndustryClient {
         event.registerBlockEntityRenderer(MachinesModule.ELECTROLYZER.type().get(), FlagshipGeoRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.ELECTROLYSIS_PLANT.type().get(), FlagshipGeoRenderer::plant);
         event.registerBlockEntityRenderer(MachinesModule.CRUSHER.type().get(), FlagshipGeoRenderer::crusher);
+        event.registerBlockEntityRenderer(MachinesModule.ARC_FURNACE.type().get(), FlagshipGeoRenderer::arcFurnace);
     }
 
     @SubscribeEvent

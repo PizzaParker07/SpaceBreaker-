@@ -32,6 +32,11 @@ public class FlagshipGeoRenderer extends GeoBlockRenderer<ProcessingMachineBlock
         return new FlagshipGeoRenderer(ctx, new FlagshipGeoModel("crusher", new String[0], 5), FlagshipCanvas.CRUSHER, 0.25);
     }
 
+    /** The arc furnace: three electrodes hunting on their arms, the arcs and the melt glowing while it runs. */
+    public static FlagshipGeoRenderer arcFurnace(BlockEntityRendererProvider.Context ctx) {
+        return new FlagshipGeoRenderer(ctx, new FlagshipGeoModel("arc_furnace", new String[0], 5), FlagshipCanvas.ARC_FURNACE, 0.25);
+    }
+
     private FlagshipGeoRenderer(BlockEntityRendererProvider.Context ctx, FlagshipGeoModel model,
                                     FlagshipCanvas.Layout layout, double reach) {
         super(model);

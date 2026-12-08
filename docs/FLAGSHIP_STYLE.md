@@ -174,6 +174,21 @@ The first item machine in the style, and the first built on the shared rollout p
   screen signature, which now includes the slot contents, changes; twice a second at most).
 - **GUI:** item machines draw three chevrons as the progress glyph and a process line from the inputs to the outputs.
 
+## The arc furnace (tools/models/modules/geo_arc_furnace.py)
+
+- **Build:** the plinth and the front cabinet (screen, five-lens rail; SB-04 on its sides). Behind it, the furnace
+  is built from octagonal prisms (`parts.octagon`, made exactly from four slabs):
+  - a dark steel hearth;
+  - a shell of white water-cooled panels with two orange cooling rings;
+  - a dark roof ring with a refractory brick centre (material `refractory`).
+- **Electrodes and mast:** three graphite electrodes (material `electrode`) go through the roof in a triangle. Each
+  hangs in a copper clamp (material `copper`) on its own arm to the mast at the back, which carries the beacon. The
+  fume elbow comes off the roof's fourth port, and the tapping spout sits on the left flank.
+- **Animation:** one 0.8 s cycle. The regulator hunts each electrode up and down on its own phase. The arcs at the
+  roof ports (`arc_k`, material `molten`, emissive) flicker.
+- **Live values:** `arc`, which holds the port glows and the melt in the spout, shows only while it runs.
+- **Screen** (`FlagshipCanvas.ARC_FURNACE`, kind `ITEMS`): it shows the first filled input of the three.
+
 ## Rolling it out
 
 The shared parts do most of it. `ProcessingMachineBlockEntity` is a `GeoBlockEntity` with the three controllers

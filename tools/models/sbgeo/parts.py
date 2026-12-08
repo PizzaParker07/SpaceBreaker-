@@ -290,3 +290,17 @@ def flywheel(model, name, parent, centre, radius, width=1.0, rim=1.0, spokes=4, 
     w.box([x0 - 0.25, cy - 1, cz - 1], [x1 + 0.25, cy + 1, cz + 1], rim_mat)
     w.box([x0 - 0.1, cy + inner - 1.2, cz - 1.2], [x1 + 0.1, cy + inner, cz + 1.2], weight_mat)
     return w
+
+
+def octagon(bone, centre, y0, y1, apothem, mat, faces=None):
+    """A regular octagonal prism standing on y0 (centre (x, z), `apothem` from the axis to each flat side), built
+    exactly as the union of four slabs: two axis-aligned and two turned 45 degrees about y, each 2 * apothem long
+    and as wide as one side of the octagon, so their corners are the octagon's corners."""
+    cx, cz = centre
+    a = apothem
+    h = a * 0.41421          # half a side: apothem * tan(22.5)
+    bone.box([cx - a, y0, cz - h], [cx + a, y1, cz + h], mat, faces=faces)
+    bone.box([cx - h, y0, cz - a], [cx + h, y1, cz + a], mat, faces=faces)
+    for ang in (45, -45):
+        bone.box([cx - a, y0, cz - h], [cx + a, y1, cz + h], mat, faces=faces, rotation=[0, ang, 0],
+                 pivot=[cx, y0, cz])
