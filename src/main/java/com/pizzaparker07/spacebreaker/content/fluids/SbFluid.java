@@ -34,6 +34,12 @@ public final class SbFluid {
     public final Kind kind;
     /** ARGB tint applied to the (vanilla water) fluid textures. */
     public final int tint;
+    /**
+     * Optional tint for the fluid lying in the world (source and flowing blocks), set by client code that wants it to
+     * read differently from the tank and pipe colour (e.g. Titan's dark methane seas); null: {@link #tint} everywhere.
+     * Called on the render thread with the block's position.
+     */
+    public java.util.function.@Nullable ToIntBiFunction<net.minecraft.world.level.BlockAndTintGetter, net.minecraft.core.BlockPos> worldTint;
     /** Temperature in kelvin. */
     public final int temperature;
     public final List<TagKey<Fluid>> tags;

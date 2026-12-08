@@ -39,9 +39,9 @@ import java.util.Locale;
 @EventBusSubscriber(modid = Spacebreaker.MOD_ID, value = Dist.CLIENT)
 public final class HelmetHud {
     // the mission tablet's palette (TabletStyle): cyan for information, amber for attention, red for danger
-    private static final int TEXT = 0xE8F4F8;
-    private static final int WARN = 0xF19A1C;
-    private static final int ALARM = 0xFF6A5A;
+    private static final int TEXT = TabletHud.TEXT;
+    private static final int WARN = TabletHud.WARN;
+    private static final int ALARM = TabletHud.ALARM;
     /** Caution yellow: the warning that still leaves time to act (turn back now). */
     private static final int CAUTION = 0xFFD24A;
 
@@ -62,7 +62,7 @@ public final class HelmetHud {
     }
 
     private static int argb(int rgb, float alpha) {
-        return (Mth.clamp(Math.round(alpha * 255), 0, 255) << 24) | (rgb & 0xFFFFFF);
+        return TabletHud.argb(rgb, alpha);
     }
 
     // ------------------------------------------------------------------ visor frame
@@ -141,10 +141,10 @@ public final class HelmetHud {
 
     private static final ResourceLocation ICONS = Spacebreaker.id("textures/gui/hud_icons.png");
     private static final int ICON_OXYGEN = 0, ICON_SUIT = 1, ICON_TEMP = 2, ICON_RAD = 3, ICON_PRESSURE = 4, ICON_MMU = 5;
-    private static final int OXYGEN = 0x3FD6E6;
-    private static final int GOOD = 0x5FD08A;
-    private static final int BAR_W = 41;
-    private static final int ROW_H = 11;
+    private static final int OXYGEN = TabletHud.OXYGEN;
+    private static final int GOOD = TabletHud.GOOD;
+    private static final int BAR_W = TabletHud.BAR_W;
+    private static final int ROW_H = TabletHud.ROW_H;
 
     /** One gauge row: icon, bar (fill 0..1, or a marker position when {@code marker}), short value. */
     private record Row(int icon, float fill, int color, String value, int valueColor, boolean marker) {
@@ -295,7 +295,7 @@ public final class HelmetHud {
         int height = rows.size() * ROW_H - 2;
         // anchor: beside the hotbar on the offhand side (past the offhand slot), away from the held item;
         // mirrored for left-handed play; top-left corner if the screen is too narrow
-        int pad = 3;
+        int pad = TabletHud.PAD;
         int pw = Math.round((width + pad * 2) * scale);
         int ph = Math.round((height + pad * 2) * scale);
         boolean rightHanded = mc.options.mainHand().get() == HumanoidArm.RIGHT;
@@ -311,9 +311,7 @@ public final class HelmetHud {
         g.pose().translate(ax, ay, 0);
         g.pose().scale(scale, scale, 1F);
         // the mission tablet's panel: deep blue glass, a thin cyan edge and corner ticks
-        g.setColor(1F, 1F, 1F, alpha);
-        com.pizzaparker07.spacebreaker.client.tablet.TabletStyle.panel(g, 0, 0, width + pad * 2, height + pad * 2);
-        g.setColor(1F, 1F, 1F, 1F);
+        TabletHud.panel(g, 0, 0, width, height, alpha);
         g.pose().translate(pad, pad, 0);
         int y = 0;
         for (Row r : rows) {
@@ -404,9 +402,9 @@ public final class HelmetHud {
 
     /** The tablet's thin bar: dark track, coloured fill with a white cap at its end; marker style for temperatures. */
     private static void drawBar(GuiGraphics g, int x, int y, Row r, float alpha, boolean blink) {
-        int h = 4;
-        g.fill(x, y, x + BAR_W, y + h, argb(0x0A1626, 0.9F * alpha));
+        int h = TabletHud.BAR_H;
         if (r.marker()) {
+            g.fill(x, y, x + BAR_W, y + h, argb(0x0A1626, 0.9F * alpha));
             // normal band (35..38.5 °C) and the marker
             int b0 = x + Math.round(BAR_W * (5F / 14F));
             int b1 = x + Math.round(BAR_W * (8.5F / 14F));
@@ -415,19 +413,15 @@ public final class HelmetHud {
             g.fill(mx, y - 1, mx + 2, y + h + 1, argb(r.color(), alpha));
             return;
         }
-        int w = Math.round(BAR_W * Mth.clamp(r.fill(), 0F, 1F));
-        if (w > 0) {
-            g.fill(x, y, x + w, y + h, argb(r.color(), alpha));
-            g.fill(x + w - 1, y, x + w, y + h, argb(0xFFFFFF, alpha));
-        }
+        TabletHud.bar(g, x, y, r.fill(), r.color(), alpha);
         if (r.color() == ALARM && !blink) {
-            g.fill(x, y, x + BAR_W, y + h, argb(ALARM, 0.2F * alpha));
+            TabletHud.alarmWash(g, x, y, alpha);
         }
     }
 
     /** 0.35..1, a slow breath (about 1.6 s). */
     private static float pulse(float ticks) {
-        return 0.675F + 0.325F * Mth.sin(ticks * 0.2F);
+        return TabletHud.pulse(ticks);
     }
 
     private static int lighten(int rgb) {

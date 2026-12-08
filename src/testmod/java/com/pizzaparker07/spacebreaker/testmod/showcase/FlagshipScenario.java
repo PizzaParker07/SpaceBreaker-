@@ -62,7 +62,16 @@ final class FlagshipScenario implements ShowcaseScenario {
         // the station solar array (GeckoLib) beside a single tracker (block model): both must lean the same way
         level.setBlock(new BlockPos(X0 - 4, gy, Z0), MachinesModule.SOLAR_ARRAY.get().defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(new BlockPos(X0 - 4, gy, Z0 + 4), MachinesModule.SOLAR_PANEL.get().defaultBlockState(), Block.UPDATE_ALL);
+        // two jaw crushers behind the pad's front row: one running, one out of power
+        for (int i = 0; i < 2; i++) {
+            level.setBlock(crusher(i), MachinesModule.CRUSHER.block().get().defaultBlockState()
+                    .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+        }
         stage(level);
+    }
+
+    private BlockPos crusher(int i) {
+        return new BlockPos(X0 + 3 + i * 3, gy, Z0 + 6);
     }
 
     private BlockPos plant() {
@@ -87,6 +96,16 @@ final class FlagshipScenario implements ShowcaseScenario {
             be.tank(2).setFluid(new FluidStack(FluidsModule.OXYGEN.get(), 4_500));
             be.energy().setStored(120_000);
             be.setChanged();
+        }
+        var dust = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                com.pizzaparker07.spacebreaker.Spacebreaker.id("iron_dust"));
+        for (int i = 0; i < 2; i++) {
+            if (level.getBlockEntity(crusher(i)) instanceof MachineBlockEntity be) {
+                be.items().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 48));
+                be.items().setStackInSlot(1, new net.minecraft.world.item.ItemStack(dust, 7));
+                be.energy().setStored(i == 1 ? 0 : 18_000);
+                be.setChanged();
+            }
         }
     }
 
@@ -132,6 +151,25 @@ final class FlagshipScenario implements ShowcaseScenario {
                 MoonScenario.yaw(-2.4, -2.0), 26F, true, fp, 40, null, null));
         s.add(new ShowcaseDriver.Shot("flagship_22_solar_noon", 6000, X0 - 3.5 + 2.6, gy + 2.2, Z0 + 2.6,
                 MoonScenario.yaw(-2.4, -2.0), 26F, true, fp, 80, null, null));
+        // the jaw crusher (running at x 3, out of power at x 6, both at z 6 facing south)
+        double kx = X0 + 3.5, kz = Z0 + 6.5;
+        s.add(new ShowcaseDriver.Shot("flagship_30_crusher_three_quarter", 6000, kx + 1.0, gy + 1.45, kz + 1.5,
+                MoonScenario.yaw(-1.0, -1.5), 30F, true, fp, 100, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_31_crusher_front_2m", 6000, kx, gy + 1.35, kz + 2.0, 180F, 24F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_32_crusher_close_screen", 6000, kx, gy + 0.6, kz + 1.0, 180F, 6F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_33_crusher_top", 6000, kx - 1.1, gy + 2.3, kz + 1.0,
+                MoonScenario.yaw(1.1, -1.0), 48F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_34_crusher_pair", 6000, X0 + 5.0, gy + 1.7, kz + 3.2, 180F, 16F, true, fp, 40, restage(), null));
+        for (int f = 0; f < 8; f++) {
+            s.add(new ShowcaseDriver.Shot(String.format("flagship_crusher_anim_%02d", f), 6000, kx + 0.9, gy + 1.3, kz + 1.4,
+                    MoonScenario.yaw(-0.9, -1.4), 24F, true, fp, f == 0 ? 60 : 2, f == 0 ? restage() : null, null));
+        }
+        s.add(new ShowcaseDriver.Shot("flagship_35_crusher_gui", 6000, kx, gy + 1.62, kz + 2.5, 180F, 20F, false, fp, 50, p -> {
+            stage(p.serverLevel());
+            if (p.level().getBlockEntity(crusher(0)) instanceof MachineBlockEntity be) {
+                p.openMenu(be, buf -> buf.writeBlockPos(crusher(0)));
+            }
+        }, null));
         // the screen in its new style, opened on the running unit
         s.add(new ShowcaseDriver.Shot("flagship_07_gui", 6000, cx, gy + 1.62, cz + 2.5, 180F, 20F, false, fp, 50, p -> {
             stage(p.serverLevel());
