@@ -54,6 +54,6 @@ if want launch "$@" || want reentry "$@"; then
       --select "${LAUNCH_SELECT:-12:58}" --crossfade 4 --fps 12 \
       --title 'FROM THE PAD TO ORBIT' --subtitle 'One seamless flight, no loading screen' --out "$OUT/launch"
   want reentry "$@" && python3 tools/promo/make_banner.py --frames "$SHOTS/promo_flight_69_flight_*.png" \
-      --select "${REENTRY_SELECT:-84:150}" --crossfade 4 --fps 12 \
+      --select "${REENTRY_SELECT:-86:138}" --crossfade 4 --fps 12 \
       --title 'REENTRY AND PARACHUTES' --subtitle 'Bring the crew home' --out "$OUT/reentry"
 fi
