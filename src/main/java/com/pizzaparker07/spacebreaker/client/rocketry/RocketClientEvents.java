@@ -185,7 +185,7 @@ public final class RocketClientEvents {
         if ((state == FlightState.IDLE || state == FlightState.COUNTDOWN) && !airless && rocket.fuelFraction() > 0.05 && rng.nextInt(4) == 0) {
             double h = rng.nextDouble() * geo.payloadBottom() / 16.0;
             double a = rng.nextDouble() * Math.PI * 2;
-            level.addParticle(ParticleTypes.CLOUD, x + Math.cos(a) * 1.05, y + h, z + Math.sin(a) * 1.05,
+            level.addParticle(ParticleTypes.WHITE_SMOKE, x + Math.cos(a) * 1.05, y + h, z + Math.sin(a) * 1.05,
                     Math.cos(a) * 0.03, -0.01, Math.sin(a) * 0.03);
         }
         if (!rocket.burning()) {
