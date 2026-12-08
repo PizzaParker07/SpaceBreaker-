@@ -109,4 +109,31 @@ public final class SpaceflightGameTests {
             helper.succeed();
         });
     }
+
+    /** The shipyard's hooks: design data, hull size (clamped, sets the hitbox), nozzles, throttle and gear. */
+    @GameTest(template = "empty")
+    public static void shipyardHooksSetTheHull(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(1.5, 2, 1.5));
+        net.minecraft.nbt.CompoundTag design = new net.minecraft.nbt.CompoundTag();
+        design.putString("paint", "white_orange");
+        ship.setDesignTag(design);
+        helper.assertTrue("white_orange".equals(ship.designTag().getString("paint")), "design tag lost");
+        ship.setHullSize(40, 7, 5);
+        helper.assertTrue(ship.hullLength() == ShipEntity.MAX_LENGTH, "length not clamped: " + ship.hullLength());
+        helper.assertTrue(Math.abs(ship.getBbWidth() - 7) < 1e-4 && Math.abs(ship.getBbHeight() - 5) < 1e-4,
+                "hitbox not resized: " + ship.getBbWidth() + " x " + ship.getBbHeight());
+        ship.setNozzles(java.util.List.of(new Vec3(-1, 2, -10), new Vec3(1, 2, -10)));
+        helper.assertTrue(ship.nozzles().size() == 2 && ship.nozzles().get(1).x == 1, "nozzles lost");
+        helper.assertTrue(ship.throttle() == 0F, "throttle without a pilot");
+        helper.assertTrue(ship.gearDown(), "gear up near the ground");
+        // saved and loaded
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        ship.saveWithoutId(saved);
+        ShipEntity copy = SpaceflightModule.SPACECRAFT.get().create(helper.getLevel());
+        copy.load(saved);
+        helper.assertTrue(copy.hullWidth() == 7 && copy.nozzles().size() == 2 && "white_orange".equals(copy.designTag().getString("paint")),
+                "hull not saved");
+        ship.discard();
+        helper.succeed();
+    }
 }

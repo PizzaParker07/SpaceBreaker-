@@ -46,10 +46,37 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot())));
             h.render(ship, parts, pose, buffers, light, partialTick);
+            plumes(ship, pose, buffers, partialTick);
             pose.popPose();
             return;
         }
         super.render(ship, yaw, partialTick, pose, buffers, light);
+    }
+
+    /**
+     * Exhaust plumes for a designed hull: one out of each nozzle the shipyard gave ({@link ShipEntity#nozzles()}),
+     * pointing back (−z), as long as the throttle, full-bright. The standard hull has its own plume in the model.
+     */
+    private static void plumes(ShipEntity ship, PoseStack pose, MultiBufferSource buffers, float partialTick) {
+        float throttle = ship.throttle();
+        if (throttle <= 0) {
+            return;
+        }
+        var blocks = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
+        var state = net.minecraft.world.level.block.Blocks.SHROOMLIGHT.defaultBlockState();
+        float flicker = 0.9F + 0.15F * (float) Math.sin((ship.tickCount + partialTick) * 2.3);
+        for (net.minecraft.world.phys.Vec3 n : ship.nozzles()) {
+            float len = 2.5F * throttle * flicker;
+            for (int k = 0; k < 3; k++) {
+                float w = 0.9F - 0.25F * k, l = len * (0.45F + 0.3F * k);
+                pose.pushPose();
+                pose.translate(n.x - w / 2, n.y - w / 2, n.z - l);
+                pose.scale(w, w, l);
+                blocks.renderSingleBlock(state, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+                pose.popPose();
+            }
+        }
     }
 
     /**
