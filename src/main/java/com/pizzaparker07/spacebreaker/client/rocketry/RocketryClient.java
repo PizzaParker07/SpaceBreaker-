@@ -40,6 +40,7 @@ public final class RocketryClient {
         event.registerBlockEntityRenderer(RocketryModule.CREW_ARM_BE.get(), CrewArmRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.WARNING_LIGHT_BE.get(), WarningLightRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.FLOODLIGHT_BE.get(), FloodlightBeamRenderer::new);
+        event.registerBlockEntityRenderer(RocketryModule.TRENCH_BE.get(), PadFittingsRenderer::new);
     }
 
     @SubscribeEvent

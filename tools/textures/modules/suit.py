@@ -50,6 +50,11 @@ TORSO = {
     'mmu_r': (0, 48, 2, 10, 3),
     'mmu_l': (10, 48, 2, 10, 3),
     'mmu_bar': (20, 48, 12, 1, 3),
+    'patch': (96, 0, 0, 7, 10),      # SB mission patch, right arm (west face), 10x7 texels on a 4x3 patch
+    'patch_l': (108, 0, 0, 7, 10),   # the same on the left arm (east face)
+    'hose': (96, 16, 1, 1, 6),       # cooling hose along each flank, chest unit to backpack
+    'valve': (112, 16, 1, 1, 1),     # bottle valves
+    'tag': (64, 48, 16, 5, 0),       # unit code tag under the chest unit, double density
 }
 LEGS = {
     'hips': (0, 0, 8, 4, 4),
@@ -276,6 +281,85 @@ def eva_torso() -> Canvas:
             return W[4]                          # hem fold above the waist bearing
         if y == h - 1:
             return W[3]
+        if y == 6:
+            return W[4] if x % 2 == 0 else W[5]  # stitched seam: hard upper torso above, soft layers below
+        if y < 6:
+            if x in (0, w - 1):
+                return W[5]                      # shell bevel
+            return W[7] if y == 1 else W[6]      # hard upper torso shell, lit edge
+        if x in (0, w - 1):
+            return W[5]
+        if y == 9 and x in (1, w - 2):
+            return W[4]                          # fabric creases at the sides
+        if y == 8 and x in (1, 6):
+            return S[5]                          # cooling water / vent connectors
+        return chest_fabric(x, y, w, h)
+
+    def back(x, y, w, h):
+        if y == 7:
+            return W[4]
+        return hard(x, y, w, h)
+
+    f = faces(*HELMET['shell_z'])
+    paint(cv, f['north'], front)
+    paint(cv, f['south'], back)
+    # the side strips: column at the front end is under the glass in the visor rows
+    for name in ('west', 'east'):
+        x0, y0, w, h = f[name]
+        for y in range(h):
+            for x in range(w):
+                if x not in (0, w - 1):
+                    c = TRANSPARENT
+                elif 1 <= y <= 5:
+                    # the front end of the strip sits under the wrap-around glass, the back end stays shell
+                    c = hard(x, y, w, h) if _is_back_column(name, x, w) else TRANSPARENT
+                else:
+                    c = hard(x, y, w, h)
+                cv[x0 + x, y0 + y] = c
+    paint(cv, f['top'], lambda x, y, w, h: W[7])
+    paint(cv, f['bottom'], solid(TRANSPARENT))
+
+    # crown and dome: brightest part, small specular highlight at the top-left
+    box(cv, HELMET['crown'], top=lambda x, y, w, h: W[7], sides=lambda x, y, w, h: W[7] if x < w - 1 else W[6],
+        bottom=solid(TRANSPARENT))
+    box(cv, HELMET['dome'], top=lambda x, y, w, h: W[7], sides=solid(W[7]), bottom=solid(TRANSPARENT))
+
+    # neck ring
+    box(cv, HELMET['ring'], sides=ring_side, top=ring_flat, bottom=solid(A[1]))
+
+    # padded liner (seen through the visor on armour stands)
+    box(cv, HELMET['liner'], all=lambda x, y, w, h: R[2] if (x + 2 * y) % 4 else R[1])
+
+    # side lamps: white housing, steel bezel; the lens itself glows in the overlay
+    for name in ('lamp_r', 'lamp_l'):
+        box(cv, HELMET[name], top=solid(W[7]), bottom=solid(W[4]),
+            sides=lambda x, y, w, h: W[6] if y == 0 else W[5], north=solid(L[2]), south=solid(S[4]))
+    # purge valve on the back
+    box(cv, HELMET['valve'], north=solid(S[5]), south=lambda x, y, w, h: S[7] if x == 0 else S[6],
+        top=solid(S[7]), bottom=solid(S[4]), west=solid(S[6]), east=solid(S[5]))
+    return cv
+
+
+def _is_back_column(face, x, w):
+    """West faces run back -> front (column 0 = back), east faces front -> back."""
+    return x == 0 if face == 'west' else x == w - 1
+
+
+# ----------------------------------------------------------------------------------- torso
+
+def eva_torso() -> Canvas:
+    cv = Canvas(128, 64)
+
+    # upper torso (hard upper torso, 8x12x4 texels stretched over the vanilla armour volume)
+    chest_fabric = fabric(21, 6)
+
+    def chest(x, y, w, h):
+        if y == 0:
+            return W[7]
+        if y in (h - 2,):
+            return W[4]                          # hem fold above the waist bearing
+        if y == h - 1:
+            return W[3]
         if x in (0, w - 1) and y > 1:
             return W[5]
         if (x, y) in ((1, 2), (2, 2)):
@@ -304,7 +388,7 @@ def eva_torso() -> Canvas:
     # chest control box: small grey panel, one thin display strip, a knob and a row of switches
     def panel(x, y, w, h):
         if y == 0:
-            return S[1] if x < 3 else S[7]          # display strip (lit from the overlay) and a knob
+            return S[1] if x < 3 else S[2]          # display strip and amber LED seat (both lit from the overlay)
         return S[6] if x % 2 == 0 else S[3]      # switches
     box(cv, TORSO['box'], north=panel, top=solid(S[6]), bottom=solid(S[2]),
         west=solid(S[5]), east=solid(S[3]), south=solid(S[3]))
@@ -354,6 +438,10 @@ def eva_torso() -> Canvas:
     sleeve_fabric = fabric(23, 6)
 
     def sleeve(x, y, w, h):
+        if y in (4, 6) and 1 <= x <= 2:
+            return W[4]                          # fabric folds either side of the elbow joint
+        if y == 1 and x % 2 == 0:
+            return W[5]                          # stitched seam where the sleeve meets the shoulder bearing
         return sleeve_fabric(x, y, w, h)
     box(cv, TORSO['sleeve'], sides=sleeve, top=solid(W[7]), bottom=solid(W[4]))
 
@@ -366,6 +454,37 @@ def eva_torso() -> Canvas:
     box(cv, TORSO['wrist'], sides=ring_side, top=ring_flat, bottom=solid(A[2]))
     for name in ('elbow', 'shoulder'):
         box(cv, TORSO[name], sides=joint_side, top=joint_flat, bottom=solid(W[3]))
+
+    # SB mission patch (10x7 texels on a 4x3 patch): dark blue field and border, white letters, gold edge below
+    SB = ["### ##.", "#.. #.#", "### ##.", "..# #.#", "### ##."]
+    # each arm has its own sheet area; only its outer face is painted (the inner one stays clear, armour is not culled)
+    for name, face_du, mirror in (('patch', 0, False), ('patch_l', 10, False)):
+        pu, pv = TORSO[name][0] + face_du, TORSO[name][1] + 10
+        for y in range(7):
+            for x in range(10):
+                gx, gy = (8 - x if mirror else x - 1), y - 1
+                ch = SB[gy][gx] if 0 <= gy < 5 and 0 <= gx < 7 else '.'
+                cv[pu + x, pv + y] = G[5] if y == 6 else (W[7] if ch == '#' else V[2])
+
+    # cooling hose: ribbed blue line; valves: steel knobs
+    box(cv, TORSO['hose'], sides=lambda x, y, w, h: A[5] if x % 2 else A[3], top=solid(A[5]), bottom=solid(A[3]))
+    box(cv, TORSO['valve'], all=solid(S[6]))
+
+    # unit code tag "SB-01" (16x5 at double density): dark stencil letters straight on the suit fabric
+    glyphs = {'S': ["###", "#..", "###", "..#", "###"], 'B': ["##.", "#.#", "##.", "#.#", "##."],
+              '-': [".", ".", "#", ".", "."], '0': ["###", "#.#", "#.#", "#.#", "###"], '1': [".#", "##", ".#", ".#", ".#"]}
+    tu, tv = TORSO['tag'][0], TORSO['tag'][1]
+    for y in range(5):
+        for x in range(16):
+            cv[tu + x, tv + y] = W[6]
+    x0 = 0
+    for ch in "SB-01":
+        g = glyphs[ch]
+        for y in range(5):
+            for x in range(len(g[0])):
+                if g[y][x] == '#':
+                    cv[tu + x0 + x, tv + y] = S[4]
+        x0 += len(g[0]) + 1
 
     # Maneuvering Unit: white frame towers with steel thruster blocks at the corners
     def tower(x, y, w, h):
@@ -395,10 +514,16 @@ def eva_legs() -> Canvas:
         return leg_fabric(x, y, w, h)
 
     def leg_front(x, y, w, h):
+        if y in (4, 7) and 1 <= x <= 2:
+            return W[4]                           # fabric folds above and below the knee joint
         if y == 6 and 1 <= x <= 2:
             return W[5]                           # knee patch
         return leg(x, y, w, h)
-    box(cv, LEGS['leg'], sides=leg, north=leg_front, top=solid(W[6]), bottom=solid(W[4]))
+    def leg_side(x, y, w, h):
+        if y % 2 == 0 and x == (0 if w > 1 else 0):
+            return W[5]                           # stitched outer seam
+        return leg(x, y, w, h)
+    box(cv, LEGS['leg'], sides=leg_side, north=leg_front, top=solid(W[6]), bottom=solid(W[4]))
     box(cv, LEGS['knee'], sides=joint_side, top=joint_flat, bottom=solid(W[3]))
     return cv
 
@@ -465,8 +590,12 @@ def eva_suit_overlay() -> Canvas:
 
     def gold(x, y, w, h):
         c = rows[min(y, len(rows) - 1)]
-        if (x, y) in ((1, 0), (2, 0), (1, 1)):
-            return G[7]
+        if (x, y) in ((1, 0), (2, 0), (1, 1)) or (x - y == 5 and y <= 2):
+            return G[7]                           # sun glint, sweeping down across the curve
+        if y == 2 and 0 < x < w - 1:
+            return G[3]                           # the horizon, reflected
+        if (x, y) == (w - 3, 3):
+            return G[6]                           # a second, smaller glint low right
         if x == w - 1:
             return G[max(0, G.index(c) - 1)]
         return c
@@ -484,6 +613,7 @@ def eva_suit_overlay() -> Canvas:
     cv[24, 4] = C[3]
     cv[25, 4] = C[3]
     cv[26, 4] = C[2]
+    cv[27, 4] = (255, 176, 40)                # amber status LED on the chest unit
     cv[25, 6] = (90, 220, 110)
     cv[26, 6] = (90, 220, 110)
     return cv
@@ -840,6 +970,40 @@ def boots_extras(cv, tier):
         box(cv, (64, 8, 6, 4, 1), north=_flat(LEAD, 6, 5, 3), sides=solid(LEAD[3]), top=solid(LEAD[6]), bottom=solid(LEAD[2]))
 
 
+SHEET_COLOURS = 12
+
+
+def limit_colours(cv, n=SHEET_COLOURS, keep=()):
+    """Brings a model sheet down to {@code n} opaque colours (STYLE.md: model sheets up to 12): the least used colour
+    is folded into its nearest neighbour until {@code n} are left. Colours in {@code keep} (markings, lights) stay."""
+    from collections import Counter
+    count = Counter()
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = cv.p[x, y]
+            if c[3]:
+                count[c[:3]] += 1
+    keep = {tuple(k) for k in keep}
+    mapping = {c: c for c in count}
+    live = dict(count)
+    while len(live) > n:
+        victims = [c for c in live if c not in keep]
+        if not victims:
+            break
+        v = min(victims, key=lambda c: live[c])
+        target = min((c for c in live if c != v), key=lambda c: sum((a - b) ** 2 for a, b in zip(c, v)))
+        live[target] += live.pop(v)
+        for c, m in mapping.items():
+            if m == v:
+                mapping[c] = target
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = cv.p[x, y]
+            if c[3] and mapping[c[:3]] != c[:3]:
+                cv[x, y] = (*mapping[c[:3]], c[3])
+    return cv
+
+
 def tier_sheets(tier):
     """{texture name: (base, accent)} for the four armour sheets of a tier."""
     primary, accent = TIER_RAMPS[tier]
@@ -848,10 +1012,12 @@ def tier_sheets(tier):
                               ('legs', eva_legs, legs_extras), ('boots', eva_boots, boots_extras)):
         cv = _with_ramps(primary, SENT, fn)
         extras(cv, tier)
-        out[f'{tier}_{piece}'] = _split_accent(cv, accent)
+        base, acc = _split_accent(cv, accent)
+        out[f'{tier}_{piece}'] = (limit_colours(base, keep=(C[3], C[5], G[5], V[2])), acc)
     if tier == 'eva':
         cv = _with_ramps(primary, SENT, eva_boots, True)
-        out['magnetic_boots'] = _split_accent(cv, accent)
+        base, acc = _split_accent(cv, accent)
+        out['magnetic_boots'] = (limit_colours(base), acc)
     return out
 
 
@@ -1200,27 +1366,28 @@ SENSOR_FRONT = [
 
 
 def sensor_model() -> Canvas:
-    """Sheet for the 3D Environment Sensor: front (6x10, screen and keys), back, side, top, bottom and antenna."""
-    red = (200, 60, 50)
+    """Sheet for the 3D Environment Sensor: white panels, orange foam grips on the sides, a glowing screen, an amber
+    status LED among the keys and on the antenna tip: front (6x10), back, side, top, bottom and antenna."""
+    amber = (255, 176, 40)
     k = (24, 26, 30)
-    pal = {'H': S[6], 'W': S[5], 'w': S[3], 'k': k, 'C': C[5], 'c': C[3], 'b': S[2], 'r': red}
+    pal = {'H': W[7], 'W': W[6], 'w': W[4], 'k': k, 'C': C[5], 'c': C[3], 'b': k, 'r': amber}
     cv = Canvas()
     for y, row in enumerate(SENSOR_FRONT):
         for x, ch in enumerate(row):
             cv[x, y] = pal[ch]
     for y in range(10):
         for x in range(6):
-            cv[6 + x, y] = S[3] if y in (3, 7) and 0 < x < 5 else (S[6] if y == 0 else S[5])   # back, battery door
-        cv[12, y] = S[5]                                                                    # side
-        cv[13, y] = S[3]
+            cv[6 + x, y] = W[4] if y in (3, 7) and 0 < x < 5 else (W[7] if y == 0 else W[6])   # back, battery door
+        cv[12, y] = ORANGE[5] if y % 2 == 0 else ORANGE[3]                                   # side: orange foam grip
+        cv[13, y] = ORANGE[3]
     for x in range(6):
-        cv[x, 10] = S[6]                                                                    # top
-        cv[x, 11] = S[5]
-        cv[6 + x, 10] = S[3]                                                                # bottom
-        cv[6 + x, 11] = S[2]
+        cv[x, 10] = W[7]                                                                    # top
+        cv[x, 11] = W[6]
+        cv[6 + x, 10] = W[4]                                                                # bottom
+        cv[6 + x, 11] = W[4]
     for y in range(10, 14):
         cv[12, y] = S[6]                                                                    # antenna
-    cv[13, 10] = red                                                                        # antenna tip
+    cv[13, 10] = amber                                                                      # antenna tip, an amber light
     return cv
 
 
@@ -1382,7 +1549,8 @@ ICON_DRILL_HEAD = [
 
 
 def drill_model() -> Canvas:
-    """Swatch sheet for the 3D Electric Drill: sixteen 4x4 material patches the model's faces pick from (9 colours)."""
+    """Swatch sheet for the 3D Electric Drill: sixteen 4x4 material patches the model's faces pick from: white panels,
+    an orange foam grip, an amber status LED, steel chuck and bit (STYLE.md 0: up to 12 colours)."""
     T = P.TITANIUM
     cv = Canvas()
     red = (200, 45, 35)
@@ -1395,17 +1563,17 @@ def drill_model() -> Canvas:
     patch(1, 0, lambda x, y: W[7] if y == 0 else (C[4] if y == 1 else W[6]))                   # body side, cyan band
     patch(2, 0, lambda x, y: S[6])                                                              # body underside
     patch(3, 0, lambda x, y: S[2] if x in (1, 2) and y in (1, 2) else W[6])                    # rear vents
-    patch(0, 1, lambda x, y: R[2] if y % 2 == 0 else S[2])                                     # rubber grip, ribbed
+    patch(0, 1, lambda x, y: ORANGE[5] if y % 2 == 0 else ORANGE[3])                           # orange foam grip, ribbed
     patch(1, 1, lambda x, y: C[4] if y == 1 and 0 < x < 3 else S[4])                           # battery side, charge bar
     patch(2, 1, lambda x, y: S[2])                                                              # battery top / bottom
-    patch(3, 1, lambda x, y: red)                                                               # trigger
+    patch(3, 1, lambda x, y: S[2])                                                              # trigger
     patch(0, 2, lambda x, y: S[6] if y in (0, 2) else S[4])                                    # chuck, ringed
     patch(1, 2, lambda x, y: S[2] if x in (1, 2) and y in (1, 2) else S[4])                    # chuck front
     patch(2, 2, lambda x, y: S[6] if (x + y) % 2 == 0 else S[4])                               # bit flutes (spiral)
     patch(3, 2, lambda x, y: S[6])                                                              # bit tip
     patch(0, 3, lambda x, y: T[6] if (x + y) % 3 else S[4])                                    # wide head rim, teeth
     patch(1, 3, lambda x, y: S[2] if x in (1, 2) and y in (1, 2) else (S[4] if x in (0, 3) or y in (0, 3) else T[6]))  # crown face: teeth rim, hub
-    patch(2, 3, lambda x, y: T[6])
+    patch(2, 3, lambda x, y: (255, 176, 40))                                                    # amber status LED
     patch(3, 3, lambda x, y: S[4])
     return cv
 

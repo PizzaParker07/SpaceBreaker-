@@ -133,7 +133,7 @@ public final class RocketryModule implements SbModule {
             steel().noOcclusion());
     public static final DeferredBlock<PadBlock> LAUNCH_PAD = BLOCKS.registerBlock("launch_pad", PadBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(5.0F, 12.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
-    public static final DeferredBlock<PadBlock> FLAME_TRENCH = BLOCKS.registerBlock("flame_trench", PadBlock::new, steel());
+    public static final DeferredBlock<PadBlock> FLAME_TRENCH = BLOCKS.registerBlock("flame_trench", com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlock::new, steel());
     public static final DeferredBlock<ServiceTowerBlock> SERVICE_TOWER = BLOCKS.registerBlock("service_tower", ServiceTowerBlock::new,
             steel().noOcclusion());
     public static final DeferredBlock<CrewArmBlock> CREW_ARM = BLOCKS.registerBlock("crew_access_arm", CrewArmBlock::new, steel().noOcclusion());
@@ -220,6 +220,10 @@ public final class RocketryModule implements SbModule {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlockEntity>> WARNING_LIGHT_BE =
             BLOCK_ENTITIES.register("warning_light", () -> BlockEntityType.Builder.of(
                     com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlockEntity::new, WARNING_LIGHT.get()).build(null));
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity>> TRENCH_BE =
+            BLOCK_ENTITIES.register("flame_trench", () -> BlockEntityType.Builder.of(
+                    com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity::new, FLAME_TRENCH.get()).build(null));
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.base.FloodlightBlockEntity>> FLOODLIGHT_BE =
             BLOCK_ENTITIES.register("floodlight", () -> BlockEntityType.Builder.of(

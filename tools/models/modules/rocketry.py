@@ -526,7 +526,19 @@ def el(fr, to, tex, faces=ALL_FACES, uv=None, rot=None, light=None, shade=True):
 
 def launch_facility():
     # pad plating and trench grate: plain cubes
-    write('blockstates/launch_pad.json', {'variants': {'': {'model': b('launch_pad')}}})
+    # concrete slabs that vary: plain (turned four ways), sooty, cracked, burnt, an anchor plate
+    pad_variants = []
+    for v, weight in ((0, 8), (1, 3), (2, 2), (3, 1), (4, 1)):
+        name = 'launch_pad' if v == 0 else f'launch_pad_{v}'
+        if v:
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
+                'top': b(f'launch_pad_top_{v}'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
+        for rot in (0, 90, 180, 270):
+            entry = {'model': b(name), 'weight': weight}
+            if rot:
+                entry['y'] = rot
+            pad_variants.append(entry)
+    write('blockstates/launch_pad.json', {'variants': {'': pad_variants}})
     write('models/block/launch_pad.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
         'top': b('launch_pad_top'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
     write('models/item/launch_pad.json', {'parent': b('launch_pad')})
@@ -715,7 +727,13 @@ def _wall(name, tex):
 
 
 def station_blocks():
-    write('blockstates/station_hull.json', {'variants': {'': {'model': b('station_hull')}}})
+    # the hull breaks up into differently fitted panels: plain ones, EVA handrails, gold foil blankets, vents
+    hull_variants = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        if name != 'station_hull':
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b(name)}})
+        hull_variants.append({'model': b(name), 'weight': weight})
+    write('blockstates/station_hull.json', {'variants': {'': hull_variants}})
     write('models/block/station_hull.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b('station_hull')}})
     write('models/item/station_hull.json', {'parent': b('station_hull')})
     write('blockstates/station_window.json', {'variants': {'': {'model': b('station_window')}}})

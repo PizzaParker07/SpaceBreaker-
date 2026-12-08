@@ -14,8 +14,8 @@ Tableti açınca açılır ve **ana ekranı** gösterir: görev saati, sıradaki
 - **Saha rehberi:** bu kitap.
 - **Teknoloji:** araştırma ağacı. → [Araştırma Ağacı](research_tree)
 - **Görevler:** sıradaki hedefin ve onu anlatan bölüme bağlantı, ilk cevherden Güneş Sistemi'nin kıyısına kadar yolun bütün adımları ve tamamladıklarının günlüğü.
-- **Gezegenler:** her dünya dönen bir model olarak; yerçekimi, gündüz ve gece sıcaklığı, havası, tehlikeleri ve bölümüne bağlantıyla.
-- **Harita:** Güneş Sistemi yukarıdan; her gezegen şu an olduğu yerde. Bulunduğun dünya işaretlidir; bir dünyaya tıklarsan Gezegenler'de açılır, fare tekerleğiyle yakınlaştırırsın. Yakın ve uzak gezegenler birlikte sığsın diye uzaklıklar sıkıştırılmıştır.
+- **Dünyalar:** her dünya dönen bir model olarak; yerçekimi, gündüz ve gece sıcaklığı, havası, tehlikeleri ve bölümüne bağlantıyla.
+- **Harita:** Güneş Sistemi yukarıdan; her gezegen şu an olduğu yerde. Bulunduğun dünya işaretlidir; bir dünyaya tıklarsan Dünyalar'da açılır, fare tekerleğiyle yakınlaştırırsın. Yakın ve uzak gezegenler birlikte sığsın diye uzaklıklar sıkıştırılmıştır.
 
 Bir uygulamanın içindeyken soldaki şerit uygulamalar arasında geçiş yapar; en üstteki düğme (ya da **0**) ana ekrana döner. **Esc** uygulamadan ana ekrana döner, ana ekrandaysa tableti kapatır. Üst şerit nerede olduğunu ve günün saatini gösterir.
 

@@ -114,7 +114,7 @@ public final class GuideBook extends SimplePreparableReloadListener<GuideBook.Da
     }
 
     private @Nullable GuideMarkdown.Chapter parse(String lang, ResourceLocation id) {
-        Map<ResourceLocation, GuideMarkdown.Chapter> cache = parsed.computeIfAbsent(lang, k -> new HashMap<>());
+        Map<ResourceLocation, GuideMarkdown.Chapter> cache = parsed.computeIfAbsent(GuideMarkdown.dark ? lang + "|dark" : lang, k -> new HashMap<>());
         if (cache.containsKey(id)) {
             return cache.get(id);
         }

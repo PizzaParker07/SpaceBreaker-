@@ -88,6 +88,9 @@ def electric_drill():
             cube([5.5, 0, 8], [10.5, 2.5, 14], 'tex', per_face=_faces(_sw(1, 1), top=_sw(2, 1))),                                 # battery
             cube([6.5, 8.5, 2], [9.5, 11.5, 4], 'tex', per_face=_faces(_sw(0, 2), front=_sw(1, 2))),                             # chuck
         ]
+        led = cube([7.5, 12, 11], [8.5, 12.3, 12], 'tex', per_face=_faces(_sw(2, 3, 1, 1)))                                     # amber status LED
+        led['neoforge_data'] = {'block_light': 15, 'sky_light': 15}
+        e.append(led)
         flutes = _sw(2, 2, 2, 4, du=frame % 2)
         if wide:
             e.append(cube([7.5, 9.5, -3], [8.5, 10.5, 2], 'tex', per_face=_faces(flutes, front=_sw(3, 2, 1, 1)), rot=rot))      # short pilot bit
@@ -124,6 +127,12 @@ def environment_sensor():
     screen = cube([6, 5, 9], [10, 10, 9.02], 'tex', faces=('south',), per_face={'south': [1, 1, 5, 6]})
     screen['neoforge_data'] = {'block_light': 15, 'sky_light': 15}
     els.append(screen)
+    led = cube([7, 3, 9], [8, 4, 9.02], 'tex', faces=('south',), per_face={'south': [2, 7, 3, 8]})                  # amber key LED
+    led['neoforge_data'] = {'block_light': 15, 'sky_light': 15}
+    els.append(led)
+    tip = cube([9.45, 13.95, 7.45], [10.55, 15.05, 8.55], 'tex', per_face={s: [13, 10, 14, 11] for s in SIDES + ('up', 'down')})
+    tip['neoforge_data'] = {'block_light': 15, 'sky_light': 15}
+    els.append(tip)
     write('models/item/environment_sensor.json', {
         'parent': 'minecraft:block/block',
         'textures': {'tex': i('environment_sensor_model'), 'particle': i('environment_sensor_model')},

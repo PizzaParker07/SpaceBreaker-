@@ -57,6 +57,13 @@ public final class TabletStyle {
         return s.toUpperCase(java.util.Locale.ROOT);
     }
 
+    /** A number formatted for the game's language (a decimal comma in Turkish, a point in English). */
+    public static String num(String format, Object... args) {
+        String code = net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
+        java.util.Locale locale = java.util.Locale.forLanguageTag(code.replace('_', '-'));
+        return String.format(locale, format, args);
+    }
+
     /** Colour with a new alpha (0..1). */
     public static int alpha(int color, float a) {
         int al = Math.max(0, Math.min(255, Math.round(((color >>> 24) & 0xFF) * a)));

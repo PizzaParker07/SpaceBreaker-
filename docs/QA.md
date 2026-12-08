@@ -354,6 +354,21 @@ Shot 11 is now aimed at the station. **QA-27 closed**: `stationAirlockCycle` ass
 together on any tick and that the station is sealed at every step (both shut 119, inner open 148, outer asked open
 while the inner was open 119, and so on).
 
+## beta.10: identity audit, pilots as a player (2026-12-08, 1.21.1 @ ebe6aac1)
+
+- `tools/qa/identity_audit.py [RANGE]`: every commit's author and committer must be exactly PizzaParker07 with the
+  noreply address, and no message may carry a Co-Authored-By trailer or a generated-with footer (exit 1, list of
+  offenders). For CI: checkout with fetch-depth 0, then `identity_audit.py "<before>..<sha>"`. On 1.21.1: 480 commits,
+  none off. On dev/research: the merge 00ded6e1 was made under a container's default identity (kept out of 1.21.1).
+- Mission Tablet (research 30–34, probe EN/TR): guide, tech tree, missions and worlds pages all draw cleanly in both
+  languages, tooltips on every tab and node. Findings: TR world page writes "0.38 g", "0.64 kPa" (dot decimals); the
+  TR tab is "Gezegenler" while the guide category for the same thing is "Dünyalar" (EN "Worlds" both).
+- Electrolyzer (industry 09, probe EN/TR): live values change between runs, status mark with "Output full"; finding:
+  the machine screens format numbers in the English style in TR too ("16,000 / 40,000 FE", "5,500 / 8,000 mB").
+- Launch hardware (qa_seamless on ebe6aac1): steam billows from the trench, truss tower, the fuel line is gone by
+  tick 220 after liftoff at 194, beacons turn; the whole flight stays seamless (no loading screen, 18 unseated ticks
+  all covered by the stand-in, second crew member aboard to the Moon).
+
 ## Clients without the mod's channels (2026-11-09, 1.21.1 @ dbeb7887)
 
 - `tools/qa/channel_audit.py`: every server → client send in `src/main` (PacketDistributor.sendToPlayer/…ToPlayers…/
