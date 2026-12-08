@@ -492,6 +492,24 @@ environment; the plugins compile against both APIs and the line itself is covere
   (`floodlight_beams_after_pack.jpg`: night top, dusk bottom; columns no pack, pack before, pack after). The beams get
   none of the pack's fog or lighting, which suits light.
 
+- **Our `_n` / `_s` maps and Complementary's material mode:** Complementary Reimagined ships with
+  `RP_MODE=1` ("Integrated PBR+"): it works out materials and glows itself, from the vanilla block ids in its
+  `block.properties`, and reads no resource-pack or mod `_n` / `_s` maps at all. Our maps (normals, smoothness, metalness,
+  emission in the alpha of `_s`, 0–254 = glowing, 255 = none) are used only with `RP_MODE=3` (labPBR, an option in the
+  pack's menu; for tests `run-showcase/shaderpacks/<pack>.zip.txt` with `RP_MODE=3`). With it the station's rivets and
+  panel seams get their relief, the floodlight faces and the tower's lamp boxes glow, and the position-light lenses
+  brighten (`complementary_default_vs_labpbr.jpg`, rocketry 3f4d978e: left default, right labPBR; station, night pad,
+  tower). So the look of a modded block under a pack's default settings rests on its base texture, its model and the
+  light it gives off; maps are a bonus for labPBR players. A lens that must read as lit with any pack needs light
+  emission (block light level) or full-bright faces as well as `_s` emission. Earlier notes here that "the `_s` maps
+  give the metal shine" under Complementary were wrong: that shine was the pack's own integrated PBR.
+
+- **New space dimensions must be classified (`SpaceWorlds.classify`):** a dimension our sky draws but `classify`
+  does not know counts as `VANILLA`, so under a pack the pack's own day sky, clouds and fog fill it. The Earth–Moon
+  travel scene (`spacebreaker:space_earth_moon`, spaceflight stage b) showed exactly that with Complementary: a pale
+  blue day sky with clouds around the spacecraft. It is now `ORBIT` (`CompatGameTests` checks it). Any new space or
+  orbit dimension needs a line there (or a celestial body whose `orbitDimension` names it).
+
 ## 8. Notes for 1.1, dynamic lights
 
 - **HUD layers vs. Jade / WTHIT:** vanilla stacks GUI layers 200 units apart in depth (`LayeredDraw.Z_SEPARATION`) and
