@@ -736,6 +736,18 @@ def station_blocks():
     write('blockstates/station_hull.json', {'variants': {'': hull_variants}})
     write('models/block/station_hull.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b('station_hull')}})
     write('models/item/station_hull.json', {'parent': b('station_hull')})
+    # inside panel on the north face (the cabin side), the hull's outside variants everywhere else
+    wall_models = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        model = 'station_wall' if name == 'station_hull' else 'station_wall_' + name.split('_')[-1]
+        write(f'models/block/{model}.json', {'parent': 'minecraft:block/cube', 'textures': {
+            'north': b('station_wall'), 'south': b(name), 'east': b(name), 'west': b(name), 'up': b(name), 'down': b(name),
+            'particle': b('station_wall')}})
+        wall_models.append((model, weight))
+    rots = {'north': {}, 'east': {'y': 90}, 'south': {'y': 180}, 'west': {'y': 270}, 'up': {'x': 270}, 'down': {'x': 90}}
+    write('blockstates/station_wall.json', {'variants': {f'facing={f}': [dict({'model': b(m), 'weight': w}, **r) for m, w in wall_models]
+                                                         for f, r in rots.items()}})
+    write('models/item/station_wall.json', {'parent': b('station_wall')})
     write('blockstates/station_window.json', {'variants': {'': {'model': b('station_window')}}})
     # frame on the cutout layer, tinted glass on the translucent layer: shaders darken only the glass
     write('models/block/station_window.json', {

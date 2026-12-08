@@ -981,7 +981,7 @@ public final class RocketryGameTests {
         helper.assertTrue(hull == 25, "a 5x5 hull floor: " + hull);
         helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.station.StationKitItem.unfold(level, floor), "not over existing blocks");
         // hull, windows and the port keep the air in (the suit area's oxygen distributor)
-        for (var block : List.of(RocketryModule.STATION_HULL.get(), RocketryModule.STATION_WINDOW.get(), RocketryModule.DOCKING_PORT.get())) {
+        for (var block : List.of(RocketryModule.STATION_HULL.get(), RocketryModule.STATION_WALL.get(), RocketryModule.STATION_WINDOW.get(), RocketryModule.DOCKING_PORT.get())) {
             BlockPos p = floor.above(2);
             level.setBlock(p, block.defaultBlockState(), 3);
             helper.assertTrue(com.pizzaparker07.spacebreaker.content.suit.block.SealedRoom.airtight(level, p, level.getBlockState(p)),

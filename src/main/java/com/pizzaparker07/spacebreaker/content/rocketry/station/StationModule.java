@@ -174,6 +174,11 @@ public enum StationModule {
         return RocketryModule.STATION_HULL.get().defaultBlockState();
     }
 
+    /** A hull section whose inside panel faces {@code inward} (into the cabin). */
+    private static BlockState wall(Direction inward) {
+        return RocketryModule.STATION_WALL.get().defaultBlockState().setValue(StationWallBlock.FACING, inward);
+    }
+
     private static BlockState trim() {
         return com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.ALUMINUM_PANEL.base().get().defaultBlockState();
     }
@@ -300,10 +305,10 @@ public enum StationModule {
                     } else if (floor) {
                         st = deck();
                     } else if (roof) {
-                        st = rib ? trim() : r == 0 && f % 3 == 2 ? light() : hull();
+                        st = rib ? trim() : r == 0 && f % 3 == 2 ? light() : wall(Direction.DOWN);
                     } else if (side) {
                         boolean windowBand = u == 0 && !rib && f >= 2 && f <= length - 2 && this != AIRLOCK;
-                        st = rib ? trim() : windowBand ? window : u < 0 ? trim() : hull();
+                        st = rib ? trim() : windowBand ? window : u < 0 ? trim() : wall(r > 0 ? right.getOpposite() : right);
                     } else {
                         st = Blocks.AIR.defaultBlockState();
                     }
@@ -374,12 +379,13 @@ public enum StationModule {
                         st = deck();
                     } else if (roof) {
                         int dr = Math.abs(r), df = Math.abs(f - mid);
-                        st = dr <= 1 && df <= 1 ? stripe() : (dr == 2 && df == 2) ? light() : hull();
+                        st = dr <= 1 && df <= 1 ? stripe() : (dr == 2 && df == 2) ? light() : wall(Direction.DOWN);
                     } else if (sideR || sideF) {
                         // a grey frame round the mouth in the middle of each wall, a grey dado low down
                         int across = sideR ? Math.abs(f - mid) : Math.abs(r);
                         boolean frame = across <= 2 && u >= -1 && u <= 1 && across == 2 || across <= 2 && u == 2;
-                        st = frame || u == -1 && across > 2 ? trim() : hull();
+                        Direction inward = sideR ? (r > 0 ? right.getOpposite() : right) : (f == 0 ? forward : forward.getOpposite());
+                        st = frame || u == -1 && across > 2 ? trim() : wall(inward);
                         if (u == 3 && across <= 1) {
                             st = RocketryModule.STATION_WINDOW.get().defaultBlockState();  // a window above each mouth
                         }
