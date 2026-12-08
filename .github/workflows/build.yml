@@ -23,6 +23,15 @@ jobs:
           else
             python3 tools/qa/identity_audit.py "$BEFORE..${{ github.sha }}"
           fi
+      - uses: actions/setup-python@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/1.21.1'
+        with:
+          python-version: '3.12'
+      - name: Generated files match their generators
+        if: github.event_name == 'push' && github.ref == 'refs/heads/1.21.1'
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/qa/generated_check.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
