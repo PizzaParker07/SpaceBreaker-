@@ -2,14 +2,13 @@
 
 Looping banners for the mod page, filmed in the game with Iris + Complementary Reimagined r5.9.3 (no generated or
 outside images). Each scene comes as a 1280×480 MP4, an 800×300 GIF and a 1280×480 JPG still. `overview.jpg` shows
-the stills side by side.
+the stills side by side. The space station banner waits for the station modules' new look.
 
 | File | Scene | Source |
 |---|---|---|
 | `launch` | From the pad to orbit, one seamless flight | `rocketry` flight burst `69_flight_*`, frames 12–57 |
 | `moon_earth` | Earth from the Moon | `moon` / `03_earth_quarter`, camera drift |
 | `mars_rover` | Driving on Mars | `rover_mars` / `mars_02_driving`, camera drift |
-| `space_station` | A station over Earth | `rocketry` / `38_orbit_day`, camera drift |
 | `io_lava` | Io's lava lakes | `io` / `04_lava_lake`, camera drift |
 | `saturn_rings` | Saturn from Enceladus | `enceladus` / `01_saturn_over_enceladus`, camera drift |
 | `reentry` | Separation, reentry glow, parachutes, touchdown | `rocketry` flight burst, frames 86–137 |

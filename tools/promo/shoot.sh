@@ -22,7 +22,8 @@ mkdir -p "$OUT"
 SCENES=(
   "moon_earth|moon|03_earth_quarter|0,0,0,-24,6|1.5,0,0.4,-4,0|EARTH FROM THE MOON|384,400 km away, right where it should be"
   "mars_rover|rover_mars|mars_02_driving|0,0,0,-27,0|1.5,1.5,0.2,-5,0|DRIVE ON MARS|Pressurised rovers, real Martian terrain"
-  "space_station|rocketry|38_orbit_day|0,0,0,-23,0|1.5,1,0,-5,0|BUILD A SPACE STATION|Modules, docking and solar wings in orbit"
+  # held back until the station modules get their new look
+  # "space_station|rocketry|38_orbit_day|0,0,0,-23,0|1.5,1,0,-5,0|BUILD A SPACE STATION|Modules, docking and solar wings in orbit"
   "io_lava|io|04_lava_lake|0,0,0,-18,-4|2,0,0,-5,0|THE LAVA LAKES OF IO|Jupiter's volcanic moon"
   "saturn_rings|enceladus|01_saturn_over_enceladus|0,0,0,-12,-12|0,2,0,-4,-2|SATURN'S RINGS|Seen from the ice of Enceladus"
 )
