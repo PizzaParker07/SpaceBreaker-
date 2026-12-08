@@ -36,7 +36,7 @@ public final class LateEffects {
 
     /** Draws now, or defers to the end of the frame while a shader pack's sky is replaced (skipped in its shadow pass). */
     public static void drawOrDefer(PoseStack pose, MultiBufferSource buffers, BiConsumer<PoseStack, MultiBufferSource> draw) {
-        if (!ShaderSkyPass.active()) {
+        if (!ShaderSkyPass.drawing()) {
             draw.accept(pose, buffers);
             return;
         }
