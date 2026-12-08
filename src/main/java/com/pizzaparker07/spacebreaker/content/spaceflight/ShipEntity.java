@@ -242,34 +242,85 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return t.contains("h") ? t.getFloat("h") : STANDARD_HEIGHT;
     }
 
-    /** Engine bell exits in the craft's frame (feet at the origin, nose +z), blocks; the plumes come out of these. */
-    public void setNozzles(List<Vec3> nozzles) {
+    /** An engine bell's exit in the craft's frame (feet at the origin, nose +z), blocks; dir is where the plume goes. */
+    public record Nozzle(Vec3 pos, Vec3 dir, float scale) {
+        public Nozzle(Vec3 pos) {
+            this(pos, new Vec3(0, 0, -1), 1F);
+        }
+    }
+
+    /** The engine bells of a designed hull; the plumes come out of these. */
+    public void setNozzles(List<Nozzle> nozzles) {
         CompoundTag t = entityData.get(HULL).copy();
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (Vec3 n : nozzles) {
-            CompoundTag c = new CompoundTag();
-            c.putFloat("x", (float) n.x);
-            c.putFloat("y", (float) n.y);
-            c.putFloat("z", (float) n.z);
+        for (Nozzle n : nozzles) {
+            CompoundTag c = vec(n.pos());
+            c.put("d", vec(n.dir()));
+            c.putFloat("s", n.scale());
             list.add(c);
         }
         t.put("nozzles", list);
         entityData.set(HULL, t);
     }
 
-    public List<Vec3> nozzles() {
+    public List<Nozzle> nozzles() {
         net.minecraft.nbt.ListTag list = entityData.get(HULL).getList("nozzles", net.minecraft.nbt.Tag.TAG_COMPOUND);
-        List<Vec3> out = new ArrayList<>();
+        List<Nozzle> out = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             CompoundTag c = list.getCompound(i);
-            out.add(new Vec3(c.getFloat("x"), c.getFloat("y"), c.getFloat("z")));
+            Vec3 d = c.contains("d") ? vec(c.getCompound("d")) : new Vec3(0, 0, -1);
+            out.add(new Nozzle(vec(c), d.lengthSqr() < 1e-9 ? new Vec3(0, 0, -1) : d.normalize(), c.contains("s") ? c.getFloat("s") : 1F));
         }
         return out;
+    }
+
+    /** Crew seats of a designed hull (from its cockpit part), craft frame, blocks; the standard hull's two otherwise. */
+    public void setSeats(List<Vec3> seats) {
+        CompoundTag t = entityData.get(HULL).copy();
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        seats.forEach(v -> list.add(vec(v)));
+        t.put("seats", list);
+        entityData.set(HULL, t);
+    }
+
+    public List<Vec3> seats() {
+        net.minecraft.nbt.ListTag list = entityData.get(HULL).getList("seats", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (list.isEmpty()) {
+            return STANDARD_SEATS;
+        }
+        List<Vec3> out = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            out.add(vec(list.getCompound(i)));
+        }
+        return out;
+    }
+
+    /** Side by side in the standard hull's capsule, ahead of the craft's middle. */
+    public static final List<Vec3> STANDARD_SEATS = List.of(new Vec3(0.4, 0.9, 2.4), new Vec3(-0.4, 0.9, 2.4));
+
+    private static CompoundTag vec(Vec3 v) {
+        CompoundTag c = new CompoundTag();
+        c.putFloat("x", (float) v.x);
+        c.putFloat("y", (float) v.y);
+        c.putFloat("z", (float) v.z);
+        return c;
+    }
+
+    private static Vec3 vec(CompoundTag c) {
+        return new Vec3(c.getFloat("x"), c.getFloat("y"), c.getFloat("z"));
     }
 
     /** Main engine throttle, 0..1. */
     public float throttle() {
         return entityData.get(THROTTLE);
+    }
+
+    private float throttleO;
+    private float throttleSmooth;
+
+    /** The throttle eased on the client (engines spool up and down over a few ticks), for drawing. */
+    public float throttle(float partialTick) {
+        return Mth.lerp(partialTick, throttleO, throttleSmooth);
     }
 
     /** Standing on the ground of a world. */
@@ -327,7 +378,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return getPassengers().size() < 2;
+        return getPassengers().size() < seats().size();
     }
 
     /** The server flies the craft (from the pilot's inputs), so no client steers it. */
@@ -342,9 +393,9 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
-        int i = getPassengers().indexOf(passenger);
-        // side by side in the capsule, which sits ahead of the craft's middle
-        return new Vec3(i <= 0 ? 0.4 : -0.4, 0.9, 2.4).yRot(-getYRot() * Mth.DEG_TO_RAD);
+        List<Vec3> seats = seats();
+        int i = Mth.clamp(getPassengers().indexOf(passenger), 0, seats.size() - 1);
+        return seats.get(i).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
     /** Crew may not step out into the travel scene: it is only a picture of space, with nothing to stand on. */
@@ -516,6 +567,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (warnCooldown > 0) {
             warnCooldown--;
         }
+        throttleO = throttleSmooth;
+        throttleSmooth += (throttle() - throttleSmooth) * 0.35F;
         if (!(level() instanceof ServerLevel server)) {
             return;
         }

@@ -122,8 +122,13 @@ public final class SpaceflightGameTests {
         helper.assertTrue(ship.hullLength() == ShipEntity.MAX_LENGTH, "length not clamped: " + ship.hullLength());
         helper.assertTrue(Math.abs(ship.getBbWidth() - 7) < 1e-4 && Math.abs(ship.getBbHeight() - 5) < 1e-4,
                 "hitbox not resized: " + ship.getBbWidth() + " x " + ship.getBbHeight());
-        ship.setNozzles(java.util.List.of(new Vec3(-1, 2, -10), new Vec3(1, 2, -10)));
-        helper.assertTrue(ship.nozzles().size() == 2 && ship.nozzles().get(1).x == 1, "nozzles lost");
+        ship.setNozzles(java.util.List.of(new ShipEntity.Nozzle(new Vec3(-1, 2, -10)),
+                new ShipEntity.Nozzle(new Vec3(1, 2, -10), new Vec3(0, -1, 0), 1.5F)));
+        helper.assertTrue(ship.nozzles().size() == 2 && ship.nozzles().get(1).pos().x == 1 && ship.nozzles().get(1).dir().y == -1
+                && ship.nozzles().get(1).scale() == 1.5F, "nozzles lost");
+        helper.assertTrue(ship.seats().size() == 2, "standard seats");
+        ship.setSeats(java.util.List.of(new Vec3(0, 1, 5), new Vec3(1, 1, 5), new Vec3(-1, 1, 5)));
+        helper.assertTrue(ship.seats().size() == 3 && ship.seats().get(0).z == 5, "seats lost");
         helper.assertTrue(ship.throttle() == 0F, "throttle without a pilot");
         helper.assertTrue(ship.gearDown(), "gear up near the ground");
         // saved and loaded

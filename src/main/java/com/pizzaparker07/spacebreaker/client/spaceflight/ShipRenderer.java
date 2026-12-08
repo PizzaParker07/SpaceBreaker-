@@ -58,24 +58,31 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
      * pointing back (−z), as long as the throttle, full-bright. The standard hull has its own plume in the model.
      */
     private static void plumes(ShipEntity ship, PoseStack pose, MultiBufferSource buffers, float partialTick) {
-        float throttle = ship.throttle();
-        if (throttle <= 0) {
+        float throttle = ship.throttle(partialTick);
+        if (throttle <= 0.01F) {
             return;
         }
         var blocks = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
         var state = net.minecraft.world.level.block.Blocks.SHROOMLIGHT.defaultBlockState();
         float flicker = 0.9F + 0.15F * (float) Math.sin((ship.tickCount + partialTick) * 2.3);
-        for (net.minecraft.world.phys.Vec3 n : ship.nozzles()) {
-            float len = 2.5F * throttle * flicker;
+        for (ShipEntity.Nozzle n : ship.nozzles()) {
+            pose.pushPose();
+            pose.translate(n.pos().x, n.pos().y, n.pos().z);
+            // turn the plume's local -z onto the nozzle's direction
+            org.joml.Vector3f from = new org.joml.Vector3f(0, 0, -1);
+            org.joml.Vector3f to = new org.joml.Vector3f((float) n.dir().x, (float) n.dir().y, (float) n.dir().z);
+            pose.mulPose(new org.joml.Quaternionf().rotationTo(from, to));
+            float len = 2.5F * n.scale() * throttle * flicker;
             for (int k = 0; k < 3; k++) {
-                float w = 0.9F - 0.25F * k, l = len * (0.45F + 0.3F * k);
+                float w = (0.9F - 0.25F * k) * n.scale(), l = len * (0.45F + 0.3F * k);
                 pose.pushPose();
-                pose.translate(n.x - w / 2, n.y - w / 2, n.z - l);
+                pose.translate(-w / 2, -w / 2, -l);
                 pose.scale(w, w, l);
                 blocks.renderSingleBlock(state, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
                         net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
                 pose.popPose();
             }
+            pose.popPose();
         }
     }
 
