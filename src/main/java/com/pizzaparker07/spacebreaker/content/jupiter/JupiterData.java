@@ -150,8 +150,8 @@ public final class JupiterData {
 
     public static LakeFeature.Config ioPaterae() {
         return new LakeFeature.Config(Blocks.LAVA.defaultBlockState(), Optional.of(s(IONIAN_BASALT.base())), Optional.of(s(IONIAN_BASALT.base())),
-                300, 0.45, 9, 36, 4, 0, Optional.of(new LakeFeature.Crust(Blocks.MAGMA_BLOCK.defaultBlockState(), s(IONIAN_BASALT.base()),
-                9, 0.07, 0.9, 0.08, 0.05)));
+                300, 0.45, 9, 36, 4, 0, Optional.of(new LakeFeature.Crust(s(IO_LAVA_CRUST), s(IONIAN_BASALT.base()),
+                9, 0.05, 0.95, 0.08, 0.035)));
     }
 
     public static VentFeature.Config ioPlumes() {
