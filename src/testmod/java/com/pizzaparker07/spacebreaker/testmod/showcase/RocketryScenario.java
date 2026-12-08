@@ -79,6 +79,18 @@ final class RocketryScenario implements ShowcaseScenario {
             level.setBlock(PAD.offset(-3, y, -1), RocketryModule.SERVICE_TOWER.get().defaultBlockState(), Block.UPDATE_CLIENTS);
             level.setBlock(PAD.offset(-4, y, -1), RocketryModule.SERVICE_TOWER.get().defaultBlockState(), Block.UPDATE_CLIENTS);
         }
+        // pad lighting: floodlights at the corners aimed up the rocket, warning lights on the tower top and the pad edge
+        for (int[] c : new int[][]{{4, 4}, {4, -4}, {-4, 4}, {-4, -4}}) {
+            level.setBlock(PAD.offset(c[0], 1, c[1]), com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.FLOODLIGHT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        for (int y : new int[]{5, 10, 17}) {
+            level.setBlock(PAD.offset(-2, y, -1), com.pizzaparker07.spacebreaker.content.rocketry.base.BaseBlocks.FLOODLIGHT.get().defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.DirectionalBlock.FACING, Direction.EAST), Block.UPDATE_CLIENTS);
+        }
+        level.setBlock(PAD.offset(-3, 19, 0), RocketryModule.WARNING_LIGHT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(PAD.offset(-4, 19, -1), RocketryModule.WARNING_LIGHT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(PAD.offset(3, 1, 3), RocketryModule.WARNING_LIGHT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(PAD.offset(3, 1, -3), RocketryModule.WARNING_LIGHT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(PAD.offset(-2, 15, 0), RocketryModule.CREW_ARM.get().defaultBlockState().setValue(TowerAttachmentBlock.FACING, Direction.EAST), Block.UPDATE_CLIENTS);
         level.setBlock(PAD.offset(-2, 3, 0), RocketryModule.FUEL_UMBILICAL.get().defaultBlockState().setValue(TowerAttachmentBlock.FACING, Direction.EAST), Block.UPDATE_CLIENTS);
         // control console and assembler
@@ -1036,7 +1048,42 @@ final class RocketryScenario implements ShowcaseScenario {
                     RocketryShowcaseClient.star = "Alpha Centauri";
                     mapShot(p, Location.MOON, false);
                 }, null));
+        // the pad as a hero picture: a fresh rocket on it, low from the south-east, by day, at dusk and at night
+        s.add(new Shot("71_pad_hero_day", 6000, 6.5, G + 0.6, 15.5, 157F, -25F, true, fp, 260, p -> resetPadRocket(p), null));
+        s.add(new Shot("72_pad_hero_dusk", 12600, 6.5, G + 0.6, 15.5, 157F, -25F, true, fp, 60, null, null));
+        s.add(new Shot("73_pad_hero_night", 18000, 6.5, G + 0.6, 15.5, 157F, -25F, true, fp, 60, null, null));
+        s.add(new Shot("74_tower_close", 6000, 3.5, G + 12, -6.5, 30F, -12F, true, fp, 40, null, null));
+        // liftoff, every 4 ticks from two seconds before to two seconds after: the arm swings away, the lines let go,
+        // the trench boils over and the rocket clears the tower
+        s.add(new Shot("75_liftoff_000", 6000, 6.5, G + 0.6, 15.5, 157F, -24F, true, fp, 30, p -> {
+            resetPadRocket(p);
+            padRocket.tryStartCountdown(null);
+        }, null));
+        s.add(Shot.stay("75_liftoff_001", 6000, true, fp, RocketEntity.COUNTDOWN_TICKS - 30 - 40, p -> ShowcaseDriver.burst = true, null));
+        for (int i = 2; i <= LIFTOFF_FRAMES; i++) {
+            final boolean last = i == LIFTOFF_FRAMES;
+            s.add(Shot.stay(String.format(java.util.Locale.ROOT, "75_liftoff_%03d", i), 6000, true, fp, 4, p -> {
+                com.pizzaparker07.spacebreaker.Spacebreaker.LOGGER.info("[liftoff] {} t{} y {}", padRocket.state(), padRocket.timer(), String.format(java.util.Locale.ROOT, "%.2f", padRocket.getY()));
+                if (last) {
+                    ShowcaseDriver.burst = false;
+                }
+            }, null));
+        }
         return s;
+    }
+
+    private static final int LIFTOFF_FRAMES = Integer.parseInt(System.getenv().getOrDefault("SB_LIFTOFF_FRAMES", "22"));
+
+    /** A fresh, fuelled rocket on the pad (the first one may have flown in an earlier shot). */
+    private static void resetPadRocket(ServerPlayer p) {
+        clearScene(p);
+        if (padRocket != null) {
+            padRocket.discard();
+        }
+        ServerLevel level = p.serverLevel();
+        padRocket = RocketEntity.create(level, RocketryModule.MOON_ROCKET, Vec3.atBottomCenterOf(PAD.above()), -90F);
+        padRocket.fillCompletely();
+        level.addFreshEntity(padRocket);
     }
 
     static {
