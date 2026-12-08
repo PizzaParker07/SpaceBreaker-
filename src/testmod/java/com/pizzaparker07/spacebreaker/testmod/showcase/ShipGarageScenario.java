@@ -122,11 +122,76 @@ final class ShipGarageScenario implements ShowcaseScenario {
         for (int k = 1; k < 10; k++) {
             s.add(ShowcaseDriver.Shot.stay(String.format(Locale.ROOT, "garage_assemble_%02d", k), 6000, true, CameraType.FIRST_PERSON, 7, null, null));
         }
+        // in flight: painted from the design tag, legs folded up, plumes out of every nozzle
+        CraftDesign redFighter = FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1));
+        CraftDesign blueExplorer = EXPLORER.withPaint(new ShipPaint(7, 0, 12, 2, 3, 2));
+        s.add(flight("garage_flight_fighter", redFighter, 140, 13, 4));
+        s.add(flight("garage_flight_fighter_side", redFighter, 95, 13, 2));
+        s.add(flight("garage_flight_explorer", blueExplorer, 145, 14, 4));
+        s.add(flight("garage_flight_hybrid", HYBRID.withPaint(new ShipPaint(14, 4, 9, 3, 5, 1)), 150, 14, 4));
+        for (int k = 0; k < 12; k++) {
+            s.add(flight(String.format(Locale.ROOT, "garage_flight_spin_%02d", k), redFighter, k * 30, 15, 4));
+        }
         for (int k = 0; k < 8; k++) {
             s.add(garage(String.format(Locale.ROOT, "garage_spin_%02d", k), FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null,
                     -28 + k * 45, 18, 1.1F));
         }
         return s;
+    }
+
+    /** True while the parked crafts are shown burning (set on the client). */
+    private static volatile boolean firing;
+    private static boolean listening;
+
+    /**
+     * A garage design parked in orbit as the spacecraft it builds (its design applied as the build step does), seen
+     * from {@code angle} degrees round it at {@code dist} blocks, its engines firing.
+     */
+    private static ShowcaseDriver.Shot flight(String name, CraftDesign design, double angle, double dist, double up) {
+        Vec3 centre = SHIP.add(0, 2.6, 0);
+        double a = Math.toRadians(angle);
+        Vec3 eye = centre.add(Math.sin(a) * dist, up, Math.cos(a) * dist);
+        Vec3 d = centre.subtract(eye).normalize();
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) Math.toDegrees(Math.asin(-d.y));
+        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 60, p -> {
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(SHIP, SHIP).inflate(64))) {
+                old.discard();
+            }
+            ShipEntity ship = SpaceflightModule.SPACECRAFT.get().create(level);
+            ship.moveTo(SHIP.x, SHIP.y, SHIP.z, 0F, 0F);
+            com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(ship, design);
+            level.addFreshEntity(ship);
+        }, () -> {
+            net.minecraft.client.Minecraft.getInstance().setScreen(null);
+            firing = true;
+            if (!listening) {
+                listening = true;
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> burn());
+            }
+        });
+    }
+
+    /** Client side: every craft in view at full throttle (the server leaves the value alone while nobody flies them). */
+    private static void burn() {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (!firing || level == null) {
+            return;
+        }
+        try {
+            var f = ShipEntity.class.getDeclaredField("THROTTLE");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var key = (net.minecraft.network.syncher.EntityDataAccessor<Float>) f.get(null);
+            for (var e : level.entitiesForRendering()) {
+                if (e instanceof ShipEntity ship) {
+                    ship.getEntityData().set(key, 1F);
+                }
+            }
+        } catch (ReflectiveOperationException ex) {
+            firing = false;
+        }
     }
 
     /** A station with a shipyard, far from the parked crafts; the berth runs east from the core's mouth. */

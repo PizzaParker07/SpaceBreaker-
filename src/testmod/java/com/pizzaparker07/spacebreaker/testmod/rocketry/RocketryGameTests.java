@@ -1223,6 +1223,23 @@ public final class RocketryGameTests {
         helper.assertTrue(withCollar.contains(nose) && berth.bounds().inflate(0.01).contains(tail),
                 "the hull lies inside the berth: " + nose + " .. " + tail + " in " + berth.bounds());
         helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(built), "docked");
+        // the spacecraft carries its design: every part and the paint, its size, its engine bells and its seats
+        var tag = built.designTag();
+        helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
+                && tag.getList("parts", net.minecraft.nbt.Tag.TAG_COMPOUND).size() == lay.parts().size(), "the design tag lists every part: " + tag);
+        helper.assertTrue(craft.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)), "and the paint: " + tag.get("paint"));
+        helper.assertTrue(Math.abs(built.hullLength() - lay.length()) < 0.01 && built.hullWidth() > 10 && built.hullHeight() > lay.axisY(),
+                "the hull's size: " + built.hullLength() + " x " + built.hullWidth() + " x " + built.hullHeight());
+        helper.assertTrue(built.nozzles().size() == 2, "the twin thrusters give two nozzles: " + built.nozzles());
+        double tailZ = -lay.length() / 2.0;
+        for (var n : built.nozzles()) {
+            helper.assertTrue(Math.abs(n.pos().z - tailZ) < 0.5 && n.dir().z < 0, "a nozzle at the tail, pointing back: " + n);
+        }
+        int seats = craft.stats().seats();
+        helper.assertTrue(built.seats().size() == seats, "one seat per crew place: " + built.seats());
+        for (var seat : built.seats()) {
+            helper.assertTrue(seat.z > 0 && seat.z < lay.length() / 2.0 && seat.y > 0 && seat.y < built.hullHeight(), "the seat is in the nose: " + seat);
+        }
         built.discard();
         helper.succeed();
     }
@@ -1843,6 +1860,48 @@ public final class RocketryGameTests {
         helper.assertTrue(fresh.garageDesign().parts().equals(List.of("nose_fighter", "engine_twin_box")),
                 "unknown modules are skipped: " + fresh.garageDesign().parts());
         level.removeBlock(pos, false);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void olderGarageCraftsAreFilledInOnLoad(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var reg = level.registryAccess();
+        // a craft as beta.30 built it: module layout and spec, no design tag, no nozzles or seats of its own
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        var old = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        old.setLayout(design.layout());
+        old.moveTo(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 6, 2.5)));
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        old.saveAsPassenger(saved);
+        old.discard();
+        helper.assertTrue(old.designTag().isEmpty(), "the old craft has no design tag");
+        // loaded back into the world: filled in
+        var loaded = (com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity) net.minecraft.world.entity.EntityType.loadEntityRecursive(saved, level, e -> e);
+        helper.assertTrue(loaded != null && level.addFreshEntity(loaded), "the old craft loads");
+        var tag = loaded.designTag();
+        helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT.equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)),
+                "a design tag in the factory paint: " + tag);
+        helper.assertTrue(loaded.nozzles().size() == 2 && loaded.seats().size() == design.stats().seats(), "nozzles and seats: " + loaded.nozzles() + " " + loaded.seats());
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
+        helper.assertTrue(Math.abs(loaded.hullLength() - lay.length()) < 0.01, "the hull's length: " + loaded.hullLength());
+        helper.assertTrue(loaded.layout().equals(design.layout()), "the layout is kept");
+        // a second load changes nothing
+        net.minecraft.nbt.CompoundTag again = new net.minecraft.nbt.CompoundTag();
+        loaded.saveAsPassenger(again);
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(loaded), "nothing to fill in the second time");
+        var twice = (com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity) net.minecraft.world.entity.EntityType.loadEntityRecursive(again, level, e -> e);
+        helper.assertTrue(twice != null && twice.designTag().equals(tag) && twice.nozzles().equals(loaded.nozzles()) && twice.seats().equals(loaded.seats()),
+                "the same after a second load");
+        // a painted craft keeps its paint, and a craft with no module layout is left alone
+        var painted = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(painted, design.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 1, 1, 1)));
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(painted), "a tagged craft is not touched");
+        var standard = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(standard) || !standard.designTag().isEmpty(),
+                "the standard hull is not touched");
+        loaded.discard();
         helper.succeed();
     }
 

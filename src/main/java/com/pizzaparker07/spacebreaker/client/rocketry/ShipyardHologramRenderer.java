@@ -65,6 +65,7 @@ public class ShipyardHologramRenderer implements BlockEntityRenderer<ShipyardCon
         pose.mulPose(Axis.YP.rotationDegrees(-f.getOpposite().toYRot()));
         ShipModuleRenderer.renderHologram(layout, pose, buffers, alpha, partialTick);
         pose.popPose();
+        HologramHum.keep(be.getBlockPos(), origin.add(0, layout.axisY(), 0));
     }
 
     @Override
