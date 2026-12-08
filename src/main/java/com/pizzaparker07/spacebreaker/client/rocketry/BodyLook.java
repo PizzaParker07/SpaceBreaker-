@@ -23,6 +23,9 @@ final class BodyLook {
     private static final Map<ResourceLocation, BlockyBodyRenderer.ColorMap> MAPS = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, java.util.Optional<BlockyBodyRenderer.Ring>> RINGS = new ConcurrentHashMap<>();
 
+    /** Brightness of the Earth's night side from close above (its colours, very dark). */
+    static final float EARTH_NIGHT = 0.14F;
+
     private BodyLook() {
     }
 
@@ -77,7 +80,12 @@ final class BodyLook {
         // pole along the horizon, longitude 0 facing up at the viewer: we look down on the tropics
         var pose = new BlockyBodyRenderer.Pose(center, radius, new Vector3f(0, 0, 1), new Vector3f(0, 1, 0), spin * (float) (Math.PI * 2));
         // close below an orbit: up to the finest level, or the steps show as big bands
-        BlockyBodyRenderer.draw(modelView, st, n, map(body), pose, sun, 0.05F, 1F, alpha, null);
+        boolean earth = Location.EARTH.equals(body) && !SpaceView.off("night");
+        // the Earth's night side keeps a faint glow of moon- and airlight, so it reads as a dark planet, not a hole
+        BlockyBodyRenderer.draw(modelView, st, n, map(body), pose, sun, earth ? EARTH_NIGHT : 0.05F, 1F, alpha, null);
+        if (earth) {
+            EarthNight.draw(modelView, pose, sun, alpha);
+        }
         if (air) {
             // a thin stepped band of air along the planet's outline (never over its face): the horizon from low orbit
             BlockyBodyRenderer.drawLimb(modelView, pose, sun, 0x7FB4FF, 0.85F * alpha, 0.025F);
