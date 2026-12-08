@@ -35,8 +35,25 @@ public final class BodyAdapter {
         return body;
     }
 
-    /** Simulated orbital time (s since J2000) of a level, from its game time and the server's time scale. */
+    /** Per-dimension clocks that replace the world clock (a flight scene runs its own time warp). */
+    private static final Map<ResourceKey<Level>, java.util.function.ToDoubleFunction<Level>> CLOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Gives a dimension its own simulated clock: {@link #simTime} then asks it instead of the world clock, on both
+     * sides, so everything drawn or computed there (bodies in the sky, orbits) follows it.
+     */
+    public static void registerClock(ResourceKey<Level> dimension, java.util.function.ToDoubleFunction<Level> clock) {
+        CLOCKS.put(dimension, clock);
+    }
+
+    /** Simulated orbital time (s since J2000) of a level: its dimension's own clock, else the world clock. */
     public static double simTime(Level level) {
+        var clock = CLOCKS.get(level.dimension());
+        return clock != null ? clock.applyAsDouble(level) : worldSimTime(level);
+    }
+
+    /** The world clock: game time and the server's time scale. */
+    public static double worldSimTime(Level level) {
         return GameClock.simSeconds(level.getGameTime(), timeScale());
     }
 
