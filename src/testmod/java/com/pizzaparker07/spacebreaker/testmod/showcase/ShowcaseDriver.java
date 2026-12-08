@@ -78,6 +78,8 @@ public final class ShowcaseDriver {
     /** -PpromoFov=N: field of view during promo clips (a telephoto look makes a far planet large); 0 = unchanged. */
     private static final int PROMO_FOV = Integer.getInteger("spacebreaker.promoFov", 0);
     private static int promoSavedFov = -1;
+    /** -PpromoDayFraction=F: a planet's time of day for promo clips (0.5 = sunset on our planets), set before filming. */
+    private static final double PROMO_DAY = Double.parseDouble(System.getProperty("spacebreaker.promoDayFraction", "-1"));
     private static boolean promoActive;
     private static int promoFrame;
     private static double promoX, promoY, promoZ;
@@ -311,6 +313,12 @@ public final class ShowcaseDriver {
             promoPitch += (float) PROMO_FROM[4];
             promoFrame = -PROMO_SETTLE;
             promoActive = true;
+            if (PROMO_DAY >= 0) {
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> com.pizzaparker07.spacebreaker.content.worldgen.PlanetTime.setDayFraction(
+                        server.getPlayerList().getPlayers().get(0).serverLevel(), PROMO_DAY));
+                promoFrame -= 20; // a moment for the new light to reach the client
+            }
             if (PROMO_FOV > 0) {
                 promoSavedFov = mc.options.fov().get();
                 fov(PROMO_FOV);
@@ -356,8 +364,8 @@ public final class ShowcaseDriver {
     @SubscribeEvent
     static void onRenderFramePre(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!promoActive || mc.player == null || phase != Phase.SHOTS) {
-            return;
+        if (!promoActive || mc.player == null || phase != Phase.SHOTS || mc.player.isPassenger()) {
+            return; // riding something (a capsule under its canopy): film it as it moves, the camera follows
         }
         int i = Math.max(0, promoFrame);
         double t = PROMO_FRAMES <= 1 ? 0 : (1 - Math.cos(Math.PI * i / (PROMO_FRAMES - 1))) / 2;
