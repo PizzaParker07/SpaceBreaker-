@@ -83,7 +83,10 @@ final class ShipGarageScenario implements ShowcaseScenario {
             List<ShipModule> c = CRAFTS.get(i);
             double d = 0.5 * com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(c).length() + 1.5;
             s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, d, 0.25 * d));
-            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, d, 0.12 * d));
+            // from the side the near wing tip is the closest part: stand off at least half the span and a margin
+            double halfSpan = c.stream().anyMatch(m -> m.slot() == ShipModule.Slot.WINGS) ? 5.6 : 3.5;
+            double side = Math.max(d, halfSpan + 4.5);
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, side, 0.12 * side));
             s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, d, 0.3 * d));
             s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 0.2, 1.05 * d));
         }
