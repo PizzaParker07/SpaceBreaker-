@@ -80,6 +80,13 @@ public final class IndustryClient {
                 public int getTintColor() {
                     return fluid.tint;
                 }
+
+                @Override
+                public int getTintColor(net.minecraft.world.level.material.FluidState state,
+                                        net.minecraft.world.level.BlockAndTintGetter getter, net.minecraft.core.BlockPos pos) {
+                    var world = fluid.worldTint;
+                    return world != null ? world.applyAsInt(getter, pos) : fluid.tint;
+                }
             }, fluid.type.get());
         }
     }
