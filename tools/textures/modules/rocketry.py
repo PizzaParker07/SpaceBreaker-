@@ -2252,6 +2252,18 @@ def pad_scorch():
     return cv
 
 
+def docking_flange():
+    """Machined aluminium of a docking collar: brushed, a lit edge and a shaded one, a fine groove."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            v = 4 if y < 2 else (1 if y > 13 else (3 if (x + y * 3) % 7 else 2))
+            cv[x, y] = ALPANEL[v]
+    for x in range(16):
+        cv[x, 8] = ALPANEL[1]
+    return cv
+
+
 def pad_mount():
     """Painted steel of the launch mount: light grey with a lit edge, a shaded edge and a weld line."""
     cv = Canvas()
@@ -3303,6 +3315,8 @@ def export_facility(save):
     save(Canvas(16, 16, (255, 255, 255, 255)), 'entity', 'floodlight_beam')
     save(pad_scorch(), 'entity', 'pad_scorch')
     save(pad_mount(), 'entity', 'pad_mount')
+    save(limit_colours(docking_flange(), 8), 'entity', 'docking_flange')
+    save(Canvas(16, 16, (255, 176, 46, 255)), 'entity', 'docking_lamp')
     save(pad_marking(), 'entity', 'pad_marking')
     save(rocket_plume(), 'entity', 'rocket_plume')
     save(rocket_plume_nuclear(), 'entity', 'rocket_plume_nuclear')
