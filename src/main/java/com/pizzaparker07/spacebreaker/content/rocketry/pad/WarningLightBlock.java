@@ -34,6 +34,18 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
     public static final MapCodec<WarningLightBlock> CODEC = simpleCodec(WarningLightBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    /** Amber: the rotating pad beacon. Red: an aircraft obstruction light, slowly blinking through the night. */
+    public static final net.minecraft.world.level.block.state.properties.EnumProperty<Colour> COLOR =
+            net.minecraft.world.level.block.state.properties.EnumProperty.create("color", Colour.class);
+
+    public enum Colour implements net.minecraft.util.StringRepresentable {
+        AMBER, RED;
+
+        @Override
+        public String getSerializedName() {
+            return this == AMBER ? "amber" : "red";
+        }
+    }
     /** How far the light watches for rockets, blocks. */
     public static final int RANGE = 32;
     /** How often it looks, ticks. */
@@ -48,8 +60,9 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
             Direction.EAST, Block.box(0, 3, 3, 10, 13, 13));
 
     public WarningLightBlock(Properties properties) {
-        super(properties.lightLevel(s -> s.getValue(LIT) ? 13 : 0));
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.UP).setValue(LIT, false).setValue(POWERED, false));
+        super(properties.lightLevel(s -> s.getValue(LIT) ? (s.getValue(COLOR) == Colour.RED ? 8 : 13) : 0));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.UP).setValue(LIT, false).setValue(POWERED, false)
+                .setValue(COLOR, Colour.AMBER));
     }
 
     @Override
@@ -59,7 +72,7 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, LIT, POWERED);
+        builder.add(FACING, LIT, POWERED, COLOR);
     }
 
     @Override
@@ -96,7 +109,7 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
         if (!level.isClientSide) {
             boolean powered = level.hasNeighborSignal(pos);
             if (powered != state.getValue(POWERED)) {
-                BlockState next = state.setValue(POWERED, powered).setValue(LIT, powered || rocketBusy(level, pos));
+                BlockState next = state.setValue(POWERED, powered).setValue(LIT, powered || shouldLight(state, level, pos));
                 level.setBlock(pos, next, Block.UPDATE_ALL);
             }
         }
@@ -105,11 +118,29 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         boolean powered = level.hasNeighborSignal(pos);
-        boolean lit = powered || rocketBusy(level, pos);
+        boolean lit = powered || shouldLight(state, level, pos);
         if (lit != state.getValue(LIT) || powered != state.getValue(POWERED)) {
             level.setBlock(pos, state.setValue(LIT, lit).setValue(POWERED, powered), Block.UPDATE_ALL);
         }
         level.scheduleTick(pos, this, CHECK_TICKS);
+    }
+
+    /** Amber lights up for a busy rocket nearby, red through the night. */
+    private static boolean shouldLight(BlockState state, Level level, BlockPos pos) {
+        return state.getValue(COLOR) == Colour.RED ? level.isNight() : rocketBusy(level, pos);
+    }
+
+    /** An empty hand switches the light between the amber pad beacon and the red obstruction light. */
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                                                   net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!level.isClientSide) {
+            BlockState next = state.cycle(COLOR);
+            boolean lit = state.getValue(POWERED) || shouldLight(next, level, pos);
+            level.setBlock(pos, next.setValue(LIT, lit), Block.UPDATE_ALL);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON, net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 1.2F);
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     /** A rocket nearby is taking on propellant, counting down, climbing away or flying in to dock. */

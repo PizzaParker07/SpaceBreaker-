@@ -1670,6 +1670,30 @@ public final class RocketryGameTests {
         });
     }
 
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void redObstructionLight(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var block = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.class;
+        var LIT = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.LIT;
+        var COLOR = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.COLOR;
+        var RED = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.Colour.RED;
+        BlockPos light = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlock(light, RocketryModule.WARNING_LIGHT.get().defaultBlockState().setValue(COLOR, RED), 3);
+        // a rocket being fuelled next to it does not matter to an obstruction light: only the night does
+        RocketEntity rocket = RocketEntity.create(level, RocketryModule.MOON_ROCKET, helper.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 2, 4.5)), 0F);
+        level.addFreshEntity(rocket);
+        rocket.fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_OXYGEN.stack(1000), false);
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(level.getBlockState(light).getValue(LIT) == level.isNight(), "a red light is lit exactly at night");
+            // redstone still lights it, at the obstruction light's softer level
+            level.setBlock(light.east(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            helper.assertTrue(level.getBlockState(light).getValue(LIT) && level.getBlockState(light).getLightEmission() == 8, "redstone lights it, light 8");
+            helper.assertTrue(block.isInstance(level.getBlockState(light).getBlock()), "still the same block");
+            rocket.discard();
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = EMPTY)
     public static void baseBlocksHoldAir(GameTestHelper helper) {
         var level = helper.getLevel();

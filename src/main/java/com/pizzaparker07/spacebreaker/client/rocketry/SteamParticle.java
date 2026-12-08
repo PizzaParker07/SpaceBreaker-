@@ -55,6 +55,30 @@ public class SteamParticle extends TextureSheetParticle {
         shape();
     }
 
+    /**
+     * Lit by the flame it comes from, not by the world: full brightness (a shader pack would otherwise shade the flat
+     * cards dark against the light).
+     */
+    @Override
+    protected int getLightColor(float partialTick) {
+        return 0xF000F0;
+    }
+
+    /** Billows right at the camera fade out instead of filling the view with one flat, magnified card. */
+    @Override
+    public void render(com.mojang.blaze3d.vertex.VertexConsumer buffer, net.minecraft.client.Camera camera, float partialTick) {
+        double dx = Mth.lerp(partialTick, xo, x) - camera.getPosition().x;
+        double dy = Mth.lerp(partialTick, yo, y) - camera.getPosition().y;
+        double dz = Mth.lerp(partialTick, zo, z) - camera.getPosition().z;
+        float near = Mth.clamp((float) (Math.sqrt(dx * dx + dy * dy + dz * dz) - quadSize * 0.6F) / 5F, 0F, 1F);
+        float keep = alpha;
+        alpha = keep * near;
+        if (alpha > 0.01F) {
+            super.render(buffer, camera, partialTick);
+        }
+        alpha = keep;
+    }
+
     @Override
     public ParticleRenderType getRenderType() {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;

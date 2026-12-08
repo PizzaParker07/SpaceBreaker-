@@ -1566,7 +1566,7 @@ def export(save):
     metal = lambda c: None
     from modules import rocketry_hero
     for name, fn in SHEETS.items():
-        save(rocketry_hero.enhance(name, fn()), 'block/rocket', name, (110, 30, 0, None), wrap=False)
+        save(rocketry_hero.enhance(name, fn()), 'block/rocket', name, (110, 30, 0, rocketry_hero.spec_rule), wrap=False)
     for name, cv in icons().items():
         save(cv, 'item', name)
 
@@ -2777,6 +2777,25 @@ def warning_light_lens(phase=None):
     return cv
 
 
+RED_LENS = ramp('#3a0806', '#5e0d0a', '#8c1610', '#c4231a', '#ee3b2c', '#ff7a66', '#ffd0c4')
+
+
+def warning_light_lens_red(on=None):
+    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks)."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            rib = x % 3 == 0
+            if on is None:
+                c = RED_LENS[0] if rib else RED_LENS[1]
+            elif on:
+                c = RED_LENS[4] if rib else (RED_LENS[6] if 5 <= x <= 7 and 4 <= y <= 9 else RED_LENS[5])
+            else:
+                c = RED_LENS[1] if rib else RED_LENS[2]
+            cv[x, y] = c
+    return cv
+
+
 ALPANEL = ramp('#7e848c', '#9aa0a8', '#b2b8bf', '#c6cbd1', '#d8dce0', '#e8ebee')
 AL_BRUSH = ramp('#7f8994', '#9ea7b1', '#b4bcc5', '#bec6ce', '#d2d8de')
 TITAN = ramp('#3e444c', '#4f565f', '#5f6772', '#717a86', '#86909c')
@@ -3089,6 +3108,17 @@ def export_facility(save):
     path = save(frames, 'block', 'warning_light_lens_on')
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
+    save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
+    # red, lit: a slow blink (one second on, one off), the bright frame glowing
+    blink = Canvas(16, 32)
+    for f, on in enumerate((True, False)):
+        frame = warning_light_lens_red(on)
+        for y in range(16):
+            for x in range(16):
+                blink[x, f * 16 + y] = frame[x, y]
+    path = save(blink, 'block', 'warning_light_lens_red_on')
+    with open(path + '.mcmeta', 'w') as fh:
+        fh.write('{\n  "animation": {\n    "frametime": 20\n  }\n}\n')
     save(limit_colours(landing_beacon_top()), 'block', 'landing_beacon_top', (180, 30, 0, None))
     save(limit_colours(landing_beacon_side()), 'block', 'landing_beacon_side', (180, 30, 0, None))
     save(limit_colours(station_bunk_top()), 'block', 'station_bunk_top', (180, 30, 0, None))
