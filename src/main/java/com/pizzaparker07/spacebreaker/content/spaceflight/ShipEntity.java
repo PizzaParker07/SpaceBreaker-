@@ -91,6 +91,18 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     private static final EntityDataAccessor<Boolean> BURNING = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
     /** The hull's part list from a shipyard design (part ids, comma separated); empty for the standard hull. */
     private static final EntityDataAccessor<String> LAYOUT = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
+    /** The shipyard's design data (parts, variants, paint...), opaque to the craft; for the hull renderer. */
+    private static final EntityDataAccessor<CompoundTag> DESIGN = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** Hull size {length, width, height} and engine nozzles, blocks, in the craft's frame. */
+    private static final EntityDataAccessor<CompoundTag> HULL = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** Main engine throttle 0..1 (for the plumes and the engine glow). */
+    private static final EntityDataAccessor<Float> THROTTLE = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    /** Largest hull a shipyard can build, blocks (Berths.MAX_LENGTH, MAX_WIDTH, MAX_HEIGHT). */
+    public static final float MAX_LENGTH = 29, MAX_WIDTH = 13, MAX_HEIGHT = 13;
+    /** The standard hull's size, blocks. */
+    public static final float STANDARD_LENGTH = 9, STANDARD_WIDTH = 4, STANDARD_HEIGHT = 3;
+    /** Landing gear comes down this close to the ground on a surface, blocks. */
+    public static final double GEAR_HEIGHT = 40;
 
     private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
             software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
@@ -116,7 +128,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(MODE, SURFACE).define(BURNING, false).define(LAYOUT, "");
+        builder.define(MODE, SURFACE).define(BURNING, false).define(LAYOUT, "").define(DESIGN, new CompoundTag())
+                .define(HULL, new CompoundTag()).define(THROTTLE, 0F);
     }
 
     // ------------------------------------------------------------------ state
@@ -190,6 +203,154 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return out;
     }
 
+    // ------------------------------------------------------------------ shipyard design hooks
+
+    /** The shipyard's design data, synced to clients and saved; the craft does not read it. */
+    public void setDesignTag(CompoundTag tag) {
+        entityData.set(DESIGN, tag.copy());
+    }
+
+    public CompoundTag designTag() {
+        return entityData.get(DESIGN);
+    }
+
+    /**
+     * The hull's size, blocks (clamped to the shipyard's limits). Minecraft's hitboxes are square across, so the
+     * craft's box is width × height; the length sets the drawing bounds and the third-person camera.
+     */
+    public void setHullSize(float length, float width, float height) {
+        CompoundTag t = entityData.get(HULL).copy();
+        t.putFloat("l", Mth.clamp(length, 1, MAX_LENGTH));
+        t.putFloat("w", Mth.clamp(width, 1, MAX_WIDTH));
+        t.putFloat("h", Mth.clamp(height, 1, MAX_HEIGHT));
+        entityData.set(HULL, t);
+        refreshDimensions();
+    }
+
+    public float hullLength() {
+        CompoundTag t = entityData.get(HULL);
+        return t.contains("l") ? t.getFloat("l") : STANDARD_LENGTH;
+    }
+
+    public float hullWidth() {
+        CompoundTag t = entityData.get(HULL);
+        return t.contains("w") ? t.getFloat("w") : STANDARD_WIDTH;
+    }
+
+    public float hullHeight() {
+        CompoundTag t = entityData.get(HULL);
+        return t.contains("h") ? t.getFloat("h") : STANDARD_HEIGHT;
+    }
+
+    /** An engine bell's exit in the craft's frame (feet at the origin, nose +z), blocks; dir is where the plume goes. */
+    public record Nozzle(Vec3 pos, Vec3 dir, float scale) {
+        public Nozzle(Vec3 pos) {
+            this(pos, new Vec3(0, 0, -1), 1F);
+        }
+    }
+
+    /** The engine bells of a designed hull; the plumes come out of these. */
+    public void setNozzles(List<Nozzle> nozzles) {
+        CompoundTag t = entityData.get(HULL).copy();
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (Nozzle n : nozzles) {
+            CompoundTag c = vec(n.pos());
+            c.put("d", vec(n.dir()));
+            c.putFloat("s", n.scale());
+            list.add(c);
+        }
+        t.put("nozzles", list);
+        entityData.set(HULL, t);
+    }
+
+    public List<Nozzle> nozzles() {
+        net.minecraft.nbt.ListTag list = entityData.get(HULL).getList("nozzles", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        List<Nozzle> out = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag c = list.getCompound(i);
+            Vec3 d = c.contains("d") ? vec(c.getCompound("d")) : new Vec3(0, 0, -1);
+            out.add(new Nozzle(vec(c), d.lengthSqr() < 1e-9 ? new Vec3(0, 0, -1) : d.normalize(), c.contains("s") ? c.getFloat("s") : 1F));
+        }
+        return out;
+    }
+
+    /** Crew seats of a designed hull (from its cockpit part), craft frame, blocks; the standard hull's two otherwise. */
+    public void setSeats(List<Vec3> seats) {
+        CompoundTag t = entityData.get(HULL).copy();
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        seats.forEach(v -> list.add(vec(v)));
+        t.put("seats", list);
+        entityData.set(HULL, t);
+    }
+
+    public List<Vec3> seats() {
+        net.minecraft.nbt.ListTag list = entityData.get(HULL).getList("seats", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (list.isEmpty()) {
+            return STANDARD_SEATS;
+        }
+        List<Vec3> out = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            out.add(vec(list.getCompound(i)));
+        }
+        return out;
+    }
+
+    /** Side by side in the standard hull's capsule, ahead of the craft's middle. */
+    public static final List<Vec3> STANDARD_SEATS = List.of(new Vec3(0.4, 0.9, 2.4), new Vec3(-0.4, 0.9, 2.4));
+
+    private static CompoundTag vec(Vec3 v) {
+        CompoundTag c = new CompoundTag();
+        c.putFloat("x", (float) v.x);
+        c.putFloat("y", (float) v.y);
+        c.putFloat("z", (float) v.z);
+        return c;
+    }
+
+    private static Vec3 vec(CompoundTag c) {
+        return new Vec3(c.getFloat("x"), c.getFloat("y"), c.getFloat("z"));
+    }
+
+    /** Main engine throttle, 0..1. */
+    public float throttle() {
+        return entityData.get(THROTTLE);
+    }
+
+    private float throttleO;
+    private float throttleSmooth;
+
+    /** The throttle eased on the client (engines spool up and down over a few ticks), for drawing. */
+    public float throttle(float partialTick) {
+        return Mth.lerp(partialTick, throttleO, throttleSmooth);
+    }
+
+    /** Standing on the ground of a world. */
+    public boolean landed() {
+        return mode() == SURFACE && onGround();
+    }
+
+    /** Landing gear down: on a surface and close to the ground (or on it). */
+    public boolean gearDown() {
+        if (mode() != SURFACE) {
+            return false;
+        }
+        int ground = level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, getBlockX(), getBlockZ());
+        return onGround() || getY() - ground < GEAR_HEIGHT;
+    }
+
+    @Override
+    public EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        CompoundTag t = entityData.get(HULL);
+        return t.contains("w") ? EntityDimensions.scalable(hullWidth(), hullHeight()) : super.getDimensions(pose);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (HULL.equals(key)) {
+            refreshDimensions();
+        }
+    }
+
     @Override
     public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
     }
@@ -217,7 +378,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return getPassengers().size() < 2;
+        return getPassengers().size() < seats().size();
     }
 
     /** The server flies the craft (from the pilot's inputs), so no client steers it. */
@@ -232,9 +393,9 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
-        int i = getPassengers().indexOf(passenger);
-        // side by side in the capsule, which sits ahead of the craft's middle
-        return new Vec3(i <= 0 ? 0.4 : -0.4, 0.9, 2.4).yRot(-getYRot() * Mth.DEG_TO_RAD);
+        List<Vec3> seats = seats();
+        int i = Mth.clamp(getPassengers().indexOf(passenger), 0, seats.size() - 1);
+        return seats.get(i).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
     /** Crew may not step out into the travel scene: it is only a picture of space, with nothing to stand on. */
@@ -256,7 +417,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     /** The solar wings and the plume reach well past the hitbox. */
     @Override
     public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
-        return getBoundingBox().inflate(5, 3, 5);
+        double reach = Math.max(5, hullLength() / 2 + 3);
+        return getBoundingBox().inflate(reach, 3, reach);
     }
 
     @Override
@@ -405,6 +567,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (warnCooldown > 0) {
             warnCooldown--;
         }
+        throttleO = throttleSmooth;
+        throttleSmooth += (throttle() - throttleSmooth) * 0.35F;
         if (!(level() instanceof ServerLevel server)) {
             return;
         }
@@ -425,6 +589,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                 // held by the berth's clamps
                 setDeltaMovement(Vec3.ZERO);
                 entityData.set(BURNING, false);
+                entityData.set(THROTTLE, 0F);
                 sendState(server);
                 return;
             }
@@ -442,6 +607,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             return;
         }
         entityData.set(BURNING, burn);
+        entityData.set(THROTTLE, burn ? (float) Math.min(1, input().length()) : 0F);
         // every tick: the pilot's readout (and anything steering by it) must not lag a burn
         sendState(server);
     }
@@ -796,6 +962,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     protected void readAdditionalSaveData(CompoundTag tag) {
         setMode(tag.getInt("mode"));
         entityData.set(LAYOUT, tag.getString("layout"));
+        entityData.set(DESIGN, tag.getCompound("design"));
+        entityData.set(HULL, tag.getCompound("hull"));
         if (tag.contains("dry")) {
             dry = tag.getDouble("dry");
             fullPropellant = tag.getDouble("full");
@@ -815,6 +983,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("mode", mode());
         tag.putString("layout", entityData.get(LAYOUT));
+        tag.put("design", entityData.get(DESIGN).copy());
+        tag.put("hull", entityData.get(HULL).copy());
         tag.putDouble("dry", dry);
         tag.putDouble("full", fullPropellant);
         tag.putDouble("propellant", propellant);

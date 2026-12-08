@@ -1144,6 +1144,14 @@ There are two layers, so the station never has to move:
   solar wings, and an engine bell. A glowing plume shows while the engine fires. In space the hull pitches with the
   pilot's view; on a surface it stays level. A shipyard design gives its part list with `ShipEntity.setLayout`,
   and the shipyard's client draws it through `ShipRenderer.setHullRenderer`.
+- **Shipyard hooks** (for rocketry's garage):
+  - `setDesignTag(CompoundTag)`: synced and saved, opaque to the craft.
+  - `setHullSize(length, width, height)`: clamped to 29 × 13 × 13. The hitbox is width × height, because Minecraft
+    boxes are square across. The length sets the drawing bounds and the third-person camera distance.
+  - `setNozzles(List<Nozzle(pos, dir, scale)>)`: the plumes come out of these on a designed hull, drawn here.
+  - `setSeats(List<Vec3>)`: the crew seats, from the cockpit part. The number of seats is the crew.
+  - `throttle()` (with `throttle(partialTick)` eased on the client), `landed()` and `gearDown()` (on a surface,
+    within 40 blocks of the ground): for the engine glow and the landing legs.
 - **Flight computer.** `LunarAutopilot` flies low Earth orbit → Moon surface using only the pilot's controls:
   1. departure burn until the apoapsis reaches the Moon;
   2. Lambert mid-course correction after 4 h;
