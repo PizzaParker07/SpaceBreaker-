@@ -8,6 +8,26 @@ Compare every new texture side by side with the closest vanilla texture before c
 (`tools/textures/preview.py` reads vanilla textures from the local Minecraft jar for comparison only —
 never copy vanilla pixels into the repository).
 
+## 0. Direction from December 2026: real space-agency hardware, alive
+This section wins over the rest of the guide wherever they disagree, for machines, vehicles, rockets, stations,
+tools, devices and screens. Terrain, ores and natural blocks stay vanilla-close as described below.
+
+- **Materials:** white and off-white painted aluminium panels, bare aluminium, orange spray-on insulation foam,
+  gold foil blankets, black heat-shield tiles, amber film. Markings drawn by code: unit codes (`SB-01`), arrows,
+  hazard stripes, labels. No real agency logos or flags.
+- **Lights:** amber and cyan status lights, white floodlights. Emissive and driven by state (idle, working,
+  fault); blinking is fine.
+- **Models:** hero objects get depth: inset and raised panels, pipes, handles, 1 px bolts. Multi-block
+  silhouettes are allowed. Moving parts (fans, pumps, drums, arms) are drawn by a block entity renderer.
+- **Screens in the world:** a machine shows its work on a front screen readable from 2–3 blocks (levels,
+  progress, a power graph), so the player rarely needs to open it.
+- **Screens (GUI):** "mission control" panels of dark glass with schematic diagrams, one font and one palette.
+  Numbers stay in tooltips (the simple-screens rule still holds).
+- **Colours:** blocks up to 8, items up to 10, model sheets and hero parts up to 12. Saturated colours only for
+  lights and markings.
+- **Unchanged:** everything is drawn by code, no generated images; never copy another mod's art; review every
+  piece with and without shaders, plus a short frame sequence of its moving parts.
+
 ## 1. Palette
 - **Few colours.** Blocks: 4–6 colours. Items: 6–9 colours. Ores: host rock + 2–3 ore tones.
   Run `python3 tools/textures/lint.py` — it warns above these limits.
