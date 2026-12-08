@@ -37,6 +37,11 @@ public class FlagshipGeoRenderer extends GeoBlockRenderer<ProcessingMachineBlock
         return new FlagshipGeoRenderer(ctx, new FlagshipGeoModel("arc_furnace", new String[0], 5), FlagshipCanvas.ARC_FURNACE, 0.25);
     }
 
+    /** The hydraulic press: the ram stroking onto the blank, the screen in the crown. */
+    public static FlagshipGeoRenderer press(BlockEntityRendererProvider.Context ctx) {
+        return new FlagshipGeoRenderer(ctx, new FlagshipGeoModel("press", new String[0], 6), FlagshipCanvas.PRESS, 0.25);
+    }
+
     private FlagshipGeoRenderer(BlockEntityRendererProvider.Context ctx, FlagshipGeoModel model,
                                     FlagshipCanvas.Layout layout, double reach) {
         super(model);

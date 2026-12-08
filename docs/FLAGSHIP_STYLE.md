@@ -189,6 +189,18 @@ The first item machine in the style, and the first built on the shared rollout p
 - **Live values:** `arc`, which holds the port glows and the melt in the spout, shows only while it runs.
 - **Screen** (`FlagshipCanvas.ARC_FURNACE`, kind `ITEMS`): it shows the first filled input of the three.
 
+## The hydraulic press (tools/models/modules/geo_press.py)
+
+- **Build:** the plinth and a white bed with a hazard edge, a steel bolster and the lower die. Four chrome columns
+  rise from the bed, with hazard sleeves on the front pair. The ram slide rides on guide bushings and carries the
+  upper die and the piston rod. The crown carries the screen and the six-lens rail on its front face. On top sits
+  the hydraulic cylinder with a pressure gauge, and its hoses run down the back to the power unit.
+- **Animation:** one stroke every 1.5 s. The ram waits, comes down 1.75 px onto the blank, dwells and returns. The
+  blank (`feed`) squashes at the hit.
+- **Live values:** `feed` shows while the input slot holds something.
+- **Screen** (`FlagshipCanvas.PRESS`, kind `ITEMS`): the old `PressRenderer` and its `press_ram` model are gone;
+  the JSON block model remains for the item and particles.
+
 ## Rolling it out
 
 The shared parts do most of it. `ProcessingMachineBlockEntity` is a `GeoBlockEntity` with the three controllers
