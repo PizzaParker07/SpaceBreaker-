@@ -57,6 +57,7 @@ final class QaSeamlessDhScenario implements ShowcaseScenario {
     private static long lastLog;
     private static long lastCheck;
     private static boolean checked;
+    private static boolean saidNoDh;
 
     private static void startWait() {
         Minecraft mc = Minecraft.getInstance();
@@ -81,7 +82,10 @@ final class QaSeamlessDhScenario implements ShowcaseScenario {
         checked = true;
         lastCheck = tick;
         if (!DhCompat.active()) {
-            ShowcaseDriver.log("dh-wait: no DH (or its rendering is off), not waiting");
+            if (!saidNoDh) {
+                saidNoDh = true;
+                ShowcaseDriver.log("dh-wait: no DH (or its rendering is off), not waiting");
+            }
             return true;
         }
         int found = 0, total = 0;
