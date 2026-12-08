@@ -67,7 +67,13 @@ final class FlagshipScenario implements ShowcaseScenario {
             level.setBlock(crusher(i), MachinesModule.CRUSHER.block().get().defaultBlockState()
                     .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
         }
+        level.setBlock(arcFurnace(), MachinesModule.ARC_FURNACE.block().get().defaultBlockState()
+                .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
         stage(level);
+    }
+
+    private BlockPos arcFurnace() {
+        return new BlockPos(X0 + 9, gy, Z0 + 6);
     }
 
     private BlockPos crusher(int i) {
@@ -106,6 +112,12 @@ final class FlagshipScenario implements ShowcaseScenario {
                 be.energy().setStored(i == 1 ? 0 : 18_000);
                 be.setChanged();
             }
+        }
+        if (level.getBlockEntity(arcFurnace()) instanceof MachineBlockEntity be) {
+            be.items().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32));
+            be.items().setStackInSlot(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 12));
+            be.energy().setStored(55_000);
+            be.setChanged();
         }
     }
 
@@ -168,6 +180,26 @@ final class FlagshipScenario implements ShowcaseScenario {
             stage(p.serverLevel());
             if (p.level().getBlockEntity(crusher(0)) instanceof MachineBlockEntity be) {
                 p.openMenu(be, buf -> buf.writeBlockPos(crusher(0)));
+            }
+        }, null));
+        // the arc furnace (x 9, z 6, facing south)
+        double ax = X0 + 9.5, az = Z0 + 6.5;
+        s.add(new ShowcaseDriver.Shot("flagship_40_arc_three_quarter", 6000, ax + 1.1, gy + 1.7, az + 1.7,
+                MoonScenario.yaw(-1.1, -1.7), 28F, true, fp, 100, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_41_arc_front_2m", 6000, ax, gy + 1.2, az + 2.0, 180F, 18F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_42_arc_close_screen", 6000, ax, gy + 0.35, az + 0.95, 180F, 4F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_43_arc_roof", 6000, ax - 1.2, gy + 2.4, az + 0.9,
+                MoonScenario.yaw(1.2, -0.9), 42F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_44_arc_night", 18000, ax + 1.3, gy + 1.6, az + 1.9,
+                MoonScenario.yaw(-1.3, -1.9), 24F, true, fp, 60, restage(), null));
+        for (int f = 0; f < 8; f++) {
+            s.add(new ShowcaseDriver.Shot(String.format("flagship_arc_anim_%02d", f), 6000, ax + 1.0, gy + 1.6, az + 1.6,
+                    MoonScenario.yaw(-1.0, -1.6), 26F, true, fp, f == 0 ? 60 : 2, f == 0 ? restage() : null, null));
+        }
+        s.add(new ShowcaseDriver.Shot("flagship_45_arc_gui", 6000, ax, gy + 1.62, az + 2.5, 180F, 20F, false, fp, 50, p -> {
+            stage(p.serverLevel());
+            if (p.level().getBlockEntity(arcFurnace()) instanceof MachineBlockEntity be) {
+                p.openMenu(be, buf -> buf.writeBlockPos(arcFurnace()));
             }
         }, null));
         // the screen in its new style, opened on the running unit

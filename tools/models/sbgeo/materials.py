@@ -255,6 +255,51 @@ def jaw(c):
             c.cv[x, y] = col
 
 
+ELECTRODE = [(34, 36, 40), (52, 55, 60), (72, 76, 82)]
+MOLTEN = [(200, 70, 16), (240, 120, 24), (255, 176, 48), (255, 232, 150)]
+COPPER = [(120, 62, 34), (170, 94, 52), (212, 132, 80), (240, 178, 128)]
+REFRACTORY = [(150, 132, 112), (176, 158, 136), (198, 182, 160)]
+
+
+def electrode(c):
+    """Graphite electrode column: matt dark grey with a lit edge and a threaded joint band every four model px."""
+    band = max(1, c.px(4))
+    for y in range(c.h):
+        joint = band > 2 and y % band in (0, 1)
+        for x in range(c.w):
+            col = ELECTRODE[0] if joint else ELECTRODE[2] if x == 0 else ELECTRODE[1]
+            c.cv[x, y] = col
+
+
+def molten(c):
+    """White-hot to orange glow (arc, molten metal), all of it emissive."""
+    n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(2), 1.0), (c.px(1), 0.4)], grain=0.06)
+    for y in range(c.h):
+        for x in range(c.w):
+            v = n[y][x]
+            c.cv[x, y] = MOLTEN[0] if v < 0.3 else MOLTEN[1] if v < 0.6 else MOLTEN[2] if v < 0.85 else MOLTEN[3]
+            c.glow[x, y] = c.cv[x, y]
+
+
+def copper(c):
+    """Bus bar copper: warm metal with a lit top row and a darker bottom row."""
+    for y in range(c.h):
+        for x in range(c.w):
+            c.cv[x, y] = COPPER[3] if y == 0 else COPPER[0] if y == c.h - 1 else COPPER[2] if (x + y) % 7 else COPPER[1]
+
+
+def refractory(c):
+    """Refractory brick: pale fired clay in a running bond, dark mortar joints a model pixel apart."""
+    bh = max(2, c.px(1))
+    bw = bh * 2
+    for y in range(c.h):
+        row = y // bh
+        for x in range(c.w):
+            xx = x + (bw // 2 if row % 2 else 0)
+            joint = y % bh == 0 or xx % bw == 0
+            c.cv[x, y] = REFRACTORY[0] if joint else REFRACTORY[2] if (xx // bw + row) % 3 else REFRACTORY[1]
+
+
 def standard(m):
     """Registers the flagship materials on a sbgeo.Model, with their LabPBR values."""
     m.material('panel', panel(), smooth=150, f0=25)
@@ -280,3 +325,7 @@ def standard(m):
     m.material('solar_cells', solar_cells, smooth=235, f0=40)
     m.material('rock', rock, smooth=30, f0=10, porosity=50)
     m.material('jaw', jaw, smooth=150, f0=230)
+    m.material('electrode', electrode, smooth=60, f0=20)
+    m.material('molten', molten, smooth=200, f0=20)
+    m.material('copper', copper, smooth=190, f0=234)
+    m.material('refractory', refractory, smooth=40, f0=12, porosity=40)

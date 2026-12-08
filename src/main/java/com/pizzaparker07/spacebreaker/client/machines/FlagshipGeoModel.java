@@ -52,6 +52,7 @@ public class FlagshipGeoModel extends DefaultedBlockGeoModel<ProcessingMachineBl
         // item machines: the feed shows while the input slot holds something, the output grit while it runs
         getBone("feed").ifPresent(b -> b.setHidden(be.items().getSlots() == 0 || be.items().getStackInSlot(0).isEmpty()));
         getBone("dust").ifPresent(b -> b.setHidden(!running));
+        getBone("arc").ifPresent(b -> b.setHidden(!running));
         getBone("lights_on").ifPresent(b -> b.setHidden(!running));
         for (int k = 0; k < lenses; k++) {
             int lens = k;
