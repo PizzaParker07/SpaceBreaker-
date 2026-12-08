@@ -136,4 +136,27 @@ public final class CraftSpec {
         }
         return out;
     }
+
+    /**
+     * A garage craft built before the design hooks (its module layout set, its design tag empty) gets everything else
+     * now, in the factory paint: the tag, the hull's size, its nozzles and seats. The layout itself is kept as it is.
+     * Does nothing for any other craft, nor a second time. Returns whether it changed the craft.
+     */
+    public static boolean upgrade(ShipEntity ship) {
+        if (!ship.designTag().isEmpty()) {
+            return false;
+        }
+        List<ShipModule> modules = ShipAssembler.modules(ship.layout());
+        if (modules.isEmpty()) {
+            return false;
+        }
+        CraftDesign design = new CraftDesign(modules.stream().map(ShipModule::id).toList(), ShipPaint.DEFAULT);
+        ShipAssembler.Layout layout = ShipAssembler.layout(design.modules());
+        ship.setDesignTag(tag(design, layout));
+        float[] size = size(layout);
+        ship.setHullSize(size[0], size[1], size[2]);
+        ship.setNozzles(nozzles(layout));
+        ship.setSeats(seats(layout, design.stats().seats()));
+        return true;
+    }
 }

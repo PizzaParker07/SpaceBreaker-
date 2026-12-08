@@ -1864,6 +1864,48 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void olderGarageCraftsAreFilledInOnLoad(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var reg = level.registryAccess();
+        // a craft as beta.30 built it: module layout and spec, no design tag, no nozzles or seats of its own
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        var old = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        old.setLayout(design.layout());
+        old.moveTo(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 6, 2.5)));
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        old.saveAsPassenger(saved);
+        old.discard();
+        helper.assertTrue(old.designTag().isEmpty(), "the old craft has no design tag");
+        // loaded back into the world: filled in
+        var loaded = (com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity) net.minecraft.world.entity.EntityType.loadEntityRecursive(saved, level, e -> e);
+        helper.assertTrue(loaded != null && level.addFreshEntity(loaded), "the old craft loads");
+        var tag = loaded.designTag();
+        helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT.equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)),
+                "a design tag in the factory paint: " + tag);
+        helper.assertTrue(loaded.nozzles().size() == 2 && loaded.seats().size() == design.stats().seats(), "nozzles and seats: " + loaded.nozzles() + " " + loaded.seats());
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
+        helper.assertTrue(Math.abs(loaded.hullLength() - lay.length()) < 0.01, "the hull's length: " + loaded.hullLength());
+        helper.assertTrue(loaded.layout().equals(design.layout()), "the layout is kept");
+        // a second load changes nothing
+        net.minecraft.nbt.CompoundTag again = new net.minecraft.nbt.CompoundTag();
+        loaded.saveAsPassenger(again);
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(loaded), "nothing to fill in the second time");
+        var twice = (com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity) net.minecraft.world.entity.EntityType.loadEntityRecursive(again, level, e -> e);
+        helper.assertTrue(twice != null && twice.designTag().equals(tag) && twice.nozzles().equals(loaded.nozzles()) && twice.seats().equals(loaded.seats()),
+                "the same after a second load");
+        // a painted craft keeps its paint, and a craft with no module layout is left alone
+        var painted = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(painted, design.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 1, 1, 1)));
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(painted), "a tagged craft is not touched");
+        var standard = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(standard) || !standard.designTag().isEmpty(),
+                "the standard hull is not touched");
+        loaded.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void garageDesignsKeepTheirRules(GameTestHelper helper) {
         com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
         // the starter is buildable, and its parts come back in canonical order whatever order they were given in
