@@ -27,22 +27,58 @@ import java.util.List;
 
 /**
  * A piece of the EVA pressure suit. The suit is only sealed (and only protects against vacuum, cold,
- * heat and radiation) when all four pieces are worn. Rendered with dedicated 3D models (client.suit).
+ * heat and radiation) when all four pieces are worn. Drawn as one GeckoLib armour model shared by every suit, each
+ * with its own skin (client/suit/SuitArmorRenderer, model built by tools/models/modules/geo_suit.py).
  */
-public class SpaceSuitItem extends ArmorItem {
+public class SpaceSuitItem extends ArmorItem implements software.bernie.geckolib.animatable.GeoItem {
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
     private final SuitTier tier;
+    private final String skin;
     private final ResourceLocation texture;
     private final ResourceLocation accentTexture;
 
     public SpaceSuitItem(Holder<ArmorMaterial> material, Type type, SuitTier tier, String textureName, Properties properties) {
         super(material, type, properties);
         this.tier = tier;
+        this.skin = textureName.substring(0, textureName.indexOf('_') > 0 ? textureName.indexOf('_') : textureName.length());
         this.texture = Spacebreaker.id("textures/models/armor/" + textureName + ".png");
         this.accentTexture = Spacebreaker.id("textures/models/armor/" + textureName + "_accent.png");
     }
 
     public SuitTier tier() {
         return tier;
+    }
+
+    /** The suit model's skin this piece is drawn with: "eva", "thermal", "heated", "radiation" or "magnetic". */
+    public String skin() {
+        return skin;
+    }
+
+    @Override
+    public void createGeoRenderer(java.util.function.Consumer<software.bernie.geckolib.animatable.client.GeoRenderProvider> consumer) {
+        consumer.accept(new software.bernie.geckolib.animatable.client.GeoRenderProvider() {
+            private software.bernie.geckolib.renderer.GeoArmorRenderer<?> renderer;
+
+            @Override
+            public <T extends LivingEntity> net.minecraft.client.model.HumanoidModel<?> getGeoArmorRenderer(@Nullable T entity, ItemStack stack,
+                    @Nullable EquipmentSlot slot, @Nullable net.minecraft.client.model.HumanoidModel<T> original) {
+                if (renderer == null) {
+                    renderer = new com.pizzaparker07.spacebreaker.client.suit.SuitArmorRenderer(SpaceSuitItem.this);
+                }
+                return renderer;
+            }
+        });
+    }
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+        // no keyframed animation: the pack sway, visor and tier parts are set per frame (SuitGeoModel)
+    }
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
     }
 
     public static boolean isSunVisorDown(ItemStack stack) {

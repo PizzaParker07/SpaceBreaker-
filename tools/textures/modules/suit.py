@@ -1,6 +1,7 @@
-"""EVA suit Mk1: armour model sheets, overlay sheet and inventory icons.
+"""EVA suit Mk1: armour model sheets and inventory icons.
 
-The box UV layouts mirror client/suit/EvaSuitModel.java (texOffs + box size) — keep them in sync.
+The box UV layouts are the vanilla armour layouts of the earlier box model; the suit is drawn as the GeckoLib model
+from tools/models/modules/geo_suit.py, these sheets stay as the plain-armour fallback and feed the icons.
 
 Minecraft box UV layout, box at (u, v) with size (w, h, d):
   top    (u+d,       v,     w, d)   last row = front
@@ -67,11 +68,6 @@ BOOTS = {
     'sole': (24, 0, 6, 1, 7),
     'toe': (0, 11, 6, 2, 1),
     'ankle': (24, 8, 6, 1, 6),
-}
-OVERLAY = {
-    'glass': (0, 0, 10, 5, 1),
-    'gold': (0, 8, 10, 5, 1),
-    'gold_up': (0, 16, 8, 1, 1),
 }
 
 
@@ -562,65 +558,6 @@ def eva_boots(magnetic=False) -> Canvas:
 
 
 # ----------------------------------------------------------------------------------- overlay (glass, gold, glow)
-
-def eva_suit_overlay() -> Canvas:
-    cv = Canvas(64, 32)
-
-    def glass(x, y, w, h):
-        # smoked glass reflecting the scene like a curved visor: a bright diagonal sky glint at the top-left,
-        # a pale horizon band across the lower third, a small second glint lower right, darker at the chin
-        if (x + y) in (1, 2, 3) and y <= 2 and x <= 3:
-            return (*V[7], 215) if (x + y) == 2 else (*V[6], 170)
-        if (x, y) in ((w - 2, 2), (w - 3, 3)):
-            return (*V[6], 160)
-        if y == 3 and 0 < x < w - 1:
-            return (*V[4], 150)
-        if y == 0:
-            return (*V[1], 170)
-        return (*V[2 if y < 3 else 3], 135)
-
-    def glass_edge(x, y, w, h):
-        return (*V[2], 90)
-
-    box(cv, OVERLAY['glass'], north=glass, west=glass_edge, east=glass_edge, top=glass_edge, bottom=glass_edge,
-        south=solid(TRANSPARENT))
-
-    # gold sun visor: bright sky reflection on top, a crisp horizon, warm ground below
-    rows = [G[6], G[7], G[5], G[4], G[3]]
-
-    def gold(x, y, w, h):
-        c = rows[min(y, len(rows) - 1)]
-        if (x, y) in ((1, 0), (2, 0), (1, 1)) or (x - y == 5 and y <= 2):
-            return G[7]                           # sun glint, sweeping down across the curve
-        if y == 2 and 0 < x < w - 1:
-            return G[3]                           # the horizon, reflected
-        if (x, y) == (w - 3, 3):
-            return G[6]                           # a second, smaller glint low right
-        if x == w - 1:
-            return G[max(0, G.index(c) - 1)]
-        return c
-    box(cv, OVERLAY['gold'], north=gold, west=lambda x, y, w, h: rows[y], east=lambda x, y, w, h: G[max(0, G.index(rows[y]) - 1)],
-        top=solid(G[6]), bottom=solid(G[2]), south=solid(G[2]))
-    box(cv, OVERLAY['gold_up'], north=lambda x, y, w, h: G[6] if x < w - 2 else G[4], top=solid(G[5]),
-        bottom=solid(G[3]), west=solid(G[5]), east=solid(G[4]), south=solid(G[3]))
-
-    # glowing parts: lamp lenses, chest display, status light
-    cv[24, 0] = L[5]
-    cv[24, 1] = L[3]
-    cv[26, 0] = L[5]
-    cv[26, 1] = L[3]
-    # chest display: one dim, fading three-pixel strip (a single readout, never two "eyes")
-    cv[24, 4] = C[3]
-    cv[25, 4] = C[3]
-    cv[26, 4] = C[2]
-    cv[27, 4] = (255, 176, 40)                # amber status LED on the chest unit
-    cv[25, 6] = (90, 220, 110)
-    cv[26, 6] = (90, 220, 110)
-    return cv
-
-
-# ----------------------------------------------------------------------------------- inventory icons
-# Vanilla armour icon style: two-tone outline (dark grey top-left, near black bottom-right).
 
 ICON_HELMET = [
     "................",
@@ -1602,7 +1539,6 @@ def export(save):
     for name in TOOL_ICONS:
         save(tool_icon(name), 'item', name)
     export_tiers(save)
-    save(eva_suit_overlay(), 'models/armor', 'eva_suit_overlay')
     save(lamp_beam(), 'misc', 'helmet_lamp_beam')
 
 
