@@ -63,7 +63,16 @@ public final class ShipModuleRenderer {
         public ResourceLocation getAnimationResource(Part part) {
             return Spacebreaker.id("animations/ship/ship_" + part.module.id() + ".animation.json");
         }
+
+        /** Modules with tinted glass are drawn translucent, so the cockpit's inside shows through its canopy. */
+        @Override
+        public net.minecraft.client.renderer.RenderType getRenderType(Part part, ResourceLocation texture) {
+            return GLASSY.contains(part.module.id()) ? net.minecraft.client.renderer.RenderType.entityTranslucent(texture)
+                    : super.getRenderType(part, texture);
+        }
     }
+
+    private static final java.util.Set<String> GLASSY = java.util.Set.of("nose_canopy");
 
     private record Entry(Part part, GeoObjectRenderer<Part> renderer) {
     }
