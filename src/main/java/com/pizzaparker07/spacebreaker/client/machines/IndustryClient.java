@@ -32,6 +32,7 @@ public final class IndustryClient {
         event.registerBlockEntityRenderer(MachinesModule.PRESS.type().get(), PressRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.REGOLITH_EXCAVATOR.type().get(), RegolithExcavatorRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.PUMPJACK.type().get(), PumpjackRenderer::new);
+        event.registerBlockEntityRenderer(MachinesModule.ELECTROLYZER.type().get(), ElectrolyzerRenderer::new);
     }
 
     @SubscribeEvent

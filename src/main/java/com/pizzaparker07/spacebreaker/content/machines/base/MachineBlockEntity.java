@@ -222,18 +222,50 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
         if (be.locked) {
             be.status = 7;
             be.updateLit(level, pos, state, false);
+            be.screenSync(level, pos, state);
             return;
         }
         if (!be.redstoneAllows(level, pos)) {
             be.status = 9;
             be.updateLit(level, pos, state, false);
+            be.screenSync(level, pos, state);
             return;
         }
         boolean working = be.tickServer(level, pos, state);
         state = level.getBlockState(pos);
         be.updateLit(level, pos, state, working);
-        if (be.syncPending && level.getGameTime() % 10 == 0) {
-            be.syncPending = false;
+        be.screenSync(level, pos, state);
+    }
+
+    // ------------------------------------------------------------------ live screen
+
+    /**
+     * Machines with a live screen on their front (drawn by a block entity renderer) also send their charge, progress
+     * and status to watching clients, twice a second at most and only when what the screen shows has changed.
+     */
+    protected boolean liveScreen() {
+        return false;
+    }
+
+    private int screenSignature = Integer.MIN_VALUE;
+
+    /** What the screen shows, coarsely: a new value means the clients need an update. */
+    private int screenSignature() {
+        int cap = Math.max(1, energy.getMaxEnergyStored());
+        int bars = maxProgress > 0 ? progress * 24 / maxProgress : -1;
+        return java.util.Objects.hash(energy.getEnergyStored() * 64 / cap, bars, status);
+    }
+
+    private void screenSync(Level level, BlockPos pos, BlockState state) {
+        if (liveScreen() && level.getGameTime() % 10 == 0) {
+            int sig = screenSignature();
+            if (sig != screenSignature) {
+                screenSignature = sig;
+                syncPending = true;
+            }
+        }
+        if (syncPending && level.getGameTime() % 10 == 0) {
+            syncPending = false;
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
     }
@@ -567,6 +599,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
         owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
         locked = tag.getBoolean("locked");
         redstoneMode = Math.floorMod(tag.getInt("redstone"), 3);
+        if (tag.contains("status")) {
+            status = tag.getInt("status");   // client copy for a live screen (not saved: the server recomputes it)
+        }
         contentsChanged = true;
     }
 
@@ -578,6 +613,12 @@ public abstract class MachineBlockEntity extends BlockEntity implements MenuProv
             list.add(t.writeToNBT(registries, new CompoundTag()));
         }
         tag.put("tanks", list);
+        if (liveScreen()) {
+            tag.putInt("energy", energy.getEnergyStored());
+            tag.putInt("progress", progress);
+            tag.putInt("maxProgress", maxProgress);
+            tag.putInt("status", status);
+        }
         return tag;
     }
 
