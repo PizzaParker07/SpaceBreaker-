@@ -185,6 +185,7 @@ def main():
     ap.add_argument('--crossfade', type=int, default=0, help='blend the last N frames into the first ones to loop')
     ap.add_argument('--place', choices=('cover', 'right'), default='cover',
                     help='cover: the frame fills the banner; right: it sits in the right part (screens, UI)')
+    ap.add_argument('--crop', default='', help='x,y,w,h of the source frames to use (to bring a subject right and closer)')
     ap.add_argument('--hold', type=int, default=1, help='show each source frame this many times (slideshows)')
     ap.add_argument('--fade', type=int, default=0, help='frames of cross-fade between held frames (slideshows)')
     ap.add_argument('--title', required=True)
@@ -200,10 +201,19 @@ def main():
     if len(files) < 2:
         sys.exit('need at least two frames, found %d for %s' % (len(files), args.frames))
     w, h = (int(v) for v in args.size.split('x'))
+    crop = tuple(int(v) for v in args.crop.split(',')) if args.crop else None
+
+    def load(f):
+        im = Image.open(f).convert('RGB')
+        if crop:
+            x, y, cw, ch = crop
+            im = im.crop((x, y, x + cw, y + ch))
+        return im
+
     if args.place == 'right':
-        frames = [place_right(Image.open(f).convert('RGB'), w, h, round(h * 0.06)) for f in files]
+        frames = [place_right(load(f), w, h, round(h * 0.06)) for f in files]
     else:
-        frames = [cover(Image.open(f).convert('RGB'), w, h) for f in files]
+        frames = [cover(load(f), w, h) for f in files]
     if args.hold > 1 or args.fade > 0:
         shown = []
         for i, f in enumerate(frames):

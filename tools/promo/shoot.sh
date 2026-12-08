@@ -24,7 +24,7 @@ mkdir -p "$OUT"
 SCENES=(
   "rocket_night|rocketry|73_pad_hero_night|4,0,0,-20,-4|2,0,0.3,-3,0|55|READY ON THE PAD|Real launch hardware, lit for a night launch"
   "moon_earth|moon|10c_earthshine_full|0,0,0,-12,-15|0,1,0.2,-2,0|30|EARTH FROM THE MOON|384,400 km away, right where it should be"
-  "electrolysis|flagship|flagship_06_close_screen|0,0,0,-27,0|0.3,0.3,0,-4,0|60|MACHINES SHOW THEIR WORK|Live screens: levels, flow and output"
+  "electrolysis|flagship|flagship_06_close_screen|-0.7,0,0.1,-24,0|0.3,0.3,0,-4,0|70|MACHINES SHOW THEIR WORK|Live screens: levels, flow and output"
   "mars_rover|rover_mars|mars_01_rover|1,0,-0.6,-16,0|0.8,1.2,0,-6,0|55|DRIVE ON MARS|Pressurised rovers, real Martian terrain"
   "io_lava|io|04_lava_lake|0,0,-3,-18,-8|2,0,0,-4,0|50|THE LAVA LAKES OF IO|Jupiter's volcanic moon"
   "saturn_rings|enceladus|01_saturn_over_enceladus|0,0,0,-12,-12|0,2,0,-4,-2|0|SATURN'S RINGS|Seen from the ice of Enceladus"
@@ -66,12 +66,12 @@ if want launch "$@" || want reentry "$@"; then
   SB_FLIGHT_FRAMES=${FLIGHT_FRAMES:-150} run -Pscenario=rocketry '-Pshots=69_.*' -PshotPrefix=promo_flight
   if want launch "$@"; then
     python3 tools/promo/make_banner.py --frames "$SHOTS/promo_flight_69_flight_*.png" \
-        --select "${LAUNCH_SELECT:-12:58}" --crossfade 4 --fps 12 \
+        --select "${LAUNCH_SELECT:-12:58}" --crop 60,40,860,323 --crossfade 4 --fps 12 \
         --title 'FROM THE PAD TO ORBIT' --subtitle 'One seamless flight, no loading screen' --out "$OUT/launch"
   fi
   if want reentry "$@"; then
     python3 tools/promo/make_banner.py --frames "$SHOTS/promo_flight_69_flight_*.png" \
-        --select "${REENTRY_SELECT:-86:138}" --crossfade 4 --fps 12 \
+        --select "${REENTRY_SELECT:-86:138}" --crop 60,40,860,323 --crossfade 4 --fps 12 \
         --title 'REENTRY AND PARACHUTES' --subtitle 'Bring the crew home' --out "$OUT/reentry"
   fi
 fi
