@@ -402,6 +402,9 @@ public final class RocketryModule implements SbModule {
         reg.playToClient(com.pizzaparker07.spacebreaker.content.rocketry.mission.CoveragePayload.TYPE,
                 com.pizzaparker07.spacebreaker.content.rocketry.mission.CoveragePayload.STREAM_CODEC,
                 com.pizzaparker07.spacebreaker.content.rocketry.mission.CoveragePayload::handle);
+        reg.playToClient(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuiltPayload.TYPE,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuiltPayload.STREAM_CODEC,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuiltPayload::handle);
         reg.playToClient(com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload.TYPE,
                 com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload.STREAM_CODEC,
                 com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload::handle);

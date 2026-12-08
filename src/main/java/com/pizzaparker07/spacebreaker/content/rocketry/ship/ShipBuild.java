@@ -32,7 +32,7 @@ public final class ShipBuild {
     /** Tries to build; tells the player how it went. */
     public static Result build(ServerPlayer player, BlockPos console, ShipDesign design) {
         return build(player, console, design.problems().isEmpty(), ShipCost.of(design), ship ->
-                ship.setSpec(design.dryMassKg(), design.propellantKg(), design.thrustKn() * 1000.0, design.isp()));
+                ship.setSpec(design.dryMassKg(), design.propellantKg(), design.thrustKn() * 1000.0, design.isp()), false);
     }
 
     /** Tries to build a garage design: its modules make the craft's shape, its stats the craft's figures. */
@@ -41,11 +41,11 @@ public final class ShipBuild {
         return build(player, console, design.problems().isEmpty(), ShipCost.of(design), ship -> {
             ship.setSpec(stats.dryKg(), stats.propKg(), stats.thrustKn() * 1000.0, stats.isp());
             ship.setLayout(design.layout());
-        });
+        }, true);
     }
 
     private static Result build(ServerPlayer player, BlockPos console, boolean valid, List<ShipCost.Line> bill,
-                                java.util.function.Consumer<ShipEntity> spec) {
+                                java.util.function.Consumer<ShipEntity> spec, boolean assembles) {
         ServerLevel level = player.serverLevel();
         if (!valid) {
             tell(player, Component.translatable("ship.spacebreaker.build.invalid"));
@@ -87,6 +87,15 @@ public final class ShipBuild {
         spec.accept(ship);
         Berths.dock(ship, berth);
         level.addFreshEntity(ship);
+        if (assembles) {
+            // players nearby see the parts come together in the berth
+            ShipBuiltPayload built = new ShipBuiltPayload(ship.getId());
+            for (ServerPlayer near : level.players()) {
+                if (near.distanceToSqr(ship) < 160 * 160 && near.connection.hasChannel(built)) {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(near, built);
+                }
+            }
+        }
         level.playSound(null, console, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8F, 0.7F);
         player.displayClientMessage(Component.translatable("ship.spacebreaker.build.done").withStyle(ChatFormatting.GREEN), false);
         return Result.BUILT;
