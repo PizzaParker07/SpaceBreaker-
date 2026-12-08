@@ -13,7 +13,7 @@ the stills side by side.
 | `io_lava` | Io's lava lakes from low down | `io` / `04_lava_lake`, camera drift |
 | `saturn_rings` | Saturn from Enceladus | `enceladus` / `01_saturn_over_enceladus`, camera drift |
 | `tablet` | The mission tablet: start-up and pages | `research` / `3[03458]_*`, slideshow right of the title |
-| `reentry` | Separation, reentry glow, parachutes, touchdown | `rocketry` flight burst, frames 86–137, cropped like `launch` |
+| `reentry` | The capsule under its main canopy, close | `rocketry` / `68_chute_third_person`, filmed riding the capsule, first 17 frames |
 
 Held back: the space station (until the station modules get their new look) and the rocket on the night pad (until
 the floodlight beams are final); both lines are in `shoot.sh`.

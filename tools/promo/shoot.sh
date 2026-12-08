@@ -27,7 +27,7 @@ SCENES=(
   "moon_earth|moon|10c_earthshine_full|0,0,0,-12,-15|0,1,0.2,-2,0|30|-1|EARTH FROM THE MOON|384,400 km away, right where it should be"
   "electrolysis|flagship|flagship_06_close_screen|-0.7,0,0.1,-24,0|0.3,0.3,0,-4,0|70|-1|MACHINES SHOW THEIR WORK|Live screens: levels, flow and output"
   "mars_rover|rover_mars|mars_01_rover|1,0,-0.6,-16,0|0.8,1.2,0,-6,0|55|-1|DRIVE ON MARS|Pressurised rovers, real Martian terrain"
-  "io_lava|io|04_lava_lake|0,0,-4.5,-18,-5|2,0,0,-4,0|45|0.49|THE LAVA LAKES OF IO|Jupiter's volcanic moon"
+  "io_lava|io|04_lava_lake|0,0,-3,-18,-8|2,0,0,-4,0|50|-1|THE LAVA LAKES OF IO|Jupiter's volcanic moon"
   "saturn_rings|enceladus|01_saturn_over_enceladus|0,0,0,-12,-12|0,2,0,-4,-2|0|-1|SATURN'S RINGS|Seen from the ice of Enceladus"
   # held back until the station modules get their new look
   # "space_station|rocketry|38_orbit_day|0,0,0,-23,0|1.5,1,0,-5,0|0|-1|BUILD A SPACE STATION|Modules, docking and solar wings in orbit"
@@ -59,8 +59,8 @@ if want reentry "$@"; then
   rm -f "$SHOTS"/promo_reentry_*.png 2>/dev/null || true
   run -Pscenario=rocketry '-Pshots=68_chute_third_person' -PshotPrefix=promo_reentry -PpromoFrames="${REENTRY_FRAMES:-48}" \
       -PpromoFov=60
-  python3 tools/promo/make_banner.py --frames "$SHOTS/promo_reentry_68_chute_third_person_p*.png" --crossfade 6 --fps 12 \
-      ${REENTRY_CROP:+--crop "$REENTRY_CROP"} --title 'REENTRY AND PARACHUTES' --subtitle 'Bring the crew home' --out "$OUT/reentry"
+  python3 tools/promo/make_banner.py --frames "$SHOTS/promo_reentry_68_chute_third_person_p*.png" --select "${REENTRY_SELECT:-0:17}" --crop "${REENTRY_CROP:-140,0,720,270}" --pingpong --fps 10 \
+      --title 'REENTRY AND PARACHUTES' --subtitle 'Bring the crew home' --out "$OUT/reentry"
 fi
 
 # The mission tablet: its start-up and pages as a slideshow, right of the title.
