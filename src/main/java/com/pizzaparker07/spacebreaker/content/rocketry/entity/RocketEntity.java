@@ -1216,7 +1216,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
             double used = fuel[s] - burn.fuel()[s];
             realSeconds += RocketMath.burnTime(layout().stages().get(s), used, s == activeStage() ? atmosphere : 0);
         }
-        double watch = here.atmosphere() ? 30 : 14;
+        double watch = here.atmosphere() ? ATMOSPHERE_ASCENT_SECONDS : 14;
         timeScale = Math.max(1, realSeconds / watch);
         entityData.set(DATA_DEST, to.id());
         setState(FlightState.ASCENT);
@@ -1229,6 +1229,14 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
             LaunchPad.onLiftoff(level(), pad);
         }
     }
+
+    /**
+     * How long the climb to orbit through an atmosphere is shown, seconds: long enough for the sky to darken slowly
+     * and the ground to round into a planet under the rocket.
+     */
+    public static final double ATMOSPHERE_ASCENT_SECONDS = 75;
+    /** Top climbing speed through an atmosphere, blocks a tick (a slower, longer climb ends at a sensible height). */
+    public static final double ATMOSPHERE_ASCENT_MAX_SPEED = 1.6;
 
     /** Shortest climb shown, ticks: on a tiny asteroid the burn to orbit is a nudge, but the rocket still lifts off. */
     public static final int MIN_ASCENT_TICKS = 100;
@@ -1266,7 +1274,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
             legDelivered += dv;
             double twr = RocketMath.twr(l, s, fuel, g);
             double accel = Mth.clamp(0.004 + 0.008 * (twr - 1), 0.003, 0.03);
-            vy = Math.min(5.0, vy + accel);
+            vy = Math.min(location().atmosphere() ? ATMOSPHERE_ASCENT_MAX_SPEED : 5.0, vy + accel);
             if (t % 10 == 0) {
                 syncFuel();
             }

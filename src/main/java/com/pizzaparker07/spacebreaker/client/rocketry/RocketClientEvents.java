@@ -32,6 +32,7 @@ public final class RocketClientEvents {
     private static int unseated;
     private static final java.util.Map<Integer, EngineSound> SOUNDS = new java.util.HashMap<>();
     private static final java.util.Map<Integer, EngineSound> ENTRY_SOUNDS = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, EngineSound> BUFFET_SOUNDS = new java.util.HashMap<>();
 
     private RocketClientEvents() {
     }
@@ -88,6 +89,7 @@ public final class RocketClientEvents {
             staging(level, rocket, rocket == ridden, quality);
             loop(mc, rocket, SOUNDS, EngineSound.Kind.ENGINE);
             loop(mc, rocket, ENTRY_SOUNDS, EngineSound.Kind.REENTRY);
+            loop(mc, rocket, BUFFET_SOUNDS, EngineSound.Kind.BUFFET);
             if (rocket.burning()) {
                 boolean riding = rocket == ridden;
                 double ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, rocket.getBlockX(), rocket.getBlockZ());
@@ -113,6 +115,7 @@ public final class RocketClientEvents {
         shake = Mth.lerp(0.25F, shake, targetShake);
         SOUNDS.values().removeIf(EngineSound::isStopped);
         ENTRY_SOUNDS.values().removeIf(EngineSound::isStopped);
+        BUFFET_SOUNDS.values().removeIf(EngineSound::isStopped);
         MissionVoice.tick(ridden);
     }
 
