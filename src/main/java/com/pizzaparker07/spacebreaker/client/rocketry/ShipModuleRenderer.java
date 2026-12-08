@@ -72,7 +72,7 @@ public final class ShipModuleRenderer {
         }
     }
 
-    private static final java.util.Set<String> GLASSY = java.util.Set.of("nose_canopy");
+    private static final java.util.Set<String> GLASSY = java.util.Set.of("nose_canopy", "nose_fighter");
 
     /**
      * GeckoLib's object renderer, without the half-block shift it applies to centre a block-sized object: ours are

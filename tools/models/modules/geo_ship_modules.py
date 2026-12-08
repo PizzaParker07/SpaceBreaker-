@@ -413,6 +413,280 @@ def hazard_band(bone, z0, z1, a=M):
 
 
 # ---------------------------------------------------------------------------------------------------------- the
+# civil / science line (round sections): kept as the plain hulls next to the angular line
+def nose_capsule():
+    """A crew capsule nose: a stepped cone with a stripe, four lit windows, a silver blanket band, a hatch with rails,
+    and a docking ring at the tip."""
+    m = model('nose_capsule')
+    b = m.bone('root', pivot=(0, 0, 0))
+    ring(b, 0, 3, M + 1)
+    taper(b, [(3, 18, M - 1), (18, 30, 34), (30, 40, 28), (40, 48, 22), (48, 54, 16)], 'hull')
+    oct_z(b, 9, 15, M - 0.6, 'mli_silver', rear='cap', front='cap')
+    oct_z(b, 30, 31.5, 28.6, 'stripe')
+    oct_z(b, 54, 60, 10, 'carbon', rear='cap_dark', front='cap_dark')
+    oct_z(b, 57, 58, 11, 'hazard', rear='cap_dark', front='cap_dark')
+    oct_z(b, 60, 63, 6, 'steel_dark', front='lens_white')
+    for side in (-1, 1):
+        x0 = side * 34
+        b.box([min(x0, x0 + side * 0.6), 6, 20], [max(x0, x0 + side * 0.6), 14, 27], 'steel_dark',
+              faces={'east' if side > 0 else 'west': 'window'})
+        rail(b, side, 16, 4, 17, a=M - 1)
+        conduit(b, side, 3, 17, y=-18, a=M - 1)
+    b.box([-10, 33.6, 20], [-2, 34.6, 27], 'steel_dark', faces={'up': 'window'})
+    b.box([2, 33.6, 20], [10, 34.6, 27], 'steel_dark', faces={'up': 'window'})
+    # hatch with its frame and rails on top, a valve box and two antennas
+    b.box([-10, 38.6, 3.5], [10, 39.4, 16.5], 'steel_dark')
+    b.box([-9, 39.4, 4.5], [9, 40, 15.5], 'hull2')
+    b.box([-7, 40, 7], [7, 41, 8], 'aluminium')
+    valve_box(b, 0, 28, 32, w=8, h=4, d=6)
+    antenna(b, -6, 22, 42, height=12)
+    antenna(b, 6, 16, 48, height=8)
+    m.write()
+
+
+def nose_canopy():
+    """A fighter-style cockpit: a sleek tapering hull with a carbon nose, a framed tinted glass bubble on top with the
+    pilot's seat and a lit console inside, chin intakes and a stripe."""
+    m = model('nose_canopy')
+    b = m.bone('root', pivot=(0, 0, 0))
+    ring(b, 0, 3, M + 1)
+    taper(b, [(3, 22, M - 1), (22, 38, 35), (38, 52, 29), (52, 64, 22)], 'hull')
+    taper(b, [(64, 74, 14), (74, 80, 8)], 'carbon', front_cap='cap_dark')
+    oct_z(b, 80, 84, 3, 'steel_dark', front='lens_red')
+    b.box([-24, -36, 24], [24, -34, 50], 'stripe')
+    for side in (-1, 1):
+        b.box([side * 30 - 4, -30, 26], [side * 30 + 4, -22, 44], 'carbon', faces={'south': 'vents'})
+        rail(b, side, 10, 4, 20, a=M - 1)
+        conduit(b, side, 3, 22, y=-16, a=M - 1)
+    # the canopy: a frame sill, three tiers of glass, ribs over it
+    cp = m.bone('canopy', parent='root', pivot=(0, 30, 30))
+    cp.box([-22, 27, 22], [22, 29, 60], 'steel_dark')
+    cp.box([-20, 29, 24], [20, 38, 58], 'canopy_glass', skip=('down',))
+    cp.box([-16, 38, 28], [16, 44, 56], 'canopy_glass', skip=('down',))
+    cp.box([-10, 44, 32], [10, 47, 52], 'canopy_glass', skip=('down',))
+    for z in (24, 34, 44, 57):
+        cp.box([-20.5, 29, z], [20.5, 38.5, z + 1], 'steel_frame', skip=('down',))
+        if 28 <= z <= 55:
+            cp.box([-16.5, 38, z], [16.5, 44.5, z + 1], 'steel_frame', skip=('down',))
+    cp.box([-1, 29, 23.5], [1, 47.5, 58.5], 'steel_frame', skip=('down',))
+    # inside: the seat (back, headrest, cushion) and the console with screens and lenses
+    cp.box([-6, 29, 28], [6, 41, 31], 'graphite')
+    cp.box([-4, 41, 28.5], [4, 44, 30.5], 'graphite')
+    cp.box([-6, 29, 31], [6, 32, 38], 'foam')
+    cp.box([-15, 29, 46], [15, 34, 56], 'graphite', faces={'up': 'vents'})
+    cp.box([-12, 34, 49], [-2, 36.5, 50], 'lens_cyan')
+    cp.box([2, 34, 49], [12, 36.5, 50], 'lens_cyan')
+    for i, col in enumerate(('amber', 'red', 'amber')):
+        cp.box([-5 + i * 4, 34, 52], [-3 + i * 4, 34.5, 54], 'lens_' + col)
+    m.write()
+
+
+def nose_bridge():
+    """An armoured command bridge: a broad slab-sided block in stepped armour tiers, a narrow lit window slit under a
+    visor, carbon skirts, a sensor spike, and a roof of antennas and avionics boxes."""
+    m = model('nose_bridge')
+    b = m.bone('root', pivot=(0, 0, 0))
+    ring(b, 0, 3, M + 1)
+    b.box([-46, -34, 3], [46, 30, 40], 'armor', skip=('north',))
+    b.box([-42, -30, 40], [42, 26, 52], 'armor')
+    b.box([-36, -26, 52], [36, 20, 62], 'armor')
+    b.box([-30, -20, 62], [30, 12, 68], 'carbon')
+    # window slit and visor across the second tier
+    b.box([-38, 15, 51.6], [38, 20, 52.6], 'steel_dark', faces={'south': 'window'})
+    b.box([-40, 20, 50], [40, 22, 56], 'steel_dark')
+    b.box([-32, 9, 61.6], [32, 12, 62.6], 'steel_dark', faces={'south': 'window'})
+    for side in (-1, 1):
+        x0, x1 = (46, 52) if side > 0 else (-52, -46)
+        b.box([x0, -20, 6], [x1, 24, 38], 'carbon')
+        b.box([x0 + (0 if side > 0 else 5.4), -20, 6], [x1 - (5.4 if side > 0 else 0), 24, 9], 'stripe')
+        conduit(b, side, 6, 38, y=-28, a=46)
+    b.box([-46.4, -6, 3], [46.4, -2, 40], 'stripe', skip=('north',))
+    b.box([-4, -8, 68], [4, 0, 80], 'aluminium')
+    b.box([-1.5, -5.5, 80], [1.5, -2.5, 88], 'steel_dark', faces={'south': 'lens_red'})
+    b.box([-12, 30, 12], [12, 35, 30], 'hull2', faces={'up': 'vents'})
+    valve_box(b, -24, 30, 8)
+    valve_box(b, 24, 30, 8)
+    antenna(b, -14, 35, 22, height=14)
+    antenna(b, 14, 35, 22, height=9)
+    b.box([-3, 35, 14], [3, 38, 20], 'steel_dark', faces={'up': 'lens_white'})
+    m.write()
+
+
+# ---------------------------------------------------------------------------------------------------------- tanks
+def tank_cylinder():
+    """A cylindrical propellant tank in orange foam insulation between white end rings, with clamp bands, a stripe,
+    lagged feed lines and access panels along the flanks."""
+    m = model('tank_cylinder')
+    b = m.bone('root', pivot=(0, 0, 0))
+    nav_light(b)
+    oct_z(b, 0, 12, M, 'hull')
+    oct_z(b, 68, 80, M, 'hull')
+    oct_z(b, 12, 68, M - 0.5, 'foam', rear='cap', front='cap')
+    for z in (10, 38, 66):
+        oct_z(b, z, z + 3, M + 1.2, 'aluminium', rear='cap_dark', front='cap_dark')
+    oct_z(b, 3, 7, M + 0.5, 'stripe', rear='cap', front='cap')
+    for side in (-1, 1):
+        conduit(b, side, 0, 80, y=-14)
+        conduit(b, side, 0, 80, y=-24, mat='aluminium')
+        rail(b, side, 14, 2, 78)
+        valve_box(b, side * 20, M - 0.5, 70, w=8, h=4, d=7)
+    for x in (-10, 6):
+        b.box([x, -M - 4, 0], [x + 4, -M, 80], 'foam', faces={'north': 'aluminium', 'south': 'aluminium'})
+    m.write()
+
+
+def tank_sphere():
+    """Twin spherical tanks in an open frame: a slim spine, four longerons, a gold and a silver ball with girdle
+    bands and struts, a crossfeed line between them."""
+    m = model('tank_sphere')
+    b = m.bone('root', pivot=(0, 0, 0))
+    nav_light(b)
+    ring(b, 0, 4, M)
+    ring(b, 92, 96, M)
+    hazard_band(b, 4, 5.5, a=M - 2)
+    hazard_band(b, 90.5, 92, a=M - 2)
+    oct_z(b, 4, 92, 10, 'steel_frame')
+    for x in (-28, 24):
+        for y in (-28, 24):
+            b.box([x, y, 4], [x + 4, y + 4, 92], 'carbon')
+    for zc, mat, cap in ((27, 'mli_silver', 'cap'), (69, 'foil', 'foil_cap')):
+        rings = [(zc - 23, zc - 17, 12), (zc - 17, zc - 11, 18), (zc - 11, zc - 5, 22), (zc - 5, zc + 5, 24),
+                 (zc + 5, zc + 11, 22), (zc + 11, zc + 17, 18), (zc + 17, zc + 23, 12)]
+        taper(b, rings, mat, cap=cap)
+        oct_z(b, zc - 1.5, zc + 1.5, 25, 'aluminium', rear='cap_dark', front='cap_dark')
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                b.box([min(sx * 17, sx * 26) - 1, sy * 20 - 1, zc - 1], [max(sx * 17, sx * 26) + 1, sy * 20 + 1, zc + 1],
+                      'steel_dark')
+    b.box([-14, 26, 27], [-11, 29, 69], 'foam', faces={'north': 'aluminium', 'south': 'aluminium'})
+    b.box([11, 26, 27], [14, 29, 69], 'aluminium')
+    valve_box(b, 0, 10, 44, w=10, h=6, d=8)
+    m.write()
+
+
+def tank_conformal():
+    """A conformal tank: a flattened core with two carbon saddle pods along its flanks, a gold-blanketed dorsal
+    fairing, vents, rails and lines."""
+    m = model('tank_conformal')
+    b = m.bone('root', pivot=(0, 0, 0))
+    nav_light(b)
+    ring(b, 0, 3, M)
+    ring(b, 77, 80, M)
+    oct_z(b, 3, 77, 34, 'hull')
+    for side in (-1, 1):
+        taper(b, [(5, 12, 16), (12, 68, 22), (68, 75, 16)], 'hull2', cx=side * 36, cy=-8, cap='cap2')
+        b.box([side * 36 - 3, 13, 14], [side * 36 + 3, 15, 66], 'stripe')
+        b.box([side * 58 - 1 if side > 0 else side * 58, -10, 20], [side * 58 + 1 if side > 0 else side * 58 + 1, -6, 60], 'aluminium')
+        rail(b, side, 4, 14, 66, a=56)
+    b.box([-12, 30, 3], [12, 40, 77], 'mli_gold', faces={'north': 'cap', 'south': 'cap'})
+    b.box([-14, 40, 30], [14, 42, 50], 'vents')
+    antenna(b, 0, 42, 60, height=10)
+    valve_box(b, 0, 40, 10, w=10, h=4, d=8)
+    m.write()
+
+
+# ---------------------------------------------------------------------------------------------------------- engines
+def mount(b, length=64):
+    """The thrust structure every engine hangs from: the mating ring, a hazard band, a carbon frame ring with
+    actuators and feed lines down to the engines."""
+    ring(b, length - 4, length, M)
+    hazard_band(b, length - 6, length - 4, a=M - 2)
+    oct_z(b, length - 14, length - 6, 34, 'carbon', rear='cap_dark')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box([sx * 22 - 2, sy * 22 - 2, length - 24], [sx * 22 + 2, sy * 22 + 2, length - 14], 'aluminium')
+    for side in (-1, 1):
+        b.box([side * 28 - 1.5, -1.5, length - 30], [side * 28 + 1.5, 1.5, length - 14], 'foam',
+              faces={'north': 'aluminium', 'south': 'aluminium'})
+
+
+def bell_nozzle(b, cx, cy, z_throat, length, r_throat, r_mouth, body=None):
+    """A smooth bell: thin rings from the throat back to the mouth, flaring fast and then slowly (a square-root
+    profile), each in its heat temper colour (straw at the throat through purple and blue to steel), a polished lip
+    ring at the mouth, the soot-dark inside with an ember core at the throat."""
+    n = max(6, int(length / 2))
+    step = length / n
+    rings = []
+    for i in range(n):
+        t = (i + 0.5) / n
+        rings.append((z_throat - (i + 1) * step, z_throat - i * step, r_throat + (r_mouth - r_throat) * t ** 0.5))
+    for i, (z0, z1, a) in enumerate(rings):
+        k = min(len(TEMPER) - 1, int(i * len(TEMPER) / n))
+        last = i == n - 1
+        oct_z(b, z0, z1, a, f'temper{k}', cx, cy, rear='bell_inner' if not last else None, front=None)
+    z0, _, a = rings[-1]
+    oct_z(b, z0 - 1, z0 + 0.5, a + 0.5, 'lip', cx, cy, rear='bell_inner')
+    oct_z(b, z_throat - step * 0.5, z_throat, r_throat * 0.9, 'graphite', cx, cy, rear='bell_core')
+    if body:
+        zb0, zb1, ab = body
+        oct_z(b, zb0, zb1, ab, 'graphite', cx, cy, rear='cap_dark', front='cap_dark')
+        oct_z(b, zb0 + 2, zb0 + 4, ab + 0.6, 'aluminium', cx, cy, rear='cap_dark', front='cap_dark')
+
+
+def engine_single():
+    """One big bell: a wide tempered nozzle under a turbopump section, two pumps and lagged lines on its flanks."""
+    m = model('engine_single')
+    b = m.bone('root', pivot=(0, 0, 0))
+    mount(b, 64)
+    bell_nozzle(b, 0, 0, 36, 34, 9, 34, body=(36, 50, 16))
+    for side in (-1, 1):
+        b.box([side * 20 - 5, -6, 38], [side * 20 + 5, 6, 48], 'foam', faces={'north': 'aluminium', 'south': 'aluminium'})
+        b.box([side * 16 - 1.5, -1.5, 30], [side * 16 + 1.5, 1.5, 38], 'aluminium')
+        valve_box(b, side * 20, 6, 40, w=6, h=3, d=5)
+    m.write()
+
+
+def engine_twin():
+    """Two bells side by side on a gimbal block, behind a tiled heat shield."""
+    m = model('engine_twin')
+    b = m.bone('root', pivot=(0, 0, 0))
+    mount(b, 64)
+    b.box([-38, -38, 44], [38, 38, 50], 'tiles', faces={'south': 'cap_dark'})
+    b.box([-8, -14, 28], [8, 14, 44], 'steel_dark', faces={'north': 'hazard'})
+    for x in (-20, 20):
+        bell_nozzle(b, x, 0, 30, 28, 6, 19, body=(30, 44, 9))
+    m.write()
+
+
+def engine_quad():
+    """A cluster of four small bells round a tiled shield plate."""
+    m = model('engine_quad')
+    b = m.bone('root', pivot=(0, 0, 0))
+    mount(b, 64)
+    oct_z(b, 40, 46, 38, 'tiles', rear='tiles_cap', front='cap_dark')
+    for x in (-18, 18):
+        for y in (-18, 18):
+            bell_nozzle(b, x, y, 26, 24, 5, 14, body=(26, 40, 7))
+    m.write()
+
+
+def engine_nuclear():
+    """A nuclear thermal engine: a reactor drum ringed in red, a shadow shield, four broad radiator panels along a
+    lattice neck, and a long slender nozzle."""
+    m = model('engine_nuclear')
+    b = m.bone('root', pivot=(0, 0, 0))
+    ring(b, 92, 96, M)
+    hazard_band(b, 90, 92, a=M - 2)
+    oct_z(b, 70, 90, 30, 'reactor', rear='cap_dark')
+    oct_z(b, 79, 81, 31, 'lens_red', rear='lens_red', front='lens_red')
+    oct_z(b, 66, 70, 26, 'tiles', rear='tiles_cap', front='cap_dark')
+    oct_z(b, 44, 66, 6, 'steel_frame')
+    for x in (-10, 6):
+        for y in (-10, 6):
+            b.box([x, y, 44], [x + 4, y + 4, 66], 'carbon')
+    # radiator panels on short booms, two pairs at right angles
+    b.box([-60, -1, 44], [-12, 1, 88], 'radiator_panel')
+    b.box([12, -1, 44], [60, 1, 88], 'radiator_panel')
+    b.box([-1, 12, 48], [1, 52, 84], 'radiator_panel')
+    b.box([-1, -52, 48], [1, -12, 84], 'radiator_panel')
+    for s_ in (-1, 1):
+        b.box([min(s_ * 6, s_ * 12), -1.5, 64], [max(s_ * 6, s_ * 12), 1.5, 68], 'aluminium')
+        b.box([-1.5, min(s_ * 6, s_ * 12), 64], [1.5, max(s_ * 6, s_ * 12), 68], 'aluminium')
+    bell_nozzle(b, 0, 0, 44, 42, 6, 21)
+    m.write()
+
+
+# ---------------------------------------------------------------------------------------------------------- the
 # angular line: flat, wide hull sections with chamfered edges (a chamfered rectangle wider than it is tall), wedge
 # noses, armoured engine housings with rectangular exhausts, angled wings. Spine modules meet at the standard section
 # (half width HW, half height HH, chamfer C).
@@ -646,6 +920,9 @@ def wings_delta():
 
 
 def generate():
+    for civil in (nose_capsule, nose_canopy, nose_bridge, tank_cylinder, tank_sphere, tank_conformal, engine_single,
+                  engine_twin, engine_quad, engine_nuclear):
+        civil()
     nose_fighter()
     body_fighter()
     engine_twin_box()
