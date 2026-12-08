@@ -533,7 +533,10 @@ environment; the plugins compile against both APIs and the line itself is covere
 
   Our side: queries run on their own thread (`compat.AsyncProbe`); after 3 s without an answer they stop and
   `lodUnder` falls back to `LodDepth.coverage()` (share of the screen where DH's depth texture shows LOD terrain, a
-  16×9 grid read back through a pixel-pack buffer, only while something asks for it).
+  16×9 grid read back through a pixel-pack buffer, only while something asks for it). Verified by the integrator (r71, 4c5f656f,
+  llvmpipe + Iris + Complementary + DH 3.3.3): "dh-wait: 16/16 … ready" and "LOD flight true" at the start of the
+  flight. DH needs a while after a world loads before it draws LODs (about 2900 ticks, ~2.5 min, in that run); until
+  then `lodFlight` starts false, and a launch before that point hands over the old way, without LOD ground.
 
 ## 8. Notes for 1.1, dynamic lights
 
