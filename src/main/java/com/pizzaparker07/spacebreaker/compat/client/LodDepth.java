@@ -74,6 +74,66 @@ public final class LodDepth {
         }
     }
 
+    private static volatile float coverage;
+    private static int frame;
+    private static int readFbo;
+
+    /**
+     * Share of the screen (0..1) where DH drew LOD terrain in the last sampled frame: a coarse grid of DH's depth
+     * texture read back on the render thread every few frames. For effects that need to know whether LOD ground is
+     * in view without asking DH's data store (whose column queries can hang, see {@link DhCompat#lodUnder}).
+     */
+    public static float coverage() {
+        return coverage;
+    }
+
+    /** Called at AFTER_LEVEL on the render thread: samples DH's depth every 5th frame while DH draws. */
+    static void sample() {
+        if (++frame % 5 != 0) {
+            return;
+        }
+        int tex = texture();
+        if (tex <= 0) {
+            coverage = 0F;
+            return;
+        }
+        int oldRead = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int oldTex = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex);
+            int w = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH);
+            int h = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT);
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            if (readFbo == 0) {
+                readFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
+            }
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readFbo);
+            org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT,
+                    org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex, 0);
+            org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_NONE);
+            float far = farDepth();
+            int cols = 16, rows = 9, lod = 0;
+            float[] px = new float[1];
+            for (int j = 0; j < rows; j++) {
+                for (int i = 0; i < cols; i++) {
+                    int x = (int) ((i + 0.5F) / cols * w), y = (int) ((j + 0.5F) / rows * h);
+                    org.lwjgl.opengl.GL11.glReadPixels(x, y, 1, 1, org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT, org.lwjgl.opengl.GL11.GL_FLOAT, px);
+                    if (Math.abs(px[0] - far) > 1.0e-5F) {
+                        lod++;
+                    }
+                }
+            }
+            coverage = lod / (float) (cols * rows);
+        } catch (RuntimeException e) {
+            coverage = 0F;
+        } finally {
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, oldRead);
+            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, oldTex);
+        }
+    }
+
     /** Depth value of "nothing drawn" in DH's buffer (1 for forward Z, 0 for reversed Z). */
     public static float farDepth() {
         resolve();
