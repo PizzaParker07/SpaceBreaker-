@@ -1,0 +1,15 @@
+{
+  "category": "industry",
+  "icon": "spacebreaker:electrolysis_plant",
+  "requires": [
+    "spacebreaker:electrolysis",
+    "spacebreaker:metallurgy"
+  ],
+  "samples": [
+    "spacebreaker:earth"
+  ],
+  "tier": 2,
+  "unlocks": [
+    "spacebreaker:electrolysis_plant"
+  ]
+}

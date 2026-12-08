@@ -184,7 +184,7 @@ public final class MachinesModule implements SbModule {
             grid(new MachineLayout().energy(10, 17), 30, 16).progress(94, 35, MachineLayout.Progress.ARROW).slot(128, 34, MachineLayout.Role.OUTPUT),
             40_000, List.of(), 0);
     /** Machines drawn as GeckoLib models (geo/block/<id>.geo.json) by their block entity renderer. */
-    public static final java.util.Set<String> ANIMATED_MODELS = java.util.Set.of("electrolyzer");
+    public static final java.util.Set<String> ANIMATED_MODELS = java.util.Set.of("electrolyzer", "electrolysis_plant");
     public static final MachineEntry<MachineBlock, ProcessingMachineBlockEntity> ELECTROLYZER = processingWith("electrolyzer", () -> ELECTROLYSIS,
             new MachineLayout().energy(10, 17).tank(44, 17).progress(70, 35, MachineLayout.Progress.ARROW).tank(104, 17).tank(128, 17),
             40_000, List.of(TankSpec.in(8_000, f -> f.is(Tags.Fluids.WATER)), TankSpec.out(8_000), TankSpec.out(8_000)), 0,
@@ -213,6 +213,8 @@ public final class MachinesModule implements SbModule {
 
     @SuppressWarnings("unchecked")
     public static final MachineEntry<MultiblockMachineBlock, ProcessingMachineBlockEntity> REFINERY = refinery();
+    /** Tier-2 electrolysis: 2 x 2 x 2, four cell stacks, four times the electrolyzer's throughput. */
+    public static final MachineEntry<MultiblockMachineBlock, ProcessingMachineBlockEntity> ELECTROLYSIS_PLANT = electrolysisPlant();
 
     // ------------------------------------------------------------------ tanks
     public static final DeferredBlock<TankBlock> FLUID_TANK = tank("fluid_tank", TankBlock.Kind.FLUID, MapColor.METAL);
@@ -359,6 +361,31 @@ public final class MachinesModule implements SbModule {
                 new MultiblockMachineBlock.Part(0, 1, 0, PartShape.REFINERY_COLUMN),
                 new MultiblockMachineBlock.Part(0, 2, 0, PartShape.REFINERY_COLUMN),
                 new MultiblockMachineBlock.Part(0, 3, 0, PartShape.REFINERY_TOP)));
+        type[0] = e.type();
+        return e;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static MachineEntry<MultiblockMachineBlock, ProcessingMachineBlockEntity> electrolysisPlant() {
+        DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessingMachineBlockEntity>>[] type = new DeferredHolder[1];
+        MachineSpec spec = new MachineSpec(() -> type[0].get(), () -> ELECTROLYSIS,
+                new MachineLayout().energy(10, 17).tank(44, 17).progress(70, 35, MachineLayout.Progress.ARROW).tank(104, 17).tank(128, 17),
+                160_000, 8_000, List.of(TankSpec.in(32_000, f -> f.is(Tags.Fluids.WATER)), TankSpec.out(32_000), TankSpec.out(32_000)));
+        BlockEntityType.BlockEntitySupplier<ProcessingMachineBlockEntity> be =
+                (p, s) -> new com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolysisPlantBlockEntity(spec, p, s);
+        // controller at the front right, bottom; the plant reaches one block to the viewer's left (+x facing north),
+        // one block back and one block up
+        List<MultiblockMachineBlock.Part> parts = new java.util.ArrayList<>();
+        for (int dy = 0; dy < 2; dy++) {
+            for (int dx = 0; dx < 2; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    if (dx != 0 || dy != 0 || dz != 0) {
+                        parts.add(new MultiblockMachineBlock.Part(dx, dy, dz, dy == 0 ? PartShape.PLANT_LOWER : PartShape.PLANT_UPPER));
+                    }
+                }
+            }
+        }
+        MachineEntry<MultiblockMachineBlock, ProcessingMachineBlockEntity> e = multiblock("electrolysis_plant", be, null, parts);
         type[0] = e.type();
         return e;
     }

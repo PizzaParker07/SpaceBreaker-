@@ -14,8 +14,19 @@ import software.bernie.geckolib.model.DefaultedBlockGeoModel;
  * light set for the current state is visible (chase while running, amber without power, red with a full outlet).
  */
 public class ElectrolyzerGeoModel extends DefaultedBlockGeoModel<ElectrolyzerBlockEntity> {
+    private final String[] waterBones;
+    private final int lenses;
+
+    /** The single electrolyzer: two cells, six lenses. */
     public ElectrolyzerGeoModel() {
-        super(Spacebreaker.id("electrolyzer"));
+        this("electrolyzer", new String[]{"water_h2", "water_o2"}, 6);
+    }
+
+    /** Another model of the same family (bones as in tools/models/modules/geo_*.py). */
+    public ElectrolyzerGeoModel(String name, String[] waterBones, int lenses) {
+        super(Spacebreaker.id(name));
+        this.waterBones = waterBones;
+        this.lenses = lenses;
     }
 
     /** Translucent: the cells' water and the bubbles are see-through, the glass windows clear. */
@@ -30,7 +41,7 @@ public class ElectrolyzerGeoModel extends DefaultedBlockGeoModel<ElectrolyzerBlo
         float level = be.tank(0).fraction();
         boolean running = be.running();
         int status = be.status();
-        for (String cell : new String[]{"water_h2", "water_o2"}) {
+        for (String cell : waterBones) {
             getBone(cell).ifPresent(b -> {
                 b.setHidden(level < 0.02F);
                 b.setScaleY(Math.max(0.02F, level));
@@ -38,7 +49,7 @@ public class ElectrolyzerGeoModel extends DefaultedBlockGeoModel<ElectrolyzerBlo
         }
         getBone("bubbles").ifPresent(b -> b.setHidden(!running || level < 0.08F));
         getBone("lights_on").ifPresent(b -> b.setHidden(!running));
-        for (int k = 0; k < 6; k++) {
+        for (int k = 0; k < lenses; k++) {
             int lens = k;
             getBone("chase_" + lens).ifPresent(b -> b.setHidden(!(running && status == 0)));
             getBone("warn_" + lens).ifPresent(b -> b.setHidden(status != 1));

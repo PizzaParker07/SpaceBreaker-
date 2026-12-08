@@ -37,6 +37,10 @@ public final class IndustryClient {
         net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> elx =
                 (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYZER.type().get();
         event.registerBlockEntityRenderer(elx, ElectrolyzerGeoRenderer::new);
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> plant =
+                (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYSIS_PLANT.type().get();
+        event.registerBlockEntityRenderer(plant, ElectrolyzerGeoRenderer::plant);
     }
 
     @SubscribeEvent

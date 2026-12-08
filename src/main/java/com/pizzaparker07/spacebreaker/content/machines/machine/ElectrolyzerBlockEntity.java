@@ -31,13 +31,15 @@ public class ElectrolyzerBlockEntity extends ProcessingMachineBlockEntity implem
 
     // ------------------------------------------------------------------ GeckoLib model (client animation)
 
-    private static final RawAnimation WORKING = RawAnimation.begin().thenLoop("animation.electrolyzer.working");
-    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.electrolyzer.idle");
-    private static final RawAnimation LIGHTS_WORKING = RawAnimation.begin().thenLoop("animation.electrolyzer.lights_working");
-    private static final RawAnimation LIGHTS_NO_POWER = RawAnimation.begin().thenLoop("animation.electrolyzer.lights_no_power");
-    private static final RawAnimation LIGHTS_FAULT = RawAnimation.begin().thenLoop("animation.electrolyzer.lights_fault");
-    private static final RawAnimation LIGHTS_OFF = RawAnimation.begin().thenLoop("animation.electrolyzer.lights_off");
-    private static final RawAnimation BEACON = RawAnimation.begin().thenLoop("animation.electrolyzer.beacon");
+    /** The GeckoLib model's name: its animations are animation.&lt;name&gt;.working, .idle, .lights_*, .beacon. */
+    protected String modelName() {
+        return "electrolyzer";
+    }
+
+    private RawAnimation anim(String name) {
+        return RawAnimation.begin().thenLoop("animation." + modelName() + "." + name);
+    }
+
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
     public boolean running() {
@@ -51,13 +53,16 @@ public class ElectrolyzerBlockEntity extends ProcessingMachineBlockEntity implem
      */
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "machine", 8, s -> s.setAndContinue(running() ? WORKING : IDLE)));
+        RawAnimation working = anim("working"), idle = anim("idle"), lightsWorking = anim("lights_working"),
+                lightsNoPower = anim("lights_no_power"), lightsFault = anim("lights_fault"), lightsOff = anim("lights_off"),
+                beacon = anim("beacon");
+        controllers.add(new AnimationController<>(this, "machine", 8, s -> s.setAndContinue(running() ? working : idle)));
         controllers.add(new AnimationController<>(this, "lights", 0, s -> s.setAndContinue(switch (status) {
-            case 1 -> LIGHTS_NO_POWER;
-            case 2 -> LIGHTS_FAULT;
-            default -> running() ? LIGHTS_WORKING : LIGHTS_OFF;
+            case 1 -> lightsNoPower;
+            case 2 -> lightsFault;
+            default -> running() ? lightsWorking : lightsOff;
         })));
-        controllers.add(new AnimationController<>(this, "beacon", 0, s -> s.setAndContinue(BEACON)));
+        controllers.add(new AnimationController<>(this, "beacon", 0, s -> s.setAndContinue(beacon)));
     }
 
     @Override

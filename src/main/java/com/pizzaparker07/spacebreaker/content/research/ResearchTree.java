@@ -257,6 +257,10 @@ public final class ResearchTree {
                 .samples(EARTH)
                 .en("Electrolysis", "Split water into hydrogen and oxygen with electricity.")
                 .tr("Elektroliz", "Elektrikle suyu hidrojen ve oksijene ayır.");
+        t("industrial_electrolysis", INDUSTRY, 2).req("electrolysis", "metallurgy").icon("spacebreaker:electrolysis_plant")
+                .unlocks("electrolysis_plant").samples(EARTH)
+                .en("Industrial Electrolysis", "Four cell stacks under one control head: an electrolysis plant splits water four times as fast as a single unit.")
+                .tr("Endüstriyel Elektroliz", "Tek bir kontrol başlığı altında dört hücre yığını: elektroliz tesisi suyu tek bir üniteden dört kat hızlı ayırır.");
         t("cryogenics", INDUSTRY, 2).req("electrolysis").icon("spacebreaker:cryogenic_tank").unlocks("cryogenic_liquefier", "cryogenic_canister")
                 .samples(EARTH)
                 .en("Cryogenics", "Liquefy oxygen at −183 °C and hydrogen at −253 °C, and store them without boil-off.")

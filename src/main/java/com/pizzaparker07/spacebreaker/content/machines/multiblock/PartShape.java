@@ -13,7 +13,9 @@ public enum PartShape implements StringRepresentable {
     PUMPJACK_BEAM("pumpjack_beam", Block.box(5, 0, 0, 11, 8, 16)),
     PUMPJACK_HEAD("pumpjack_head", Block.box(5, 0, 0, 11, 12, 16)),
     REFINERY_COLUMN("refinery_column", Block.box(2, 0, 2, 14, 16, 14)),
-    REFINERY_TOP("refinery_top", Block.box(2, 0, 2, 14, 12, 14));
+    REFINERY_TOP("refinery_top", Block.box(2, 0, 2, 14, 12, 14)),
+    PLANT_LOWER("plant_lower", Shapes.block()),
+    PLANT_UPPER("plant_upper", Shapes.block());
 
     private final String name;
     public final VoxelShape shape;
