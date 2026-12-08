@@ -32,7 +32,11 @@ public final class IndustryClient {
         event.registerBlockEntityRenderer(MachinesModule.PRESS.type().get(), PressRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.REGOLITH_EXCAVATOR.type().get(), RegolithExcavatorRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.PUMPJACK.type().get(), PumpjackRenderer::new);
-        event.registerBlockEntityRenderer(MachinesModule.ELECTROLYZER.type().get(), ElectrolyzerRenderer::new);
+        // GeckoLib model; the block entity type is declared for the shared processing class, the instances are electrolyzers
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> elx =
+                (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYZER.type().get();
+        event.registerBlockEntityRenderer(elx, ElectrolyzerGeoRenderer::new);
     }
 
     @SubscribeEvent
