@@ -161,6 +161,32 @@ public final class IndustryMachineTests {
         });
     }
 
+    /**
+     * The electrolyzer's live screen: what clients receive carries its charge, batch progress and status, and a
+     * client copy rebuilt from it reads the same values; a machine without a screen keeps the short update (tanks only).
+     */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void electrolyzerScreenSyncsChargeProgressAndStatus(GameTestHelper h) {
+        MachineBlockEntity be = place(h, MachinesModule.ELECTROLYZER, new BlockPos(2, 1, 2), Direction.NORTH);
+        MachineBlockEntity plain = place(h, MachinesModule.LIQUEFIER, new BlockPos(5, 1, 2), Direction.NORTH);
+        be.energy().generate(25_000);
+        be.tank(0).fill(new FluidStack(Fluids.WATER, 2_000), IFluidHandler.FluidAction.EXECUTE);
+        var registries = h.getLevel().registryAccess();
+        h.succeedWhen(() -> {
+            h.assertTrue(be.progress() > 0, "a batch is running");
+            var tag = be.getUpdateTag(registries);
+            h.assertTrue(tag.contains("energy") && tag.contains("progress") && tag.contains("maxProgress") && tag.contains("status"),
+                    "screen fields sent: " + tag.getAllKeys());
+            MachineBlockEntity copy = (MachineBlockEntity) MachinesModule.ELECTROLYZER.block().get()
+                    .newBlockEntity(be.getBlockPos(), be.getBlockState());
+            copy.handleUpdateTag(tag, registries);
+            h.assertTrue(copy.energy().getEnergyStored() == be.energy().getEnergyStored() && copy.progress() == be.progress()
+                    && copy.maxProgress() == be.maxProgress() && copy.status() == be.status()
+                    && copy.tank(0).getFluidAmount() == be.tank(0).getFluidAmount(), "client copy reads the same values");
+            h.assertTrue(!plain.getUpdateTag(registries).contains("energy"), "machines without a screen send tanks only");
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 300)
     public static void liquefierMakesLox(GameTestHelper h) {
         MachineBlockEntity be = place(h, MachinesModule.LIQUEFIER, new BlockPos(2, 1, 2), Direction.NORTH);
