@@ -483,6 +483,15 @@ environment; the plugins compile against both APIs and the line itself is covere
   excavator with its bucket wheel; vanilla left, Complementary right). The station modules, the voxel Earth below,
   and the reworked and animated machines (`machine_lineup`) look the same under the pack apart from its lighting.
 
+- **Light beams under a pack (`LateEffects.drawAfterPack`, rocketry 0e1873e3):** the pad floodlight beams are soft
+  `beaconBeam` cones that fade along their length and towards their silhouette through the vertex alpha. Complementary's
+  program for beacon beams ignores that alpha, so they became bright opaque sheets filling the sky behind the pad, cut
+  by the pack's clouds. `drawAfterPack` defers such draws to the end of the frame whenever a pack is active (in any
+  world, unlike `drawOrDefer`), where they are drawn with the vanilla shader over the finished image and the scene's
+  depth: the fades are back and the tower and the rocket still hide the beam behind them
+  (`floodlight_beams_after_pack.jpg`: night top, dusk bottom; columns no pack, pack before, pack after). The beams get
+  none of the pack's fog or lighting, which suits light.
+
 ## 8. Notes for 1.1, dynamic lights
 
 - **HUD layers vs. Jade / WTHIT:** vanilla stacks GUI layers 200 units apart in depth (`LayeredDraw.Z_SEPARATION`) and

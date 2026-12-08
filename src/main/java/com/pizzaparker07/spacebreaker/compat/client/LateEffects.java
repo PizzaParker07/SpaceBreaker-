@@ -47,6 +47,25 @@ public final class LateEffects {
         QUEUE.add(new Entry(new Matrix4f(last.pose()), new Matrix3f(last.normal()), draw));
     }
 
+    /**
+     * Draws now without a shader pack; with one, always defers to the end of the frame, in any world. For soft
+     * translucent volumes whose look rests on per-vertex alpha (light beams fading along their length and towards their
+     * edges): a pack's program for that render type may ignore the vertex alpha and draw them as bright opaque sheets,
+     * which the pack's clouds then cut. Drawn after the pack's frame they keep their fades and the scene's depth, but get
+     * none of the pack's fog or lighting (right for light, which those would only dim).
+     */
+    public static void drawAfterPack(PoseStack pose, MultiBufferSource buffers, BiConsumer<PoseStack, MultiBufferSource> draw) {
+        if (!ShaderState.shaderPackInUse()) {
+            draw.accept(pose, buffers);
+            return;
+        }
+        if (ShaderState.renderingShadowPass()) {
+            return;
+        }
+        PoseStack.Pose last = pose.last();
+        QUEUE.add(new Entry(new Matrix4f(last.pose()), new Matrix3f(last.normal()), draw));
+    }
+
     /** Called at AFTER_LEVEL after the sky and haze passes. */
     static void replay(Matrix4f modelView, Matrix4f projection) {
         if (QUEUE.isEmpty()) {
