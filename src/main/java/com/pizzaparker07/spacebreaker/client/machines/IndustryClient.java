@@ -32,15 +32,10 @@ public final class IndustryClient {
         event.registerBlockEntityRenderer(MachinesModule.PRESS.type().get(), PressRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.REGOLITH_EXCAVATOR.type().get(), RegolithExcavatorRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.PUMPJACK.type().get(), PumpjackRenderer::new);
-        // GeckoLib model; the block entity type is declared for the shared processing class, the instances are electrolyzers
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> elx =
-                (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYZER.type().get();
-        event.registerBlockEntityRenderer(elx, ElectrolyzerGeoRenderer::new);
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> plant =
-                (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYSIS_PLANT.type().get();
-        event.registerBlockEntityRenderer(plant, ElectrolyzerGeoRenderer::plant);
+        // GeckoLib models with a live screen; the types are declared for the shared processing class
+        event.registerBlockEntityRenderer(MachinesModule.ELECTROLYZER.type().get(), FlagshipGeoRenderer::new);
+        event.registerBlockEntityRenderer(MachinesModule.ELECTROLYSIS_PLANT.type().get(), FlagshipGeoRenderer::plant);
+        event.registerBlockEntityRenderer(MachinesModule.CRUSHER.type().get(), FlagshipGeoRenderer::crusher);
     }
 
     @SubscribeEvent

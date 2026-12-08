@@ -5,8 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.pizzaparker07.spacebreaker.Spacebreaker;
 import com.pizzaparker07.spacebreaker.content.machines.base.MachineBlock;
+import com.pizzaparker07.spacebreaker.content.machines.base.MachineLayout;
 import com.pizzaparker07.spacebreaker.content.machines.base.ProcessingMachineBlockEntity;
-import com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -20,41 +20,60 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The electrolyzer's canvas, drawn over its GeckoLib model by {@link ElectrolyzerGeoRenderer} (model geometry in
- * tools/models/modules/geo_electrolyzer.py; model pixels, front = north, viewer's left = +x): the mission-control
- * screen in the head (water, hydrogen and oxygen levels, a charge graph, the batch progress and a status light,
- * readable from a few blocks without opening the machine) and the stencilled paint on the flanks. The moving parts
- * and the state lights are bones of the model, animated by GeckoLib.
+ * A flagship machine's canvas, drawn over its GeckoLib model by {@link FlagshipGeoRenderer} (model geometry in
+ * tools/models/modules/geo_<id>.py; model pixels, front = north, viewer's left = +x): the mission-control screen
+ * (readable from a few blocks without opening the machine) and the stencilled paint on the flanks. Two screens:
+ * fluid machines show their tank levels (the electrolyzer: water, hydrogen, oxygen), item machines what goes in and
+ * what comes out with a progress arrow; both show a charge graph, the batch progress and a status light. The moving
+ * parts and the state lights are bones of the model, animated by GeckoLib.
  */
-public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachineBlockEntity> {
+public class FlagshipCanvas implements BlockEntityRenderer<ProcessingMachineBlockEntity> {
     private static final net.minecraft.resources.ResourceLocation WHITE = Spacebreaker.id("block/flagship_white");
     /**
      * Where a unit's canvas sits on its model (model px, front = north, viewer's left = +x): the screen opening
      * (x0..x1, y0..y1, just in front of the bezel at z) whose 12 x 6 layout is drawn `scale` times larger and centred;
-     * the flank planes (x) with the centre z of the paint, the name's and the outlet label's heights and sizes.
+     * the flank planes (x) with the centre z of the paint, the name's and the outlet labels' heights and sizes
+     * (labels null: none); the screen kind.
      */
     public record Layout(String name, String header, float x0, float x1, float y0, float y1, float z, float scale,
-                         float leftX, float rightX, float flankZ, float nameY, float nameScale, float labelY, float labelScale) {
+                         float leftX, float rightX, float flankZ, float nameY, float nameScale, float labelY, float labelScale,
+                         String leftLabel, String rightLabel, Screen screen) {
     }
 
+    public enum Screen { FLUIDS, ITEMS }
+
     public static final Layout ELECTROLYZER = new Layout("SB-01", "SB-01  H2O ELECTROLYSIS", 2F, 14F, 8F, 14F, 0.96F, 1F,
-            15.02F, 0.98F, 8F, 12.3F, 0.27F, 9.2F, 0.12F);
+            15.02F, 0.98F, 8F, 12.3F, 0.27F, 9.2F, 0.12F, "H2 OUT", "O2 OUT", Screen.FLUIDS);
     public static final Layout PLANT = new Layout("SB-02", "SB-02  ELECTROLYSIS PLANT  x4", 2F, 30F, 16F, 28F, 0.96F, 2F,
-            31.02F, 0.98F, 10.5F, 26.5F, 0.5F, 21.5F, 0.22F);
+            31.02F, 0.98F, 10.5F, 26.5F, 0.5F, 21.5F, 0.22F, "H2 OUT", "O2 OUT", Screen.FLUIDS);
+    /** The jaw crusher (geo_crusher.py): the screen in the front cabinet, the name on the cheek plates under the flywheels. */
+    public static final Layout CRUSHER = new Layout("SB-03", "SB-03  JAW CRUSHER", 3F, 13F, 6F, 11F, 0.96F, 0.83F,
+            14.02F, 1.98F, 11.25F, 6.4F, 0.11F, 0F, 0F, null, null, Screen.ITEMS);
+    /** The unit code painted on a flagship machine and shown in its screen's title. */
+    public static String code(String model) {
+        return switch (model) {
+            case "electrolysis_plant" -> PLANT.name();
+            case "crusher" -> CRUSHER.name();
+            default -> ELECTROLYZER.name();
+        };
+    }
+
     static final int GLASS = 0xF2071219, FRAME = 0xFF1E5468, CYAN = 0xFF5ADCF0, AMBER = 0xFFFFB028, RED = 0xFFF0483C;
     static final int WATER = 0xFF3C8CDC, H2 = 0xFFE05A48, O2 = 0xFF4CC07A, TRACK = 0xFF102630, DIM = 0xFF5E7580;
 
     private final Font font;
     private final Layout layout;
 
-    public ElectrolyzerRenderer(BlockEntityRendererProvider.Context ctx) {
+    public FlagshipCanvas(BlockEntityRendererProvider.Context ctx) {
         this(ctx, ELECTROLYZER);
     }
 
-    public ElectrolyzerRenderer(BlockEntityRendererProvider.Context ctx, Layout layout) {
+    public FlagshipCanvas(BlockEntityRendererProvider.Context ctx, Layout layout) {
         this.font = ctx.getFont();
         this.layout = layout;
     }
@@ -67,7 +86,7 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
     @Override
     public void render(ProcessingMachineBlockEntity machine, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
-        if (!(machine instanceof ElectrolyzerBlockEntity be) || be.getLevel() == null) {
+        if (!(machine instanceof ProcessingMachineBlockEntity be) || be.getLevel() == null) {
             return;
         }
         Direction facing = be.getBlockState().getValue(MachineBlock.FACING);
@@ -93,10 +112,10 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
     // ------------------------------------------------------------------ flank paint
 
     /**
-     * Stencilled paint on the head's flanks: the unit name, and over each gas outlet what leaves there (H2 on the
-     * viewer's left, +x; O2 on the right). Lit like the paint it is, by the light on that side.
+     * Stencilled paint on the flanks: the unit name, and over each outlet what leaves there (the electrolyzer: H2 on
+     * the viewer's left, +x; O2 on the right). Lit like the paint it is, by the light on that side.
      */
-    private void flanks(PoseStack pose, MultiBufferSource buffers, ElectrolyzerBlockEntity be, Direction facing) {
+    private void flanks(PoseStack pose, MultiBufferSource buffers, ProcessingMachineBlockEntity be, Direction facing) {
         for (int side = 0; side < 2; side++) {
             boolean left = side == 0;
             // the world side this flank faces: the viewer's left is the machine's clockwise side
@@ -112,8 +131,10 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
             }
             // now +x runs along the flank to the viewer's right, +z points out of it, origin at the flank's middle
             paint(pose, buffers, layout.name(), layout.nameY(), layout.nameScale(), 0xFF2C3038, light);
-            paint(pose, buffers, left ? "H2 OUT" : "O2 OUT", layout.labelY(), layout.labelScale(),
-                    left ? 0xFFB8392E : 0xFF2E7C4A, light);
+            String label = left ? layout.leftLabel() : layout.rightLabel();
+            if (label != null) {
+                paint(pose, buffers, label, layout.labelY(), layout.labelScale(), left ? 0xFFB8392E : 0xFF2E7C4A, light);
+            }
             pose.popPose();
         }
     }
@@ -143,7 +164,7 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
      * +y up, +z towards the viewer; 12 x 6 px. Left: three level bars (H2O, H2, O2); right: the charge graph over the
      * last 20 s; bottom right: the batch progress; header: unit name and status light.
      */
-    private void screen(PoseStack pose, Quads q, MultiBufferSource buffers, ElectrolyzerBlockEntity be, boolean lit, float t) {
+    private void screen(PoseStack pose, Quads q, MultiBufferSource buffers, ProcessingMachineBlockEntity be, boolean lit, float t) {
         pose.pushPose();
         pose.translate(layout.x1(), layout.y0(), layout.z());
         pose.mulPose(Axis.YP.rotationDegrees(180F));
@@ -162,7 +183,19 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
         int st = statusColor(be, lit, t);
         q.rect(pose, w - 1.0F, h - 0.85F, w - 0.45F, h - 0.3F, 0.006F, st, fb, 1);
 
-        // level bars
+        if (layout.screen() == Screen.ITEMS) {
+            items(pose, q, buffers, be);
+            graph(pose, q, buffers, be, 8.3F, w - 0.5F);
+        } else {
+            levels(pose, q, buffers, be);
+            graph(pose, q, buffers, be, 5.1F, w - 0.5F);
+        }
+        pose.popPose();
+    }
+
+    /** Three level bars: the input tank and both outputs (water, hydrogen, oxygen). */
+    private void levels(PoseStack pose, Quads q, MultiBufferSource buffers, ProcessingMachineBlockEntity be) {
+        int fb = LightTexture.FULL_BRIGHT;
         float[] levels = {be.tank(0).fraction(), be.tank(1).fraction(), be.tank(2).fraction()};
         int[] colors = {WATER, H2, O2};
         String[] names = {"H2O", "H2", "O2"};
@@ -177,8 +210,13 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
             text(pose, buffers, names[i], x0 + 0.48F - font.width(names[i]) * 0.062F / 2F, 0.88F, 0.062F, 0xFFD8E8EE);
         }
 
+    }
+
+    /** The charge graph over the last 20 s between gx0 and gx1, the batch progress bar under it. */
+    private void graph(PoseStack pose, Quads q, MultiBufferSource buffers, ProcessingMachineBlockEntity be, float gx0, float gx1) {
+        int fb = LightTexture.FULL_BRIGHT;
         // charge graph: filled columns with a bright top, faint quarter lines
-        float gx0 = 5.1F, gx1 = w - 0.5F, gy0 = 1.75F, gy1 = 4.5F;
+        float gy0 = 1.75F, gy1 = 4.5F;
         q.rect(pose, gx0, gy0, gx1, gy1, 0.004F, 0xFF0B1C24, fb, 1);
         for (int g = 1; g < 4; g++) {
             float gy = gy0 + (gy1 - gy0) * g / 4F;
@@ -200,10 +238,79 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
         if (p > 0F) {
             q.rect(pose, gx0, 0.75F, gx0 + (gx1 - gx0) * p, 1.2F, 0.006F, AMBER, fb, 1);
         }
+    }
+
+    /**
+     * What goes in and what comes out: the first filled input slot in a box on the left, a chevron arrow filling
+     * amber with the batch, the main output in a box on the right with the by-product small in its corner.
+     */
+    private void items(PoseStack pose, Quads q, MultiBufferSource buffers, ProcessingMachineBlockEntity be) {
+        int fb = LightTexture.FULL_BRIGHT;
+        MachineLayout l = be.layout();
+        ItemStack in = ItemStack.EMPTY, out = ItemStack.EMPTY, extra = ItemStack.EMPTY;
+        for (int i = 0; i < l.slots.size() && i < be.items().getSlots(); i++) {
+            ItemStack st = be.items().getStackInSlot(i);
+            if (st.isEmpty()) {
+                continue;
+            }
+            switch (l.slots.get(i).role()) {
+                case INPUT -> in = in.isEmpty() ? st : in;
+                case OUTPUT -> {
+                    if (out.isEmpty()) {
+                        out = st;
+                    } else if (extra.isEmpty()) {
+                        extra = st;
+                    }
+                }
+                default -> { }
+            }
+        }
+        float y0 = 1.6F, y1 = 4.1F;
+        itemBox(pose, q, buffers, be, in, 0.5F, y0, 3.0F, y1, "IN");
+        itemBox(pose, q, buffers, be, out, 5.4F, y0, 7.9F, y1, "OUT");
+        if (!extra.isEmpty()) {
+            q.rect(pose, 6.95F, 3.15F, 7.85F, 4.05F, 0.012F, 0xFF0B1C24, fb, 1);
+            item(pose, buffers, be, extra, 7.4F, 3.6F, 0.8F);
+        }
+        // chevron arrow: a track, then three chevrons lighting up in turn as the batch runs
+        float p = be.maxProgress() > 0 ? Mth.clamp(be.progress() / (float) be.maxProgress(), 0F, 1F) : 0F;
+        float ay = (y0 + y1) / 2F;
+        q.rect(pose, 3.3F, ay - 0.08F, 5.1F, ay + 0.08F, 0.004F, TRACK, fb, 1);
+        for (int k = 0; k < 3; k++) {
+            float cx = 3.55F + k * 0.55F;
+            int c = p > (k + 1) / 3.5F ? AMBER : p > 0F ? 0xFF6A5420 : 0xFF23404C;
+            q.flat(pose, new float[]{cx, cx + 0.3F, cx + 0.6F, cx + 0.3F}, new float[]{ay + 0.5F, ay + 0.5F, ay, ay}, 0.006F, c, fb);
+            q.flat(pose, new float[]{cx + 0.3F, cx + 0.6F, cx + 0.3F, cx}, new float[]{ay, ay, ay - 0.5F, ay - 0.5F}, 0.006F, c, fb);
+        }
+    }
+
+    private void itemBox(PoseStack pose, Quads q, MultiBufferSource buffers, ProcessingMachineBlockEntity be, ItemStack st,
+                         float x0, float y0, float x1, float y1, String label) {
+        int fb = LightTexture.FULL_BRIGHT;
+        q.rect(pose, x0, y0, x1, y1, 0.004F, 0xFF0B1C24, fb, 1);
+        q.frame(pose, x0, y0, x1, y1, 0.006F, 0.06F, 0xFF285A6A, fb);
+        if (!st.isEmpty()) {
+            item(pose, buffers, be, st, (x0 + x1) / 2F, (y0 + y1) / 2F + 0.1F, (x1 - x0) * 0.7F);
+            if (st.getCount() > 1) {
+                String n = String.valueOf(st.getCount());
+                text(pose, buffers, n, x1 - 0.12F - font.width(n) * 0.06F, y0 + 0.55F, 0.06F, 0xFFFFFFFF);
+            }
+        }
+        text(pose, buffers, label, x0 + (x1 - x0) / 2F - font.width(label) * 0.05F / 2F, y0 - 0.12F, 0.05F, 0xFF9FD4E0);
+    }
+
+    /** An item drawn flat on the screen, centred on (cx, cy), `size` px across, full-bright like the glass. */
+    private static void item(PoseStack pose, MultiBufferSource buffers, ProcessingMachineBlockEntity be, ItemStack st,
+                             float cx, float cy, float size) {
+        pose.pushPose();
+        pose.translate(cx, cy, 0.05F);
+        pose.scale(size, size, 0.01F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(st, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, pose, buffers, be.getLevel(), 0);
         pose.popPose();
     }
 
-    private static int statusColor(ElectrolyzerBlockEntity be, boolean lit, float t) {
+    private static int statusColor(ProcessingMachineBlockEntity be, boolean lit, float t) {
         boolean on = ((int) (t / 8) % 2) == 0;
         return switch (be.status()) {
             case 0 -> lit ? CYAN : DIM;

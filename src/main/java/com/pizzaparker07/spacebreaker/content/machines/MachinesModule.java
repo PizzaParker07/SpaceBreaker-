@@ -184,7 +184,7 @@ public final class MachinesModule implements SbModule {
             grid(new MachineLayout().energy(10, 17), 30, 16).progress(94, 35, MachineLayout.Progress.ARROW).slot(128, 34, MachineLayout.Role.OUTPUT),
             40_000, List.of(), 0);
     /** Machines drawn as GeckoLib models (geo/block/<id>.geo.json) by their block entity renderer. */
-    public static final java.util.Set<String> ANIMATED_MODELS = java.util.Set.of("electrolyzer", "electrolysis_plant");
+    public static final java.util.Set<String> ANIMATED_MODELS = java.util.Set.of("electrolyzer", "electrolysis_plant", "crusher");
     public static final MachineEntry<MachineBlock, ProcessingMachineBlockEntity> ELECTROLYZER = processingWith("electrolyzer", () -> ELECTROLYSIS,
             new MachineLayout().energy(10, 17).tank(44, 17).progress(70, 35, MachineLayout.Progress.ARROW).tank(104, 17).tank(128, 17),
             40_000, List.of(TankSpec.in(8_000, f -> f.is(Tags.Fluids.WATER)), TankSpec.out(8_000), TankSpec.out(8_000)), 0,

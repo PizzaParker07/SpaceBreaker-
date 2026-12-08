@@ -188,6 +188,26 @@ public final class IndustryMachineTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 300)
+    public static void crusherScreenSyncsItemsAndProgress(GameTestHelper h) {
+        MachineBlockEntity be = place(h, MachinesModule.CRUSHER, new BlockPos(2, 1, 2), Direction.NORTH);
+        be.energy().generate(15_000);
+        be.items().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 5));
+        var registries = h.getLevel().registryAccess();
+        h.succeedWhen(() -> {
+            h.assertTrue(be.progress() > 0 && !be.items().getStackInSlot(1).isEmpty(), "crushing, with output");
+            var tag = be.getUpdateTag(registries);
+            MachineBlockEntity copy = (MachineBlockEntity) MachinesModule.CRUSHER.block().get()
+                    .newBlockEntity(be.getBlockPos(), be.getBlockState());
+            copy.handleUpdateTag(tag, registries);
+            h.assertTrue(copy.progress() == be.progress() && copy.status() == be.status(), "client copy: progress, status");
+            for (int i = 0; i < be.items().getSlots(); i++) {
+                h.assertTrue(net.minecraft.world.item.ItemStack.matches(copy.items().getStackInSlot(i), be.items().getStackInSlot(i)),
+                        "client copy: slot " + i);
+            }
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 300)
     public static void liquefierMakesLox(GameTestHelper h) {
         MachineBlockEntity be = place(h, MachinesModule.LIQUEFIER, new BlockPos(2, 1, 2), Direction.NORTH);
         be.energy().generate(60_000);
