@@ -55,13 +55,16 @@ final class QaSeamlessDhScenario implements ShowcaseScenario {
 
     private static long started;
     private static long lastLog;
-    private static long lastCheck = Long.MIN_VALUE;
+    private static long lastCheck;
+    private static boolean checked;
+    private static boolean saidNoDh;
 
     private static void startWait() {
         Minecraft mc = Minecraft.getInstance();
         mc.options.renderDistance().set(12);
         started = mc.level == null ? 0 : mc.level.getGameTime();
         lastLog = started;
+        checked = false;
         ShowcaseDriver.holdLimitTicks = WAIT_TICKS;
         ShowcaseDriver.hold = QaSeamlessDhScenario::lodsReady;
         ShowcaseDriver.log("dh-wait: waiting for Distant Horizons to build LOD terrain around the pad (up to " + WAIT_TICKS + " ticks)");
@@ -73,12 +76,16 @@ final class QaSeamlessDhScenario implements ShowcaseScenario {
             return false;
         }
         long tick = mc.level.getGameTime();
-        if (tick - lastCheck < 20) {
+        if (checked && tick - lastCheck < 20) {
             return false; // one round of column queries a second
         }
+        checked = true;
         lastCheck = tick;
         if (!DhCompat.active()) {
-            ShowcaseDriver.log("dh-wait: no DH (or its rendering is off), not waiting");
+            if (!saidNoDh) {
+                saidNoDh = true;
+                ShowcaseDriver.log("dh-wait: no DH (or its rendering is off), not waiting");
+            }
             return true;
         }
         int found = 0, total = 0;

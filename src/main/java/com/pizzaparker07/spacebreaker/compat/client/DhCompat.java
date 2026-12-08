@@ -37,6 +37,7 @@ public final class DhCompat {
     private static boolean fogWarned;
     private static Method worldLoaded;
     private static Method singlePlayerLevel;
+    private static Method levelsNamed;
     private static Method columnData;
     private static boolean warned;
 
@@ -125,6 +126,11 @@ public final class DhCompat {
             Class<?> world = find("com.seibel.distanthorizons.api.interfaces.world.IDhApiWorldProxy");
             worldLoaded = world.getMethod("worldLoaded");
             singlePlayerLevel = world.getMethod("getSinglePlayerLevel");
+            try {
+                levelsNamed = world.getMethod("getAllLoadedLevelsWithDimensionNameLike", String.class);
+            } catch (NoSuchMethodException e) {
+                levelsNamed = null; // older DH: the single-player level only
+            }
             Class<?> repo = find("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataRepo");
             Class<?> level = find("com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper");
             Class<?> cache = find("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache");
@@ -179,19 +185,55 @@ public final class DhCompat {
         try {
             Object proxy = worldProxy.get(null);
             Object repo = terrainRepo.get(null);
-            if (proxy == null || repo == null || !(Boolean) worldLoaded.invoke(proxy)) {
+            if (proxy == null || repo == null) {
+                note("col-api", "lodUnder: DH's world proxy or terrain repository is not set yet");
                 return false;
             }
-            Object level = singlePlayerLevel.invoke(proxy);
-            if (level == null) {
+            if (!(Boolean) worldLoaded.invoke(proxy)) {
+                note("col-world", "lodUnder: DH says no world is loaded");
                 return false;
             }
-            Object result = columnData.invoke(repo, level, bx, bz, null);
-            if (!result.getClass().getField("success").getBoolean(result)) {
+            // the single-player level first, then every level DH has loaded for this dimension: in single player the
+            // one DH answers for may not be the one the client draws from
+            java.util.List<Object> levels = new java.util.ArrayList<>();
+            try {
+                Object sp = singlePlayerLevel.invoke(proxy);
+                if (sp != null) {
+                    levels.add(sp);
+                }
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                note("col-sp", "lodUnder: getSinglePlayerLevel threw " + e.getCause());
+            }
+            if (levelsNamed != null && mc.level != null) {
+                Object named = levelsNamed.invoke(proxy, mc.level.dimension().location().getPath());
+                if (named instanceof Iterable<?> it) {
+                    for (Object l : it) {
+                        if (l != null && !levels.contains(l)) {
+                            levels.add(l);
+                        }
+                    }
+                }
+            }
+            if (levels.isEmpty()) {
+                note("col-nolevel", "lodUnder: DH has no level wrapper for " + (mc.level == null ? "?" : mc.level.dimension().location()));
                 return false;
             }
-            Object points = result.getClass().getField("payload").get(result);
-            columnFound = points instanceof Object[] array && array.length > 0;
+            for (int i = 0; i < levels.size(); i++) {
+                Object level = levels.get(i);
+                Object result = columnData.invoke(repo, level, bx, bz, null);
+                boolean ok = result.getClass().getField("success").getBoolean(result);
+                Object points = result.getClass().getField("payload").get(result);
+                int n = points instanceof Object[] array ? array.length : -1;
+                if (ok && n > 0) {
+                    columnFound = true;
+                    note("col-ok-" + i, "lodUnder: LOD data found through level wrapper #" + i + " of " + levels.size()
+                            + " (" + level.getClass().getSimpleName() + ")");
+                    break;
+                }
+                note("col-miss-" + i + "-" + ok, "lodUnder: level wrapper #" + i + " of " + levels.size() + " ("
+                        + level.getClass().getSimpleName() + ") at " + bx + " " + bz + ": success " + ok + ", "
+                        + (n < 0 ? "no payload" : n + " points") + ", message '" + result.getClass().getField("message").get(result) + "'");
+            }
         } catch (ReflectiveOperationException | RuntimeException e) {
             warn(e);
         }
