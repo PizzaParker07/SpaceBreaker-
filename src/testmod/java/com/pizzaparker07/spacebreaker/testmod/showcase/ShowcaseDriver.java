@@ -75,6 +75,9 @@ public final class ShowcaseDriver {
     /** -PpromoFrom="forward,right,up,yaw,pitch": where the clip starts, relative to the shot's own view (to frame it). */
     private static final double[] PROMO_FROM = promoMove(System.getProperty("spacebreaker.promoFrom", "0,0,0,0,0"));
     private static final int PROMO_SETTLE = Integer.getInteger("spacebreaker.promoSettle", 8);
+    /** -PpromoFov=N: field of view during promo clips (a telephoto look makes a far planet large); 0 = unchanged. */
+    private static final int PROMO_FOV = Integer.getInteger("spacebreaker.promoFov", 0);
+    private static int promoSavedFov = -1;
     private static boolean promoActive;
     private static int promoFrame;
     private static double promoX, promoY, promoZ;
@@ -308,6 +311,10 @@ public final class ShowcaseDriver {
             promoPitch += (float) PROMO_FROM[4];
             promoFrame = -PROMO_SETTLE;
             promoActive = true;
+            if (PROMO_FOV > 0) {
+                promoSavedFov = mc.options.fov().get();
+                fov(PROMO_FOV);
+            }
             log("promo clip " + shot.name() + ": " + PROMO_FRAMES + " frames");
             return;
         }
@@ -391,6 +398,10 @@ public final class ShowcaseDriver {
         if (promoFrame >= PROMO_FRAMES) {
             log("promo clip " + shots.get(shotIndex).name() + " saved");
             promoActive = false;
+            if (promoSavedFov > 0) {
+                mc.options.fov().set(promoSavedFov);
+                promoSavedFov = -1;
+            }
             var server = mc.getSingleplayerServer();
             server.execute(() -> server.getPlayerList().getPlayers().get(0).setNoGravity(false));
             shotIndex++;
