@@ -537,20 +537,26 @@ def launch_facility():
     write('models/item/flame_trench.json', {'parent': b('flame_trench')})
 
     write('blockstates/service_tower.json', {'variants': {'': {'model': b('service_tower')}}})
+    # a steel truss: corner posts, girders at the floor, X bracing on every side and an open grating floor
+    full = [0, 0, 16, 16]
+    tower = []
+    for x0, z0 in ((0, 0), (14, 0), (0, 14), (14, 14)):
+        tower.append(el([x0, 0, z0], [x0 + 2, 16, z0 + 2], 'beam'))
+    for fr, to in (([2, 0, 0], [14, 2, 2]), ([2, 0, 14], [14, 2, 16]), ([0, 0, 2], [2, 2, 14]), ([14, 0, 2], [16, 2, 14])):
+        tower.append(el(fr, to, 'beam', uv={f: [0, 7, 16, 9] for f in ('north', 'south', 'east', 'west')}))
+    for fr, to, faces in (([2, 2, 1], [14, 16, 1], ('north', 'south')), ([2, 2, 15], [14, 16, 15], ('north', 'south')),
+                          ([1, 2, 2], [1, 16, 14], ('east', 'west')), ([15, 2, 2], [15, 16, 14], ('east', 'west'))):
+        tower.append(el(fr, to, 'brace', faces=faces, uv={f: full for f in faces}))
+    tower.append(el([2, 1.5, 2], [14, 1.5, 14], 'grate', faces=('up', 'down'), uv={'up': full, 'down': full}))
     write('models/block/service_tower.json', {
-        'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
-        'textures': {'side': b('service_tower'), 'top': b('service_tower_top'), 'particle': b('service_tower')},
-        'elements': [
-            el([0, 0, 0], [16, 16, 16], {'north': 'side', 'south': 'side', 'east': 'side', 'west': 'side', 'up': 'top', 'down': 'top'}),
-            # inner faces so the lattice reads from inside the tower too
-            el([0.01, 0, 0.01], [15.99, 16, 15.99], 'side', faces=('north', 'south', 'east', 'west'),
-               uv={f: [16, 0, 0, 16] for f in ('north', 'south', 'east', 'west')}),
-        ]})
+        'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout', 'ambientocclusion': False,
+        'textures': {'beam': b('tower_beam'), 'brace': b('tower_brace'), 'grate': b('tower_grate'), 'particle': b('tower_beam')},
+        'elements': tower})
     write('models/item/service_tower.json', {'parent': b('service_tower')})
 
     # crew access arm: hinge housing (block) + walkway (drawn by the block entity renderer)
     tex = {'steel': b('tower_steel'), 'orange': b('service_tower_top'), 'grate': b('crew_arm_walkway'),
-           'rail': b('crew_arm_rail'), 'particle': b('tower_steel')}
+           'rail': b('crew_arm_rail'), 'panel': b('crew_arm_panel'), 'particle': b('tower_steel')}
     housing = [
         el([2, 0, 10], [14, 2, 16], 'steel'),
         el([2, 2, 12], [6, 14, 16], 'orange'),
@@ -567,7 +573,15 @@ def launch_facility():
         el([3, 11, -12], [4, 12, 12], 'rail'), el([12, 11, -12], [13, 12, 12], 'rail'),   # hand rails
         el([3, 6, -12], [4, 7, 12], 'rail'), el([12, 6, -12], [13, 7, 12], 'rail'),
         el([4, 0, -11], [12, 1, 10], 'steel', faces=('down', 'north', 'south', 'east', 'west')),  # truss under the floor
+        # enclosed walkway: white side walls with a window band and a roof
+        el([3.5, 2, -11], [4, 11, 11], 'panel', faces=('east', 'west')), el([12, 2, -11], [12.5, 11, 11], 'panel', faces=('east', 'west')),
+        el([3, 12, -12], [13, 13, 12], 'rail'),
     ]
+    # the walkway reaches out of its block: give its long faces whole-texture UVs (automatic ones would run off the texture)
+    for e in walkway:
+        for f, face in e['faces'].items():
+            if f in ('up', 'down', 'east', 'west') and 'uv' not in face:
+                face['uv'] = [0, 0, 16, 16]
     write('models/block/crew_access_arm_walkway.json', {'parent': 'minecraft:block/block', 'textures': tex,
                                                         'ambientocclusion': False, 'elements': walkway})
     facing_states('crew_access_arm', b('crew_access_arm'), extra={'extended=true': b('crew_access_arm'), 'extended=false': b('crew_access_arm')})
@@ -586,7 +600,15 @@ def launch_facility():
         el([4, 5, -8], [13, 10, -6], {'north': 'front', 'south': 'steel', 'east': 'steel', 'west': 'steel', 'up': 'steel', 'down': 'steel'}),  # quick-disconnect plate
     ]
     write('models/block/fuel_umbilical.json', {'parent': 'minecraft:block/block', 'textures': utex, 'elements': umb})
-    facing_states('fuel_umbilical', b('fuel_umbilical'))
+    # let go at liftoff: the lines hang straight down from the housing, the coupling plate at their ends
+    released = umb[:2] + [
+        el([5, -9, 6], [8, 6, 9], 'hose'),
+        el([9, -9, 6], [12, 6, 9], 'hose'),
+        el([4, -11, 5], [13, -9, 10], {'north': 'front', 'south': 'steel', 'east': 'steel', 'west': 'steel', 'up': 'steel', 'down': 'front'}),
+    ]
+    write('models/block/fuel_umbilical_released.json', {'parent': 'minecraft:block/block', 'textures': utex, 'elements': released})
+    facing_states('fuel_umbilical', b('fuel_umbilical'),
+                  extra={'connected=true': b('fuel_umbilical'), 'connected=false': b('fuel_umbilical_released')})
     write('models/item/fuel_umbilical.json', {'parent': b('fuel_umbilical')})
 
     # launch control console
