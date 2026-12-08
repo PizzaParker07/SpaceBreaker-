@@ -855,12 +855,16 @@ def station_blocks():
                     {'from': [5, 9, 5], 'to': [11, 10, 11], 'faces': faces('#base')}]}
     write('models/block/warning_light.json', light_model('warning_light_lens', False))
     write('models/block/warning_light_on.json', light_model('warning_light_lens_on', True))
+    write('models/block/warning_light_red.json', light_model('warning_light_lens_red', False))
+    write('models/block/warning_light_red_on.json', light_model('warning_light_lens_red_on', True))
     frot = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'south': {'x': 90, 'y': 180}, 'west': {'x': 90, 'y': 270}, 'east': {'x': 90, 'y': 90}}
     variants = {}
     for f, r in frot.items():
         for lit in ('false', 'true'):
             for powered in ('false', 'true'):
-                variants[f'facing={f},lit={lit},powered={powered}'] = dict({'model': b('warning_light_on' if lit == 'true' else 'warning_light')}, **r)
+                for colour, suffix in (('amber', ''), ('red', '_red')):
+                    model = b('warning_light' + suffix + ('_on' if lit == 'true' else ''))
+                    variants[f'color={colour},facing={f},lit={lit},powered={powered}'] = dict({'model': model}, **r)
     write('blockstates/warning_light.json', {'variants': variants})
     write('models/item/warning_light.json', {'parent': b('warning_light_on')})
     write('models/block/landing_beacon.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
