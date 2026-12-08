@@ -107,34 +107,28 @@ def cover(frame, w, h):
 
 
 def card(w, h, title, subtitle):
-    """The overlay: a left panel fading out to the right, the wordmark, an accent bar, the title and one subtitle line."""
+    """The overlay: a left panel fading out to the right, the wordmark, an accent bar, the title and the subtitle."""
     overlay = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     px = overlay.load()
-    fade_end = int(w * 0.62)
+    # solid behind the text, then a soft fade: the subject belongs in the right half, never under the lettering
+    solid_end, fade_end = int(w * 0.40), int(w * 0.56)
     for x in range(fade_end):
-        t = x / fade_end
-        a = int(225 * (1 - t) ** 1.6)
+        t = 0.0 if x < solid_end else (x - solid_end) / (fade_end - solid_end)
+        a = int(232 * (1 - t * t * (3 - 2 * t)))
         for y in range(h):
             px[x, y] = PANEL + (a,)
     margin = round(h * 0.11)
     unit = max(1, round(h / 300 * 2))           # 2 px per font pixel at 300 px height
     title_scale = unit * 3
     # wrap the title to fit the panel: one or two lines
-    max_w = int(w * 0.52) - margin
-    words, lines, line = title.split(), [], ''
-    for word in words:
-        trial = (line + ' ' + word).strip()
-        if line and text_width(trial, title_scale) > max_w:
-            lines.append(line)
-            line = word
-        else:
-            line = trial
-    lines.append(line)
+    max_w = int(w * 0.40) - 2 * margin
+    lines = wrap(title, title_scale, max_w)
     while max(text_width(l, title_scale) for l in lines) > max_w and title_scale > unit:
         title_scale -= 1
     line_h = 9 * title_scale
     sub_scale = max(1, unit)
-    block_h = 7 * unit + 4 * unit + len(lines) * line_h + 3 * unit + 7 * sub_scale
+    sub_lines = wrap(subtitle, sub_scale, max_w + 2 * margin - 3 * unit) if subtitle else []
+    block_h = 7 * unit + 4 * unit + len(lines) * line_h + 3 * unit + len(sub_lines) * 9 * sub_scale
     top = (h - block_h) // 2
     draw_text(overlay, margin + 3 * unit, top, 'SPACEBREAKER', unit, ACCENT, shadow=False)
     y = top + 7 * unit + 4 * unit
@@ -144,8 +138,24 @@ def card(w, h, title, subtitle):
         draw_text(overlay, margin + 3 * unit, y, l, title_scale, TITLE)
         y += line_h
     y += 3 * unit
-    draw_text(overlay, margin + 3 * unit, y, subtitle, sub_scale, SUBTITLE)
+    for l in sub_lines:
+        draw_text(overlay, margin + 3 * unit, y, l, sub_scale, SUBTITLE)
+        y += 9 * sub_scale
     return overlay
+
+
+def wrap(text, scale, max_w):
+    """Greedy word wrap for the pixel font."""
+    lines, line = [], ''
+    for word in text.split():
+        trial = (line + ' ' + word).strip()
+        if line and text_width(trial, scale) > max_w:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    lines.append(line)
+    return lines
 
 
 def pick(files, select):
