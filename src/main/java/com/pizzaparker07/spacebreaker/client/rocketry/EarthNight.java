@@ -112,6 +112,13 @@ final class EarthNight {
                     double lon = (i + 0.2 + 0.6 * hash(j, i)) / LON * Mth.TWO_PI - Math.PI;
                     double la = ((j + 0.2 + 0.6 * hash(i + 7, j + 3)) / LAT - 0.5) * Math.PI;
                     out.add(dir(lon, la));
+                    // a town is seldom alone: a few smaller lights round it, so the land shows clusters, not scattered stars
+                    int around = (int) (hash(i + 11, j + 5) * (coast ? 4 : 3));
+                    for (int k = 0; k < around; k++) {
+                        double off = 0.35 + 0.5 * hash(i * 3 + k, j * 7 + k);
+                        double ang = Mth.TWO_PI * hash(j * 5 + k, i * 13 + k);
+                        out.add(dir(lon + Math.cos(ang) * off / LON * Mth.TWO_PI, la + Math.sin(ang) * off / LAT * Math.PI));
+                    }
                 }
             }
         }
