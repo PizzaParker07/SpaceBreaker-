@@ -526,7 +526,19 @@ def el(fr, to, tex, faces=ALL_FACES, uv=None, rot=None, light=None, shade=True):
 
 def launch_facility():
     # pad plating and trench grate: plain cubes
-    write('blockstates/launch_pad.json', {'variants': {'': {'model': b('launch_pad')}}})
+    # concrete slabs that vary: plain (turned four ways), sooty, cracked, burnt, an anchor plate
+    pad_variants = []
+    for v, weight in ((0, 8), (1, 3), (2, 2), (3, 1), (4, 1)):
+        name = 'launch_pad' if v == 0 else f'launch_pad_{v}'
+        if v:
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
+                'top': b(f'launch_pad_top_{v}'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
+        for rot in (0, 90, 180, 270):
+            entry = {'model': b(name), 'weight': weight}
+            if rot:
+                entry['y'] = rot
+            pad_variants.append(entry)
+    write('blockstates/launch_pad.json', {'variants': {'': pad_variants}})
     write('models/block/launch_pad.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
         'top': b('launch_pad_top'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
     write('models/item/launch_pad.json', {'parent': b('launch_pad')})

@@ -24,7 +24,7 @@ import org.joml.Matrix4f;
  * full bright, no depth write), late under a shader pack.
  */
 public class FloodlightBeamRenderer implements BlockEntityRenderer<FloodlightBlockEntity> {
-    private static final ResourceLocation BEAM = ResourceLocation.withDefaultNamespace("textures/entity/beacon_beam.png");
+    private static final ResourceLocation BEAM = com.pizzaparker07.spacebreaker.Spacebreaker.id("textures/entity/floodlight_beam.png");
     private static final int VIEW = 96;
     private static final float LENGTH = 11F;
     private static final int SIDES = 16;
@@ -40,7 +40,7 @@ public class FloodlightBeamRenderer implements BlockEntityRenderer<FloodlightBlo
             return;
         }
         // brightest against a dark sky: nothing by day, full at night
-        float dusk = Mth.clamp((0.95F - level.getSkyDarken(partialTick)) / 0.6F, 0F, 1F);
+        float dusk = Mth.clamp((0.75F - level.getSkyDarken(partialTick)) / 0.45F, 0F, 1F);
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double d = cam.distanceTo(Vec3.atCenterOf(be.getBlockPos()));
         float near = Mth.clamp((float) (VIEW - d) / 32F, 0F, 1F);
@@ -53,17 +53,27 @@ public class FloodlightBeamRenderer implements BlockEntityRenderer<FloodlightBlo
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(facing.getRotation());
         pose.translate(0, 6 / 16F - 0.5, 0);
-        int alpha = (int) (a * 34);
+        int alpha = (int) (a * 64);
         com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers, (p, b) -> {
             VertexConsumer vc = b.getBuffer(RenderType.beaconBeam(BEAM, true));
             Matrix4f m = p.last().pose();
             float r0 = 0.36F, r1 = 2.6F;
+            // the camera in the beam's frame, to soften the strips seen edge-on (the cone's silhouette)
+            org.joml.Matrix4f inv = new org.joml.Matrix4f(m).invert();
+            org.joml.Vector3f eye = inv.transformPosition(new org.joml.Vector3f(0, 0, 0));
             for (int i = 0; i < SIDES; i++) {
-                float a0 = i * Mth.TWO_PI / SIDES, a1 = (i + 1) * Mth.TWO_PI / SIDES;
+                float a0 = i * Mth.TWO_PI / SIDES, a1 = (i + 1) * Mth.TWO_PI / SIDES, am = (a0 + a1) / 2;
                 float c0 = Mth.cos(a0), s0 = Mth.sin(a0), c1 = Mth.cos(a1), s1 = Mth.sin(a1);
-                // both windings: the beacon beam type culls back faces
-                quad(vc, m, c0 * r0, s0 * r0, c1 * r0, s1 * r0, c1 * r1, s1 * r1, c0 * r1, s0 * r1, alpha);
-                quad(vc, m, c0 * r1, s0 * r1, c1 * r1, s1 * r1, c1 * r0, s1 * r0, c0 * r0, s0 * r0, -alpha);
+                org.joml.Vector3f mid = new org.joml.Vector3f(Mth.cos(am) * (r0 + r1) / 2, LENGTH / 2, Mth.sin(am) * (r0 + r1) / 2);
+                org.joml.Vector3f view = new org.joml.Vector3f(eye).sub(mid).normalize();
+                float seen = Math.abs(view.x * Mth.cos(am) + view.z * Mth.sin(am));
+                int fa = (int) (alpha * seen * seen);
+                if (fa <= 0) {
+                    continue;
+                }
+                // both windings: the beam render type culls back faces
+                quad(vc, m, c0 * r0, s0 * r0, c1 * r0, s1 * r0, c1 * r1, s1 * r1, c0 * r1, s0 * r1, fa);
+                quad(vc, m, c0 * r1, s0 * r1, c1 * r1, s1 * r1, c1 * r0, s1 * r0, c0 * r0, s0 * r0, -fa);
             }
         });
         pose.popPose();
