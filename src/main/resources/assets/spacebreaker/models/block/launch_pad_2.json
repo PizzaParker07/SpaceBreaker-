@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "spacebreaker:block/launch_pad_top_2",
+    "side": "spacebreaker:block/launch_pad_side",
+    "bottom": "spacebreaker:block/launch_pad_side"
+  }
+}

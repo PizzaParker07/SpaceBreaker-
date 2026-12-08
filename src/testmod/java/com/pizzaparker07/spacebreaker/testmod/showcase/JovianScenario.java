@@ -143,6 +143,13 @@ final class JovianScenario extends OuterShowcase {
             LakeFeature.Lake l = LakeFeature.lake(t, lakes, g[0], g[1]);
             if (l != null && l.radius() > 16) {
                 look(level, "04_lava_lake", l.x() + l.radius() * 1.5, l.z() + l.radius() * 0.8, 6, l.x(), l.z(), at(0.12), 200, MoonScenario::farView);
+                // low over the shore, by day and by night (the crust, its glowing cracks and the bright moat), and from above
+                double lx = l.x() + l.radius() * 1.12;
+                double lz = l.z() + l.radius() * 0.35;
+                look(level, "04b_lava_lake_low_day", lx, lz, 2.5, l.x(), l.z(), at(0.12), 200, MoonScenario::farView);
+                look(level, "04c_lava_lake_low_night", lx, lz, 2.5, l.x(), l.z(), at(0.75), 200, MoonScenario::farView);
+                look(level, "04d_lava_lake_above", l.x() + l.radius() * 0.9, l.z() + l.radius() * 0.5, 34, l.x(), l.z(), at(0.12), 200,
+                        MoonScenario::farView);
                 break;
             }
         }

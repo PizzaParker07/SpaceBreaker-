@@ -34,16 +34,23 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
     public static final MapCodec<WarningLightBlock> CODEC = simpleCodec(WarningLightBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    /** Amber: the rotating pad beacon. Red: an aircraft obstruction light, slowly blinking through the night. */
+    /**
+     * Amber: the rotating pad beacon. Red: an obstruction light, slowly blinking through the night (and always in
+     * space, where there is no night to wait for). Green: a steady position light (a station's starboard side).
+     */
     public static final net.minecraft.world.level.block.state.properties.EnumProperty<Colour> COLOR =
             net.minecraft.world.level.block.state.properties.EnumProperty.create("color", Colour.class);
 
     public enum Colour implements net.minecraft.util.StringRepresentable {
-        AMBER, RED;
+        AMBER, RED, GREEN;
 
         @Override
         public String getSerializedName() {
-            return this == AMBER ? "amber" : "red";
+            return switch (this) {
+                case AMBER -> "amber";
+                case RED -> "red";
+                case GREEN -> "green";
+            };
         }
     }
     /** How far the light watches for rockets, blocks. */
@@ -60,7 +67,7 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
             Direction.EAST, Block.box(0, 3, 3, 10, 13, 13));
 
     public WarningLightBlock(Properties properties) {
-        super(properties.lightLevel(s -> s.getValue(LIT) ? (s.getValue(COLOR) == Colour.RED ? 8 : 13) : 0));
+        super(properties.lightLevel(s -> s.getValue(LIT) ? (s.getValue(COLOR) == Colour.AMBER ? 13 : 8) : 0));
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.UP).setValue(LIT, false).setValue(POWERED, false)
                 .setValue(COLOR, Colour.AMBER));
     }
@@ -125,12 +132,16 @@ public class WarningLightBlock extends DirectionalBlock implements net.minecraft
         level.scheduleTick(pos, this, CHECK_TICKS);
     }
 
-    /** Amber lights up for a busy rocket nearby, red through the night. */
+    /** Amber lights up for a busy rocket nearby, red through the night, green always. */
     private static boolean shouldLight(BlockState state, Level level, BlockPos pos) {
-        return state.getValue(COLOR) == Colour.RED ? level.isNight() : rocketBusy(level, pos);
+        return switch (state.getValue(COLOR)) {
+            case RED -> level.isNight() || level.dimensionType().hasFixedTime();
+            case GREEN -> true;
+            case AMBER -> rocketBusy(level, pos);
+        };
     }
 
-    /** An empty hand switches the light between the amber pad beacon and the red obstruction light. */
+    /** An empty hand steps the light through its colours: amber beacon, red obstruction light, green position light. */
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                                    net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {

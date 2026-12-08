@@ -24,7 +24,21 @@ import java.util.List;
 /** One screen for every machine, drawn from its {@link MachineLayout} with the shared vanilla-style widget sheet. */
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     private static final ResourceLocation TEX = Spacebreaker.id("textures/gui/machine.png");
-    private static final NumberFormat NUM = NumberFormat.getIntegerInstance();
+    private static String numLanguage;
+    private static NumberFormat numFormat = NumberFormat.getIntegerInstance(java.util.Locale.ROOT);
+
+    /**
+     * An integer with the selected game language's digit grouping ("16,000" in English, "16.000" in Turkish), not
+     * the computer's default locale.
+     */
+    static String num(long value) {
+        String lang = Minecraft.getInstance().getLanguageManager().getSelected();
+        if (!lang.equals(numLanguage)) {
+            numLanguage = lang;
+            numFormat = NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag(lang.replace('_', '-')));
+        }
+        return numFormat.format(value);
+    }
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -224,7 +238,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         ContainerData d = menu.data;
         if (l.hasEnergy() && mx >= l.energyX && mx < l.energyX + 14 && my >= l.energyY && my < l.energyY + 54) {
             g.renderTooltip(font, Component.translatable("gui.spacebreaker.energy",
-                    NUM.format(MachineBlockEntity.combine(d, 2)), NUM.format(MachineBlockEntity.combine(d, 4))), mouseX, mouseY);
+                    num(MachineBlockEntity.combine(d, 2)), num(MachineBlockEntity.combine(d, 4))), mouseX, mouseY);
         }
         for (int t = 0; t < l.tanks.size(); t++) {
             MachineLayout.TankPos p = l.tanks.get(t);
@@ -232,8 +246,8 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
                 FluidStack f = MachineBlockEntity.fluid(d, t);
                 int cap = menu.machine.tank(t).getCapacity();
                 Component line = f.isEmpty()
-                        ? Component.translatable("gui.spacebreaker.tank_empty", NUM.format(cap))
-                        : Component.translatable("gui.spacebreaker.tank", f.getHoverName(), NUM.format(f.getAmount()), NUM.format(cap));
+                        ? Component.translatable("gui.spacebreaker.tank_empty", num(cap))
+                        : Component.translatable("gui.spacebreaker.tank", f.getHoverName(), num(f.getAmount()), num(cap));
                 g.renderComponentTooltip(font, List.of(line.copy().withStyle(ChatFormatting.WHITE)), mouseX, mouseY);
             }
         }

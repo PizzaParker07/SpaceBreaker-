@@ -66,6 +66,64 @@ public final class IndustryMultiblockTests {
         h.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void electrolysisPlantFollowsItsJsonEveryFacing(GameTestHelper h) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            check(h, MachinesModule.ELECTROLYSIS_PLANT.block().get(), d);
+            for (int x = 0; x < 7; x++) {
+                for (int y = 1; y < 5; y++) {
+                    for (int z = 0; z < 7; z++) {
+                        h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                    }
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    /**
+     * The plant splits water four times as fast as an electrolyzer for the same energy per millibucket, and only
+     * once all its parts stand: incomplete, it reports so and does nothing.
+     */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void electrolysisPlantRunsFourStacks(GameTestHelper h) {
+        var plantBlock = MachinesModule.ELECTROLYSIS_PLANT.block().get();
+        BlockPos pp = new BlockPos(1, 1, 1), ep = new BlockPos(5, 1, 1);
+        BlockState ps = plantBlock.defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH);
+        h.setBlock(pp, ps);
+        h.setBlock(ep, MachinesModule.ELECTROLYZER.block().get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        var plant = (com.pizzaparker07.spacebreaker.content.machines.base.MachineBlockEntity) h.getBlockEntity(pp);
+        var single = (com.pizzaparker07.spacebreaker.content.machines.base.MachineBlockEntity) h.getBlockEntity(ep);
+        for (var be : new com.pizzaparker07.spacebreaker.content.machines.base.MachineBlockEntity[]{plant, single}) {
+            be.energy().generate(120_000);
+            be.tank(0).fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 8_000),
+                    net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        }
+        int[] e0 = new int[2];
+        h.runAfterDelay(5, () -> {
+            h.assertTrue(plant.status() == 6 && plant.tank(1).isEmpty(), "unbuilt plant waits, status " + plant.status());
+            plantBlock.build(h.getLevel(), h.absolutePos(pp), h.getBlockState(pp));
+            plant.energy().setStored(120_000);
+            single.energy().setStored(40_000);
+            e0[0] = plant.energy().getEnergyStored();
+            e0[1] = single.energy().getEnergyStored();
+            single.tank(1).setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+            single.tank(2).setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+            single.tank(0).setFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 8_000));
+        });
+        h.runAfterDelay(6 + 80, () -> {
+            int h2Plant = plant.tank(1).getFluidAmount(), h2Single = single.tank(1).getFluidAmount();
+            h.assertTrue(h2Single > 0 && h2Plant >= h2Single * 3, "plant H2 " + h2Plant + " vs electrolyzer " + h2Single);
+            // same energy per millibucket of water split
+            double plantPerMb = (e0[0] - plant.energy().getEnergyStored()) / (double) (8_000 - plant.tank(0).getFluidAmount() + 1e-9);
+            double singlePerMb = (e0[1] - single.energy().getEnergyStored()) / (double) (8_000 - single.tank(0).getFluidAmount() + 1e-9);
+            // in-progress batches are paid for but not yet drained, so compare loosely
+            h.assertTrue(Math.abs(plantPerMb - singlePerMb) / singlePerMb < 0.35,
+                    "FE per mB of water: plant " + plantPerMb + ", electrolyzer " + singlePerMb);
+            h.succeed();
+        });
+    }
+
     private IndustryMultiblockTests() {
     }
 }

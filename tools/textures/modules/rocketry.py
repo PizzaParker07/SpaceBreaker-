@@ -1595,24 +1595,40 @@ def block_noise(seed, r, lo, hi, passes=2, grain=0.25):
     return cv
 
 
-def launch_pad_top():
-    """Heat-resistant concrete slab with an embedded steel plate cross and bolt heads."""
-    cv = block_noise(201, CONCRETE, 1, 4)
+def launch_pad_top(variant=0):
+    """Heat-resistant concrete slab: a sawn joint along two edges only (so the joints run in long lines, not a tile
+    grid), a few aggregate specks; variants add soot, a hairline crack, a burnt patch or a bolted anchor plate."""
+    seed = 201 + variant * 17
+    cv = block_noise(seed, CONCRETE, 2, 4, passes=2, grain=0.2)
+    rng = random.Random(seed + 1)
     for i in range(16):
-        cv[i, 0] = CONCRETE[5]
-        cv[0, i] = CONCRETE[5]
-        cv[i, 15] = CONCRETE[0]
-        cv[15, i] = CONCRETE[0]
-    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
-        cv[x, y] = STEEL[6]
-        cv[x + 1, y + 1] = STEEL[2]
-        cv[x + 1, y] = STEEL[4]
-        cv[x, y + 1] = STEEL[4]
-    # faint soot
-    rng = random.Random(202)
-    for _ in range(10):
-        x, y = rng.randrange(1, 15), rng.randrange(1, 15)
-        cv[x, y] = CONCRETE[0]
+        cv[i, 0] = CONCRETE[1]                     # joint
+        cv[i, 1] = CONCRETE[4] if i % 5 else CONCRETE[3]   # its chamfer catching the light
+        cv[0, i] = CONCRETE[1]
+    for _ in range(5):
+        cv[rng.randrange(2, 15), rng.randrange(2, 15)] = CONCRETE[5]
+    if variant == 1:                               # soot from the last launch
+        for _ in range(22):
+            x, y = rng.randrange(1, 16), rng.randrange(2, 16)
+            cv[x, y] = SCORCH[1] if rng.random() < 0.4 else CONCRETE[1]
+    elif variant == 2:                             # a hairline crack wandering across
+        x = rng.randrange(4, 12)
+        for y in range(2, 16):
+            cv[x, y] = CONCRETE[0]
+            x = max(1, min(15, x + rng.choice((-1, 0, 0, 1))))
+    elif variant == 3:                             # a burnt, glassy patch
+        cx, cy = rng.uniform(5, 11), rng.uniform(5, 11)
+        for y in range(2, 16):
+            for x in range(1, 16):
+                d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+                if d < 3.2 + rng.uniform(-0.6, 0.6):
+                    cv[x, y] = SCORCH[2] if d < 1.8 else CONCRETE[1]
+    elif variant == 4:                             # an anchor plate with four bolts
+        for y in range(5, 11):
+            for x in range(5, 11):
+                cv[x, y] = STEEL[3] if 5 < x < 10 and 5 < y < 10 else STEEL[5]
+        for x, y in ((6, 6), (9, 6), (6, 9), (9, 9)):
+            cv[x, y] = STEEL[1]
     return cv
 
 
@@ -2215,6 +2231,27 @@ def rocket_plume_nuclear():
     return cv
 
 
+def pad_scorch():
+    """The heat stain round a launch mount (seen from above, 32x32): soot darkest near the trench, fading out in
+    ragged tongues along the four directions the flame is thrown, translucent at the edge."""
+    rng = random.Random(611)
+    n = clustered(32, 32, 612, passes=2)
+    cv = Canvas(32, 32)
+    for y in range(32):
+        for x in range(32):
+            dx, dy = (x + 0.5 - 16) / 16, (y + 0.5 - 16) / 16
+            d = (dx * dx + dy * dy) ** 0.5
+            # reaches further along the axes, where the trench throws the flame
+            reach = 0.62 + 0.3 * max(abs(dx), abs(dy)) / max(1e-3, d) ** 0 * (1 - min(abs(dx), abs(dy)) / max(1e-3, max(abs(dx), abs(dy))))
+            t = d / reach + (n[y][x] - 0.5) * 0.35
+            if t >= 1:
+                continue
+            a = int(200 * (1 - t) ** 1.4)
+            c = SCORCH[0] if t < 0.45 else (SCORCH[1] if t < 0.75 else SCORCH[2])
+            cv[x, y] = (c[0], c[1], c[2], a)
+    return cv
+
+
 def pad_mount():
     """Painted steel of the launch mount: light grey with a lit edge, a shaded edge and a weld line."""
     cv = Canvas()
@@ -2525,6 +2562,26 @@ def station_hull(seed=301):
         cv[9, i] = HULL[5]
     for x, y in ((2, 2), (13, 2), (2, 13), (13, 13), (8, 2), (8, 13), (2, 8), (13, 8)):
         cv[x, y] = HULL[0]
+    return cv
+
+
+def station_wall():
+    """Inside face of a module: a light panel with a recessed handhold and a grey cable run along the bottom."""
+    cv = block_noise(311, HULL, 3, 5, passes=1, grain=0.1)
+    for i in range(16):
+        cv[i, 0] = HULL[5]
+        cv[0, i] = HULL[5]
+        cv[i, 15] = HULL[2]
+        cv[15, i] = HULL[2]
+    for x in range(5, 11):                                  # handhold: a dark slot with a lit lip
+        cv[x, 6] = HULL[0]
+        cv[x, 7] = HULL[1]
+        cv[x, 5] = HULL[5]
+    for x in range(1, 15):                                  # cable run in a grey channel
+        cv[x, 12] = TITAN[1]
+        cv[x, 13] = TITAN[3] if x % 4 else TITAN[2]
+    for x, y in ((2, 2), (13, 2)):
+        cv[x, y] = HULL[1]
     return cv
 
 
@@ -2853,11 +2910,14 @@ def warning_light_lens(phase=None):
     return cv
 
 
+GREEN_LENS = ramp('#082a10', '#0d4219', '#166628', '#21923a', '#3cc458', '#86eb94', '#d4fbd8')
 RED_LENS = ramp('#3a0806', '#5e0d0a', '#8c1610', '#c4231a', '#ee3b2c', '#ff7a66', '#ffd0c4')
 
 
-def warning_light_lens_red(on=None):
-    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks)."""
+def warning_light_lens_red(on=None, lens=None):
+    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks).
+    With another lens ramp, the same dome in that colour (the green position light)."""
+    RED_LENS = lens or globals()['RED_LENS']
     cv = Canvas()
     for y in range(16):
         for x in range(16):
@@ -3133,8 +3193,11 @@ def habitat_kit_icon():
 def export_facility(save):
     blk = (100, 30, 0, None)
     save(limit_colours(launch_pad_top()), 'block', 'launch_pad_top', blk)
+    for v in range(1, 5):
+        save(limit_colours(launch_pad_top(v), 8), 'block', f'launch_pad_top_{v}', blk)
     save(limit_colours(station_hull()), 'block', 'station_hull', (180, 30, 0, None))
     save(limit_colours(station_hull_rail(), 8), 'block', 'station_hull_rail', (180, 30, 0, None))
+    save(limit_colours(station_wall(), 8), 'block', 'station_wall', (170, 30, 0, None))
     save(limit_colours(station_hull_foil(), 8), 'block', 'station_hull_foil', (180, 30, 0, None))
     save(limit_colours(station_hull_vent(), 8), 'block', 'station_hull_vent', (180, 30, 0, None))
     save(station_window(), 'block', 'station_window', (200, 20, 0, None))
@@ -3188,6 +3251,8 @@ def export_facility(save):
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
     save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(None, GREEN_LENS)), 'block', 'warning_light_lens_green', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, None))
     # red, lit: a slow blink (one second on, one off), the bright frame glowing
     blink = Canvas(16, 32)
     for f, on in enumerate((True, False)):
@@ -3235,6 +3300,8 @@ def export_facility(save):
     save(moon_map(), 'environment', 'orbit_moon')
     save(disc(earth_map, 2048, 1024, limb=(110, 170, 240, 120)), 'environment', 'orbit_earth_disc')
     save(disc(moon_map, 512, 256), 'environment', 'orbit_moon_disc')
+    save(Canvas(16, 16, (255, 255, 255, 255)), 'entity', 'floodlight_beam')
+    save(pad_scorch(), 'entity', 'pad_scorch')
     save(pad_mount(), 'entity', 'pad_mount')
     save(pad_marking(), 'entity', 'pad_marking')
     save(rocket_plume(), 'entity', 'rocket_plume')

@@ -8,7 +8,7 @@ dosyasındaki adlardır; rehber düz metinde de onları kullanır. Yeni metin ya
 | Türkçe | English | Not |
 |---|---|---|
 | saha rehberi | field guide | Görev Tableti (Mission Tablet) içindeki kitap |
-| Görev Tableti | Mission Tablet | Eşya (eski adı Saha Rehberi); sayfaları: Saha rehberi, Teknoloji, Görevler, Gezegenler |
+| Görev Tableti | Mission Tablet | Eşya (eski adı Saha Rehberi); uygulamaları: Saha rehberi, Teknoloji, Görevler, Dünyalar, Harita |
 | bölüm / konu | chapter / topic | İçindekilerde konu → bölüm |
 | harabe | ruin | "zindan" kullanılmaz |
 | teknoloji | technology | |
