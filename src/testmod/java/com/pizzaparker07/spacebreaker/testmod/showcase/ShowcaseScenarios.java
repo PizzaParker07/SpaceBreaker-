@@ -115,6 +115,7 @@ public final class ShowcaseScenarios {
         ALL.put("qa_low_gravity", new QaLowGravityScenario());
         ALL.put("qa_crew_hidden", new QaCrewHiddenScenario());
         ALL.put("qa_seamless", new QaSeamlessScenario(new RocketryScenario()));
+        ALL.put("qa_seamless_dh", new QaSeamlessDhScenario(new QaSeamlessScenario(new RocketryScenario())));
         ALL.put("qa_station_play", new QaStationPlayScenario());
     }
 

@@ -16,7 +16,9 @@ import net.minecraft.util.Mth;
  */
 public class EngineSound extends AbstractTickableSoundInstance {
     public enum Kind {
-        ENGINE, REENTRY
+        ENGINE, REENTRY,
+        /** The air tearing past during the climb's max Q (the entry roar, low and quieter). */
+        BUFFET
     }
 
     private final RocketEntity rocket;
@@ -38,7 +40,12 @@ public class EngineSound extends AbstractTickableSoundInstance {
 
     /** Whether this sound should be playing for the rocket right now. */
     public static boolean wanted(RocketEntity rocket, Kind kind) {
-        return kind == Kind.ENGINE ? rocket.burning() : rocket.state() == FlightState.REENTRY;
+        return switch (kind) {
+            case ENGINE -> rocket.burning();
+            case REENTRY -> rocket.state() == FlightState.REENTRY;
+            case BUFFET -> rocket.state() == FlightState.ASCENT && rocket.location().atmosphere() && !rocket.location().orbit()
+                    && rocket.ascentProgress() < 0.6F;
+        };
     }
 
     @Override
@@ -69,6 +76,9 @@ public class EngineSound extends AbstractTickableSoundInstance {
             int s = Math.min(rocket.activeStage(), l.stages().size() - 1);
             double kn = s >= 0 ? l.stages().get(s).thrustKn() : 0;
             pitch = (float) Mth.clamp(1.15 - kn / 4000.0, 0.7, 1.15);
+        } else if (kind == Kind.BUFFET) {
+            target = RocketCamera.maxQ(rocket.ascentProgress()) * (riding ? 0.55F : 0.8F) * (rocket.burning() ? 1F : 0.4F);
+            pitch = 0.7F;
         } else {
             float t = rocket.timer();
             target = Mth.clamp(t / 30F, 0, 1) * Mth.clamp((170 - t) / 50F, 0, 1) * (riding ? 1.0F : 1.4F);
