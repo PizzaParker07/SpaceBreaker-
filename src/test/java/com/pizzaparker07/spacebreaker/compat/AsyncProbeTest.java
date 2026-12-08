@@ -84,6 +84,20 @@ class AsyncProbeTest {
         assertEquals("test-probe-reset", thread[0], "clean-up runs on the probe's own thread");
     }
 
+    @Test
+    void aStuckProbeStillCleansUpOnAnotherThread() throws InterruptedException {
+        AsyncProbe probe = new AsyncProbe("test-probe-stuck-reset", 1000 * MS, 100 * MS, s -> { });
+        CompletableFuture<Boolean> never = new CompletableFuture<>();
+        probe.get(AsyncProbe.key(0, 0), never::join);
+        sleep(200);
+        probe.get(AsyncProbe.key(0, 0), never::join);
+        assertTrue(probe.stuck());
+        CountDownLatch cleaned = new CountDownLatch(1);
+        probe.reset(cleaned::countDown);
+        assertTrue(cleaned.await(1, TimeUnit.SECONDS), "clean-up must not wait behind the parked query");
+        never.complete(false);
+    }
+
     private static void waitIdle(AsyncProbe probe) {
         for (int i = 0; i < 200 && probe.busy(); i++) {
             sleep(5);

@@ -189,6 +189,11 @@ public final class DhCompat {
         }
         int bx = Mth.floor(x), bz = Mth.floor(z);
         String dimension = mc.level.dimension().location().getPath();
+        if (PROBE.stuck()) {
+            // DH's data store never answered (its query waits on a file-handler task that does not run in single
+            // player): fall back to what DH draws, LOD terrain on a few percent of the screen at least
+            return LodDepth.coverage() > 0.03F;
+        }
         // never on this thread: DH waits on a future inside the query, which froze the game on the render thread
         return PROBE.get(AsyncProbe.key(bx >> 4, bz >> 4), () -> queryColumn(bx, bz, dimension));
     }
@@ -352,6 +357,11 @@ public final class DhCompat {
                 warn(e);
             }
         }
+    }
+
+    /** Share of the screen where DH drew LOD terrain lately (0..1), from its depth texture; 0 without DH. */
+    public static float lodOnScreen() {
+        return active() ? LodDepth.coverage() : 0F;
     }
 
     /** Once a client tick: keeps the automatic parts (fog in airless worlds) up to date while nothing else asks. */

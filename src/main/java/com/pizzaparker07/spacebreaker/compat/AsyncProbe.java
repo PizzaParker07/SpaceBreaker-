@@ -22,6 +22,7 @@ public final class AsyncProbe {
     }
 
     private final ExecutorService worker;
+    private final String workerName;
     private final long freshNanos;
     private final long stuckNanos;
     private final Consumer<String> onStuck;
@@ -34,6 +35,7 @@ public final class AsyncProbe {
         this.freshNanos = freshNanos;
         this.stuckNanos = stuckNanos;
         this.onStuck = onStuck;
+        this.workerName = threadName;
         this.worker = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, threadName);
             t.setDaemon(true);
@@ -84,17 +86,26 @@ public final class AsyncProbe {
 
     /**
      * Forgets every answer (another world) and runs {@code onWorker} on the worker thread after whatever is in flight,
-     * for clean-up that belongs there (closing a cache the queries use). A stuck probe stays stuck.
+     * for clean-up that belongs there (closing a cache the queries use); on a stuck probe it runs on a thread of its own.
+     * A stuck probe stays stuck.
      */
     public void reset(Runnable onWorker) {
         generation++;
         answers.clear();
-        if (onWorker != null && !stuck) {
-            try {
-                worker.execute(onWorker);
-            } catch (java.util.concurrent.RejectedExecutionException ignored) {
-                // shut down
-            }
+        if (onWorker == null) {
+            return;
+        }
+        if (stuck) {
+            // the worker is parked for good: clean up on a thread of its own instead of queueing behind it
+            Thread t = new Thread(onWorker, workerName + " clean-up");
+            t.setDaemon(true);
+            t.start();
+            return;
+        }
+        try {
+            worker.execute(onWorker);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // shut down
         }
     }
 
