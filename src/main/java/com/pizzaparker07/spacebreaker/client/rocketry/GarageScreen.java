@@ -581,7 +581,7 @@ public class GarageScreen extends Screen {
 
     private static void click() {
         Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.4F, 0.35F));
+                com.pizzaparker07.spacebreaker.content.audio.SbSounds.UI_GARAGE_SELECT.get(), 1.0F, 0.6F));
     }
 
     @Override

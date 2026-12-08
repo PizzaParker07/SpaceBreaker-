@@ -566,5 +566,40 @@
         "stream": false
       }
     ]
+  },
+  "shipyard.part_seat": {
+    "subtitle": "subtitles.spacebreaker.shipyard.part_seat",
+    "sounds": [
+      {
+        "name": "spacebreaker:shipyard/part_seat",
+        "stream": false
+      }
+    ]
+  },
+  "shipyard.assembled": {
+    "subtitle": "subtitles.spacebreaker.shipyard.assembled",
+    "sounds": [
+      {
+        "name": "spacebreaker:shipyard/assembled",
+        "stream": false
+      }
+    ]
+  },
+  "shipyard.hologram_loop": {
+    "subtitle": "subtitles.spacebreaker.shipyard.hologram",
+    "sounds": [
+      {
+        "name": "spacebreaker:shipyard/hologram_loop",
+        "stream": false
+      }
+    ]
+  },
+  "ui.garage_select": {
+    "sounds": [
+      {
+        "name": "spacebreaker:ui/garage_select",
+        "stream": false
+      }
+    ]
   }
 }
