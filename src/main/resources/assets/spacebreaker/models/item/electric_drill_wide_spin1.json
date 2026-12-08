@@ -357,6 +357,78 @@
     {
       "from": [
         7.5,
+        12,
+        11
+      ],
+      "to": [
+        8.5,
+        12.3,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tex",
+          "uv": [
+            8,
+            12,
+            9,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#tex",
+          "uv": [
+            8,
+            12,
+            9,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#tex",
+          "uv": [
+            8,
+            12,
+            9,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#tex",
+          "uv": [
+            8,
+            12,
+            9,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#tex",
+          "uv": [
+            8,
+            12,
+            9,
+            13
+          ]
+        },
+        "down": {
+          "texture": "#tex",
+          "uv": [
+            8,
+            12,
+            9,
+            13
+          ]
+        }
+      },
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    },
+    {
+      "from": [
+        7.5,
         9.5,
         -3
       ],
