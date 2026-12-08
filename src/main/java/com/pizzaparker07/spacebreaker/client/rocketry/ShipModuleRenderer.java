@@ -141,6 +141,13 @@ public final class ShipModuleRenderer {
     private static ResourceLocation painted;
     /** Above 0 while a hologram is drawn: its opacity (render thread only). */
     private static float holo;
+    /** How far the landing gear is down while a craft is drawn, 0 (up) .. 1 (down); render thread only. */
+    private static float gear = 1;
+
+    /** Sets the landing gear for the crafts drawn next (1: down, the default). */
+    public static void setGear(float down) {
+        gear = Math.max(0, Math.min(1, down));
+    }
 
     private record Entry(Part part, GeoObjectRenderer<Part> renderer) {
     }
@@ -201,6 +208,11 @@ public final class ShipModuleRenderer {
                         : ShipPaintTextures.get(p.module(), paint, (p.z() + len / 2) / len, p.module().length() / len, p.module() == emblemOn);
                 pose.pushPose();
                 pose.translate(0, p.axisY(), p.z());
+                if (p.module().slot() == ShipModule.Slot.LEGS && gear < 1) {
+                    // landing gear going up: drawn into the hull's belly, squashed as it folds
+                    pose.translate(0, 0.85 * (1 - gear), 0);
+                    pose.scale(1, 0.2F + 0.8F * gear, 1);
+                }
                 renderModule(p.module(), pose, buffers, light, partialTick);
                 pose.popPose();
             }
@@ -214,11 +226,17 @@ public final class ShipModuleRenderer {
      * whole sections, drawn by {@link ShipHullRenderer}).
      */
     public static boolean render(List<ResourceLocation> layout, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+        return render(layout, null, pose, buffers, light, partialTick);
+    }
+
+    /** As above, in a paint job (null: the modules' own colours). */
+    public static boolean render(List<ResourceLocation> layout, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint, PoseStack pose,
+                                 MultiBufferSource buffers, int light, float partialTick) {
         List<ShipModule> modules = ShipAssembler.modules(layout);
         if (modules.isEmpty()) {
             return false;
         }
-        render(ShipAssembler.layout(modules), pose, buffers, light, partialTick);
+        render(ShipAssembler.layout(modules), paint, pose, buffers, light, partialTick);
         return true;
     }
 

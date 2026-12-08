@@ -40,7 +40,7 @@ public final class ShipBuild {
         ShipStats stats = design.stats();
         return build(player, console, design.problems().isEmpty(), ShipCost.of(design), ship -> {
             ship.setSpec(stats.dryKg(), stats.propKg(), stats.thrustKn() * 1000.0, stats.isp());
-            ship.setLayout(design.layout());
+            CraftSpec.apply(ship, design);   // layout, design tag with the paint, hull size, nozzles, seats
         }, true);
     }
 

@@ -1223,6 +1223,23 @@ public final class RocketryGameTests {
         helper.assertTrue(withCollar.contains(nose) && berth.bounds().inflate(0.01).contains(tail),
                 "the hull lies inside the berth: " + nose + " .. " + tail + " in " + berth.bounds());
         helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(built), "docked");
+        // the spacecraft carries its design: every part and the paint, its size, its engine bells and its seats
+        var tag = built.designTag();
+        helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
+                && tag.getList("parts", net.minecraft.nbt.Tag.TAG_COMPOUND).size() == lay.parts().size(), "the design tag lists every part: " + tag);
+        helper.assertTrue(craft.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)), "and the paint: " + tag.get("paint"));
+        helper.assertTrue(Math.abs(built.hullLength() - lay.length()) < 0.01 && built.hullWidth() > 10 && built.hullHeight() > lay.axisY(),
+                "the hull's size: " + built.hullLength() + " x " + built.hullWidth() + " x " + built.hullHeight());
+        helper.assertTrue(built.nozzles().size() == 2, "the twin thrusters give two nozzles: " + built.nozzles());
+        double tailZ = -lay.length() / 2.0;
+        for (var n : built.nozzles()) {
+            helper.assertTrue(Math.abs(n.pos().z - tailZ) < 0.5 && n.dir().z < 0, "a nozzle at the tail, pointing back: " + n);
+        }
+        int seats = craft.stats().seats();
+        helper.assertTrue(built.seats().size() == seats, "one seat per crew place: " + built.seats());
+        for (var seat : built.seats()) {
+            helper.assertTrue(seat.z > 0 && seat.z < lay.length() / 2.0 && seat.y > 0 && seat.y < built.hullHeight(), "the seat is in the nose: " + seat);
+        }
         built.discard();
         helper.succeed();
     }

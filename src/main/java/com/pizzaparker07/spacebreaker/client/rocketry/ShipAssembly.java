@@ -48,7 +48,8 @@ public final class ShipAssembly {
      * Draws a craft if it is still being put together; false when it is not (draw it as usual). The clock starts
      * when the craft is first drawn, so a craft that arrives late still assembles from the start.
      */
-    public static boolean render(Entity ship, List<ResourceLocation> parts, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+    public static boolean render(Entity ship, List<ResourceLocation> parts, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint,
+                                 PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
         Build b = BUILDS.get(ship.getId());
         if (b == null) {
             return false;
@@ -70,7 +71,7 @@ public final class ShipAssembly {
             level.playLocalSound(ship.getX(), ship.getY(), ship.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.NEUTRAL, 0.8F, 1.2F, false);
             return false;
         }
-        int seated = ShipModuleRenderer.renderAssembling(layout, null, t, pose, buffers, light, partialTick);
+        int seated = ShipModuleRenderer.renderAssembling(layout, paint, t, pose, buffers, light, partialTick);
         if (seated > b.seated) {
             ShipAssembler.Placed p = layout.parts().get(seated - 1);
             // where the part sits in the world: along the craft's heading from its middle

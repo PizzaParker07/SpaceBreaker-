@@ -69,12 +69,20 @@ public final class RocketryClient {
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         // crafts built at a shipyard: their modules as GeckoLib models (older layouts of whole sections as before)
         com.pizzaparker07.spacebreaker.client.spaceflight.ShipRenderer.setHullRenderer((ship, parts, pose, buffers, light, partialTick) -> {
-            if (ShipAssembly.render(ship, parts, pose, buffers, light, partialTick)) {
-                return;   // just built: still being put together
+            // a garage craft: its paint from the design tag, its landing gear up or down
+            var paint = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(ship.designTag());
+            ShipModuleRenderer.setGear(ShipGear.amount(ship, partialTick));
+            try {
+                if (ShipAssembly.render(ship, parts, paint, pose, buffers, light, partialTick)) {
+                    return;   // just built: still being put together
+                }
+                if (ShipModuleRenderer.render(parts, paint, pose, buffers, light, partialTick)) {
+                    return;
+                }
+            } finally {
+                ShipModuleRenderer.setGear(1);
             }
-            if (!ShipModuleRenderer.render(parts, pose, buffers, light, partialTick)) {
-                ShipHullRenderer.render(parts, pose, buffers, light);
-            }
+            ShipHullRenderer.render(parts, pose, buffers, light);   // an older layout of whole sections
         });
         com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlock.openScreen = pos -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
