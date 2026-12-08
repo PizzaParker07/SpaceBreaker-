@@ -155,6 +155,10 @@ final class SaturnianScenario extends OuterShowcase {
             }
             shot("04_south_polar_geysers", v.getX() + 14.5, y, v.getZ() + 9.5, MoonScenario.yaw(-14, -9), -18F, 140, erupting(v, 0.15, false),
                     MoonScenario::farView);
+            // from far off and low: the whole plume fanning out against the black sky
+            double fy = Math.max(ground(level, v.getX() + 40, v.getZ() + 26), v.getY()) + 3;
+            shot("04b_geyser_plume", v.getX() + 40.5, fy, v.getZ() + 26.5, MoonScenario.yaw(-40, -26), -16F, 160, erupting(v, 0.15, false),
+                    MoonScenario::farView);
         }
         int y0 = stage(level, SaturnModule.ENCELADUS_SNOW.get().defaultBlockState(), SaturnModule.ENCELADUS_ICE.get().defaultBlockState(),
                 new Block[]{SaturnModule.ENCELADUS_SNOW.get(), SaturnModule.ENCELADUS_ICE.get(), SaturnModule.SULCUS_ICE.get()}, new Block[0]);
