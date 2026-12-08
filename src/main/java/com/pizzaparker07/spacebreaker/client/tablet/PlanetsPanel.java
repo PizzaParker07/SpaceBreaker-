@@ -166,13 +166,13 @@ final class PlanetsPanel implements TabletPanel {
             CelestialBody b = body.get();
             int col = (pw - 8) / 3;
             stat(g, font, px, statY, col, Component.translatable("gui.spacebreaker.tablet.planets.gravity"),
-                    String.format(Locale.ROOT, "%.2f g", b.physical().surfaceGravity() / 9.81));
+                    TabletStyle.num("%.2f g", b.physical().surfaceGravity() / 9.81));
             stat(g, font, px + col + 4, statY, col, Component.translatable("gui.spacebreaker.tablet.planets.temperature"),
-                    String.format(Locale.ROOT, "%d / %d °C", Math.round(b.climate().dayTempC()), Math.round(b.climate().nightTempC())));
+                    TabletStyle.num("%d / %d °C", Math.round(b.climate().dayTempC()), Math.round(b.climate().nightTempC())));
             double kpa = b.atmosphere().pressureKpa();
             stat(g, font, px + 2 * (col + 4), statY, col, Component.translatable("gui.spacebreaker.tablet.planets.air"),
                     kpa < 0.01 ? Component.translatable("gui.spacebreaker.star_map.hazard.no_air").getString()
-                            : kpa < 10 ? String.format(Locale.ROOT, "%.2f kPa", kpa) : String.format(Locale.ROOT, "%.0f kPa", kpa));
+                            : kpa < 10 ? TabletStyle.num("%.2f kPa", kpa) : TabletStyle.num("%.0f kPa", kpa));
             orbitSketch(g, font, px, statY + 28, pw, 36, b, seconds);
             int chipX = px, chipY = statY + 70;
             for (StarMapData.Hazard hz : StarMapData.hazards(b)) {
@@ -220,18 +220,18 @@ final class PlanetsPanel implements TabletPanel {
             Hologram.brackets(g, wx - 5, ly - 5, 11, 11, 3, blink ? TabletStyle.CYAN : TabletStyle.CYAN_DIM);
         }
         // the numbers
-        String dist = au > 0 ? String.format(Locale.ROOT, "%.2f", au) : "—";
+        String dist = au > 0 ? TabletStyle.num("%.2f", au) : "—";
         double dayH = b.rotation().dayLengthHours();
         String day = b.rotation().tidallyLocked() && b.orbit().periodDays() > 0
-                ? days(b.orbit().periodDays()) : Math.abs(dayH) >= 48 ? days(Math.abs(dayH) / 24) : String.format(Locale.ROOT, "%.1f h", Math.abs(dayH));
+                ? days(b.orbit().periodDays()) : Math.abs(dayH) >= 48 ? days(Math.abs(dayH) / 24) : TabletStyle.num("%.1f h", Math.abs(dayH));
         String year = around.orbit().periodDays() > 0 ? days(around.orbit().periodDays()) : "—";
         Component line = Component.translatable("gui.spacebreaker.tablet.planets.orbit", dist, day, year);
         g.drawString(font, font.plainSubstrByWidth(line.getString(), w - 12), x + 6, y + hh - 13, TabletStyle.TEXT_DIM, false);
     }
 
     private static String days(double d) {
-        return d >= 1000 ? String.format(Locale.ROOT, "%.1f %s", d / 365.25, I18n.get("gui.spacebreaker.tablet.planets.years"))
-                : String.format(Locale.ROOT, d < 10 ? "%.1f %s" : "%.0f %s", d, I18n.get("gui.spacebreaker.tablet.planets.days"));
+        return d >= 1000 ? TabletStyle.num("%.1f %s", d / 365.25, I18n.get("gui.spacebreaker.tablet.planets.years"))
+                : TabletStyle.num(d < 10 ? "%.1f %s" : "%.0f %s", d, I18n.get("gui.spacebreaker.tablet.planets.days"));
     }
 
     private static int lineX(double au, int x0, int x1) {

@@ -42,7 +42,7 @@ Aşağıdaki tuşlar **senin** ayarlarındaki tuşlardır; değiştirdiğinde bu
 <a id="settings"></a>
 ### Ayarlar
 İstemci ayarları oyunun config klasöründedir:
-- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **CUBE** (yavaşça dönen pikselli bir küp, varsayılan), **VOXEL** (bloklardan bir top), **PIXEL** (uzaktan bloklar, yakından pikselli bir küre) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada, yıldız haritasında ve tabletin gezegenler sayfasında kullanılır.
+- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **CUBE** (yavaşça dönen pikselli bir küp, varsayılan), **VOXEL** (bloklardan bir top), **PIXEL** (uzaktan bloklar, yakından pikselli bir küre) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada, yıldız haritasında ve tabletin Dünyalar uygulamasında kullanılır.
 - **spacebreaker-hud.toml:** kask göstergesi, vizör kenarı ve ses. → [Kask](eva_suit#hud)
 
 <details>
@@ -90,7 +90,7 @@ The keys below are **your** keys; change them in the options and this page follo
 <a id="settings"></a>
 ### Settings
 Client settings live in the game's config folder:
-- **spacebreaker-worlds-client.toml:** **planetStyle** sets how planets and moons look from outside: **CUBE** (a slowly turning pixel cube, the default), **VOXEL** (a ball of blocks), **PIXEL** (blocks far away, a pixel-textured sphere close up) or **ROUND** (the old smooth disc). **bodyScale** sets how big the Sun and planets look (1 = real size; 8 by default). The style is used in the sky, below you in orbit, on the star map and on the tablet's worlds page.
+- **spacebreaker-worlds-client.toml:** **planetStyle** sets how planets and moons look from outside: **CUBE** (a slowly turning pixel cube, the default), **VOXEL** (a ball of blocks), **PIXEL** (blocks far away, a pixel-textured sphere close up) or **ROUND** (the old smooth disc). **bodyScale** sets how big the Sun and planets look (1 = real size; 8 by default). The style is used in the sky, below you in orbit, on the star map and in the tablet's Worlds app.
 - **spacebreaker-hud.toml:** the helmet display, visor rim and sound. → [Helmet](eva_suit#hud)
 
 </details>
