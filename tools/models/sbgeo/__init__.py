@@ -23,6 +23,14 @@ Use::
     m.animation('working', length=1.0, loop=True, bones={'impeller': {'rotation': {0: [0, 0, 0], 1: [0, 0, -360]}}})
     m.write()
 
+Armour (``Model(name, kind='armor')``): coordinates are the player model's own, as Bedrock and GeckoLib's armour
+template use them: x to the wearer's left, y up from the soles (the neck at 24), z to the back, the face looking
+along -z (``north``). Bones named armorHead, armorBody, armorRightArm, armorLeftArm, armorRightLeg, armorLeftLeg,
+armorRightBoot and armorLeftBoot follow the wearer's limbs (pivots 0,24,0 / -+5,22,0 / -+1.9,12,0). Files go to
+geo/armor, animations/armor and textures/armor. ``write(skins=...)`` paints the same geometry once per skin, each
+skin replacing some materials (one model, several suits); a cube's own ``density`` gives small parts (a name tag,
+a patch) finer texels than the rest of the atlas.
+
 Painters have the signature ``paint(c: Face)`` and draw into ``c.cv`` (a Canvas of the face's size); they may also
 mark texels as glowing (``c.glow``) and set per-texel material values for the specular map (``c.spec``).
 """
@@ -84,7 +92,8 @@ def face_size(fr, to, face):
 
 
 class Cube:
-    def __init__(self, fr, to, mats, inflate=0.0, rotation=None, pivot=None):
+    def __init__(self, fr, to, mats, inflate=0.0, rotation=None, pivot=None, density=None):
+        self.density = density      # texels per model px for this cube (None = the model's)
         self.fr = [float(v) for v in fr]
         self.to = [float(v) for v in to]
         self.mats = mats            # face -> material name (None = no face)
@@ -115,7 +124,10 @@ class Bone:
 
 
 class Model:
-    def __init__(self, name, density=2, atlas_width=256):
+    def __init__(self, name, density=2, atlas_width=256, kind='block'):
+        """kind: 'block' or 'item' (block-model frame, files under .../block or .../item) or 'armor' (player frame)."""
+        assert kind in ('block', 'item', 'armor')
+        self.kind = kind
         self.name = name
         self.d = density
         self.atlas_width = atlas_width
@@ -142,7 +154,8 @@ class Model:
                     if c.mats.get(f) is None:
                         continue
                     w_px, h_px = face_size(c.fr, c.to, f)
-                    w, h = max(1, math.ceil(w_px * self.d)), max(1, math.ceil(h_px * self.d))
+                    d = c.density or self.d
+                    w, h = max(1, math.ceil(w_px * d)), max(1, math.ceil(h_px * d))
                     if w_px <= 0 or h_px <= 0:
                         continue
                     rects.append((h, w, c, f, w_px, h_px))
@@ -160,7 +173,7 @@ class Model:
             H *= 2
         return W, H
 
-    def _paint(self, W, H):
+    def _paint(self, W, H, skin=None):
         atlas = Canvas(W, H)
         glow = Canvas(W, H)
         spec = Image.new('RGBA', (W, H), (0, 0, 0, 255))
@@ -170,8 +183,8 @@ class Model:
         for b in self.bones:
             for c in b.cubes:
                 for f, (x, y, w, h, w_px, h_px) in c.uv.items():
-                    mat = self.materials[c.mats[f]]
-                    face = Face(Canvas(w, h), c, f, w_px, h_px, self.d, seed)
+                    mat = (skin or {}).get(c.mats[f]) or self.materials[c.mats[f]]
+                    face = Face(Canvas(w, h), c, f, w_px, h_px, c.density or self.d, seed)
                     seed += 1
                     mat.paint(face)
                     atlas.paste(face.cv, x, y)
@@ -192,23 +205,28 @@ class Model:
     # ------------------------------------------------------------------ export
     def _geo(self, W, H):
         bones = []
+        armor = self.kind == 'armor'
+
+        def point(p):
+            # the player frame is Bedrock's own; the block frame mirrors x and centres the block
+            return list(p) if armor else [8 - p[0], p[1], p[2] - 8]
         for b in self.bones:
-            out = {'name': b.name, 'pivot': [8 - b.pivot[0], b.pivot[1], b.pivot[2] - 8]}
+            out = {'name': b.name, 'pivot': point(b.pivot)}
             if b.parent:
                 out['parent'] = b.parent
             cubes = []
             for c in b.cubes:
                 size = [c.to[i] - c.fr[i] for i in range(3)]
-                cube = {'origin': [8 - c.to[0], c.fr[1], c.fr[2] - 8], 'size': size, 'uv': {}}
+                cube = {'origin': list(c.fr) if armor else [8 - c.to[0], c.fr[1], c.fr[2] - 8], 'size': size, 'uv': {}}
                 if c.inflate:
                     cube['inflate'] = c.inflate
                 if c.rotation:
                     piv = c.pivot or [(c.fr[i] + c.to[i]) / 2 for i in range(3)]
-                    cube['pivot'] = [8 - piv[0], piv[1], piv[2] - 8]
-                    cube['rotation'] = [c.rotation[0], -c.rotation[1], -c.rotation[2]]
+                    cube['pivot'] = point(piv)
+                    cube['rotation'] = list(c.rotation) if armor else [c.rotation[0], -c.rotation[1], -c.rotation[2]]
                 for f, (x, y, w, h, w_px, h_px) in c.uv.items():
                     # Bedrock's east/west swap with the x mirror between Bedrock and Java model space
-                    bf = {'east': 'west', 'west': 'east'}.get(f, f)
+                    bf = f if armor else {'east': 'west', 'west': 'east'}.get(f, f)
                     if f in ('up', 'down'):
                         cube['uv'][bf] = {'uv': [x + w, y + h] if f == 'down' else [x + w, y + h],
                                           'uv_size': [-w, -h]}
@@ -240,7 +258,9 @@ class Model:
                 out = {}
                 for t, v in sorted(keys.items()):
                     vec = list(v)
-                    if ch == 'rotation':
+                    if self.kind == 'armor':
+                        pass
+                    elif ch == 'rotation':
                         vec = [vec[0], -vec[1], -vec[2]]
                     elif ch == 'position':
                         vec = [-vec[0], vec[1], vec[2]]
@@ -249,16 +269,25 @@ class Model:
         self.animations[f'animation.{self.name}.{name}'] = {
             'loop': loop, 'animation_length': length, 'bones': conv}
 
-    def write(self):
+    def write(self, skins=None, post=None):
+        """skins: {suffix: {material name: Material}}: one texture set <name>_<suffix> per skin, the listed
+        materials replacing the model's own (None: one texture set named after the model). post(atlas, glow): called
+        on each painted atlas before it is saved."""
         W, H = self._pack()
-        atlas, glow, spec, normal = self._paint(W, H)
-        tex = os.path.join(ASSETS, 'textures', 'block')
-        atlas.save(os.path.join(tex, f'{self.name}.png'))
-        glow.save(os.path.join(tex, f'{self.name}_glowmask.png'))
-        spec.save(os.path.join(tex, f'{self.name}_s.png'))
-        normal.save(os.path.join(tex, f'{self.name}_n.png'))
-        for rel, obj in ((f'geo/block/{self.name}.geo.json', self._geo(W, H)),
-                         (f'animations/block/{self.name}.animation.json',
+        folder = self.kind
+        tex = os.path.join(ASSETS, 'textures', folder)
+        os.makedirs(tex, exist_ok=True)
+        for suffix, skin in (skins or {None: None}).items():
+            atlas, glow, spec, normal = self._paint(W, H, skin)
+            if post:
+                post(atlas, glow)       # e.g. fold the sheet to its colour budget
+            base = self.name if suffix is None else f'{self.name}_{suffix}'
+            atlas.save(os.path.join(tex, f'{base}.png'))
+            glow.save(os.path.join(tex, f'{base}_glowmask.png'))
+            spec.save(os.path.join(tex, f'{base}_s.png'))
+            normal.save(os.path.join(tex, f'{base}_n.png'))
+        for rel, obj in ((f'geo/{folder}/{self.name}.geo.json', self._geo(W, H)),
+                         (f'animations/{folder}/{self.name}.animation.json',
                           {'format_version': '1.8.0', 'animations': self.animations})):
             path = os.path.join(ASSETS, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)

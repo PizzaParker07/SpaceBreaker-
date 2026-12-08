@@ -1,0 +1,85 @@
+package com.pizzaparker07.spacebreaker.testmod.spaceflight;
+
+import com.pizzaparker07.spacebreaker.Spacebreaker;
+import com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity;
+import com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * The spacecraft in a running world. The travel scene's flight itself (orbits, warp clock, assist, meeting the Moon,
+ * station orbit) is tested without a server in ShipFlightTest, since the GameTest world has only the overworld.
+ */
+@GameTestHolder(Spacebreaker.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class SpaceflightGameTests {
+    private static ShipEntity place(GameTestHelper helper, Vec3 relative) {
+        ServerLevel level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(relative);
+        ShipEntity ship = SpaceflightModule.SPACECRAFT.get().create(level);
+        if (ship == null) {
+            throw new AssertionError("spacecraft entity type missing");
+        }
+        ship.moveTo(at.x, at.y, at.z);
+        level.addFreshEntity(ship);
+        return ship;
+    }
+
+    /** On a world's surface the craft falls under its gravity and stays a surface craft. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void craftFallsOnASurface(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(1.5, 40, 1.5));
+        helper.assertTrue(ShipEntity.modeFor(helper.getLevel()) == ShipEntity.SURFACE, "overworld is a surface");
+        double y0 = ship.getY();
+        helper.runAtTickTime(20, () -> {
+            helper.assertTrue(ship.mode() == ShipEntity.SURFACE, "not a surface craft");
+            helper.assertTrue(ship.getY() < y0 - 0.5, "did not fall (" + (y0 - ship.getY()) + " blocks)");
+            ship.discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Earth's climb to orbit (≈ 9.4 km/s) is more than the default craft carries: climbing past the top of the world it
+     * is held at the ceiling, its tanks untouched.
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void craftCannotClimbOutOfEarth(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double top = level.getMaxBuildHeight() + ShipEntity.TAKEOFF_HEIGHT;
+        ShipEntity ship = place(helper, new Vec3(1.5, 0, 1.5));
+        ship.moveTo(ship.getX(), top + 2, ship.getZ());
+        ship.setDeltaMovement(0, 1, 0);
+        double fuel = ship.propellant();
+        ship.tick();
+        helper.assertTrue(!ship.isRemoved() && ship.level() == level, "left the world");
+        helper.assertTrue(ship.getY() <= top + 1e-6, "not held at the ceiling: " + ship.getY());
+        helper.assertTrue(ship.getDeltaMovement().y <= 0, "still climbing");
+        helper.assertTrue(ship.propellant() == fuel, "charged for a climb it did not make");
+        ship.discard();
+        helper.succeed();
+    }
+
+    /**
+     * A long, slow descent must not hurt the crew: Minecraft counts every block a vehicle drops as fall distance and
+     * would hand it to the riders on touchdown (found in the Moon-landing showcase, where it killed the pilot).
+     */
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void slowDescentDoesNotHurtTheCrew(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(1.5, 60, 1.5));
+        var crew = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        crew.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(crew.startRiding(ship, true), "crew not seated");
+        float health = crew.getHealth();
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ship.onGround(), "still descending");
+            helper.assertTrue(crew.getVehicle() == ship, "crew thrown out");
+            helper.assertTrue(crew.getHealth() >= health, "crew hurt by a parachute descent: " + crew.getHealth());
+            ship.discard();
+        });
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "spacebreaker:space_earth_moon",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "spacebreaker:orbit",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

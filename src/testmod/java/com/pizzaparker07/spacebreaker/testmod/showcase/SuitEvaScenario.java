@@ -270,6 +270,12 @@ final class SuitEvaScenario implements ShowcaseScenario {
                 at(false, p -> beaconBehind(p, g, 0)), SuitShots.CLEAR_TOASTS));
         s.add(new Shot(prefix + "_19b_turn_back", 0, 0.5, g + 1.62, 8.5, 180F, 10F, false, fp, 60,
                 at(false, p -> beaconBehind(p, g, 1)), SuitShots.CLEAR_TOASTS));
+        // the same warning while the action bar shows a message: the warning moves up a line instead of overlapping it
+        s.add(new Shot(prefix + "_19c_turn_back_action_bar", 0, 0.5, g + 1.62, 8.5, 180F, 10F, false, fp, 20,
+                at(false, p -> {
+                    beaconBehind(p, g, 1);
+                    p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.spacebreaker.suit.sealed"), true);
+                }), SuitShots.CLEAR_TOASTS));
         // a row of items let go 10 blocks up a second ago: on Earth they would already lie on the ground
         s.add(new Shot(prefix + "_24_dropped_items", 0, 0.5, g + 1.62, 10.5, 180F, -30F, false, fp, 20, at(false, p -> {
             astronaut(p);

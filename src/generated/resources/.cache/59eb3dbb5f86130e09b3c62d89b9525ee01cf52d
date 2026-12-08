@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-08T13:33:45.031563663	Loot Tables
+// 1.21.1	2026-12-08T13:44:15.441365077	Loot Tables
 c48f71ca60600cd6230f77a2e146a3df572494ae data/spacebreaker/loot_table/blocks/aerogel.json
 e37973997ec83c5b040a31bf9fcda1757b53fc00 data/spacebreaker/loot_table/blocks/airlock_door.json
 c511e60fe01f6dddc2d2b0e516ca81c11bf4ca91 data/spacebreaker/loot_table/blocks/aluminum_block.json
@@ -139,6 +139,7 @@ f17e6f58f078d8ff21c6e327a82e5f02c830cdca data/spacebreaker/loot_table/blocks/ice
 d195df0a44ed5d2659ac11f0ca83f08651e83194 data/spacebreaker/loot_table/blocks/icy_regolith.json
 010763a851a3201a8359c6f55075fb2b8aab3289 data/spacebreaker/loot_table/blocks/ilmenite_ore.json
 34090f9e50f78d1ee98c89620c6715d9e86736d1 data/spacebreaker/loot_table/blocks/impact_breccia.json
+d796be0aeadd10e04b23cc7569497307054ae8b2 data/spacebreaker/loot_table/blocks/io_lava_crust.json
 029fc185e1fa0e456f5ec8c25b8b4cbab240d67c data/spacebreaker/loot_table/blocks/ionian_basalt.json
 bf6e45d8b1fec3c1ea5a1762fc9418d60666c35b data/spacebreaker/loot_table/blocks/ionian_basalt_slab.json
 a167786a151be60653789942dd4705ebbb90ab9a data/spacebreaker/loot_table/blocks/ionian_basalt_stairs.json
