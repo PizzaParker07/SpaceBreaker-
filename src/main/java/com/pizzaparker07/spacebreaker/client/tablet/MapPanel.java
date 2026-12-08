@@ -204,7 +204,7 @@ final class MapPanel implements TabletPanel {
         g.drawString(font, hint, x + w - font.width(hint) - 4, y + h - 10, TabletStyle.TEXT_FAINT, false);
         if (hover != null) {
             g.renderTooltip(font, List.of(Location.bodyName(hover.body()),
-                    Component.translatable("gui.spacebreaker.tablet.map.au", String.format(java.util.Locale.ROOT, "%.2f", hover.au()))
+                    Component.translatable("gui.spacebreaker.tablet.map.au", TabletStyle.num("%.2f", hover.au()))
                             .withStyle(net.minecraft.ChatFormatting.GRAY)), Optional.empty(), mouseX, mouseY);
         }
     }
