@@ -3259,12 +3259,12 @@ def export_facility(save):
         for y in range(16):
             for x in range(16):
                 frames[x, f * 16 + y] = frame[x, y]
-    path = save(frames, 'block', 'warning_light_lens_on')
+    path = save(frames, 'block', 'warning_light_lens_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
     save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
     save(limit_colours(warning_light_lens_red(None, GREEN_LENS)), 'block', 'warning_light_lens_green', (200, 20, 0, None))
-    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     # red, lit: a slow blink (one second on, one off), the bright frame glowing
     blink = Canvas(16, 32)
     for f, on in enumerate((True, False)):
@@ -3272,7 +3272,7 @@ def export_facility(save):
         for y in range(16):
             for x in range(16):
                 blink[x, f * 16 + y] = frame[x, y]
-    path = save(blink, 'block', 'warning_light_lens_red_on')
+    path = save(blink, 'block', 'warning_light_lens_red_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 20\n  }\n}\n')
     save(limit_colours(landing_beacon_top()), 'block', 'landing_beacon_top', (180, 30, 0, None))
