@@ -144,14 +144,21 @@ public class EvaSuitModel extends HumanoidModel<LivingEntity> {
         PartDefinition root = mesh.getRoot();
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
                         .texOffs(0, 0).addBox(-4F, 0F, -2F, 8, 12, 4, new CubeDeformation(1.0F)) // upper torso
-                        .texOffs(24, 0).addBox(-2F, 3F, -4F, 4, 2, 1),      // chest control box
+                        .texOffs(24, 0).addBox(-2F, 3F, -4F, 4, 2, 1)       // chest control box
+                        // "SB-01" unit tag under the chest unit: 16x5 texels shrunk to 8x2.5 (double density)
+                        .texOffs(64, 48).addBox(-8F, 5.75F, -3.06F, 16, 5, 0, new CubeDeformation(-4F, -1.25F, 0F))
+                        // cooling hoses along both flanks, from the chest unit back to the backpack
+                        .texOffs(96, 16).addBox(-5.6F, 6F, -3F, 1, 1, 6)
+                        .texOffs(96, 16).addBox(4.6F, 6F, -3F, 1, 1, 6),
                 PartPose.ZERO);
         // the backpack hangs from the shoulders (pivot at its top edge) so it can sway a little
         PartDefinition pack = body.addOrReplaceChild("pack", CubeListBuilder.create()
                         .texOffs(0, 32).addBox(-4F, 0F, 0F, 8, 10, 2)       // life support backpack
                         .texOffs(24, 32).addBox(-3F, 1F, 2F, 2, 8, 2)       // oxygen bottle right
                         .texOffs(32, 32).addBox(1F, 1F, 2F, 2, 8, 2)        // oxygen bottle left
-                        .texOffs(40, 32).addBox(-3F, -1F, 0F, 6, 1, 2),     // vent cap
+                        .texOffs(40, 32).addBox(-3F, -1F, 0F, 6, 1, 2)      // vent cap
+                        .texOffs(112, 16).addBox(-2.5F, 0F, 2.5F, 1, 1, 1)  // bottle valves
+                        .texOffs(112, 16).addBox(1.5F, 0F, 2.5F, 1, 1, 1),
                 PartPose.offset(0F, 0F, 3F));
         pack.addOrReplaceChild("antenna", CubeListBuilder.create()
                 .texOffs(56, 32).addBox(-0.5F, -3F, -0.5F, 1, 3, 1), PartPose.offset(2.5F, -1F, 1.5F));
@@ -176,6 +183,9 @@ public class EvaSuitModel extends HumanoidModel<LivingEntity> {
         for (boolean left : new boolean[]{false, true}) {
             PartDefinition a = left ? leftArm : rightArm;
             float x = left ? -1F : -3F;
+            // SB mission patch: 10x7 texels on a 4x3 patch on the outer face of the upper arm
+            a.addOrReplaceChild("patch", CubeListBuilder.create().texOffs(left ? 108 : 96, 0)
+                    .addBox(left ? 4.06F : -4.06F, -2F, -5F, 0, 7, 10, new CubeDeformation(0F, -2F, -3F)), PartPose.ZERO);
             a.addOrReplaceChild("shoulder_ring", mirrored(left).texOffs(32, 21).addBox(x, -2F, -2F, 4, 1, 4, RING), PartPose.ZERO);
             a.addOrReplaceChild("wrist_ring", mirrored(left).texOffs(48, 16).addBox(x, 6F, -2F, 4, 1, 4, RING), PartPose.ZERO);
             // radiation: a thin lead shoulder plate, just over the sleeve
