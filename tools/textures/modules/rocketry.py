@@ -3238,7 +3238,7 @@ def export_facility(save):
     save(limit_colours(door_frame()), 'block', 'sliding_door_frame', (140, 230, 0, None))
     save(limit_colours(hazard_stripe()), 'block', 'hazard_stripe', (120, 230, 0, None))
     save(limit_colours(led_panel()), 'block', 'led_panel', (220, 20, 0, None))
-    save(limit_colours(floodlight_face()), 'block', 'floodlight_face', (220, 20, 0, None))
+    save(limit_colours(floodlight_face()), 'block', 'floodlight_face', (220, 20, 0, lambda c: (220, 20, 0, 254) if c[0] > 200 else None))
     save(limit_colours(floodlight_side()), 'block', 'floodlight_side', (140, 230, 0, None))
     save(limit_colours(cable_duct()), 'block', 'cable_duct', (150, 230, 0, None))
     save(limit_colours(pipe_duct()), 'block', 'pipe_duct', (150, 230, 0, None))
