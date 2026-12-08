@@ -6,6 +6,18 @@
     },
     "cell": 300,
     "chance": 0.45,
+    "crust": {
+      "cover": 0.9,
+      "crack": 0.07,
+      "moat": 0.05,
+      "plate": {
+        "Name": "minecraft:magma_block"
+      },
+      "rim": {
+        "Name": "spacebreaker:ionian_basalt"
+      },
+      "size": 9.0
+    },
     "depth": 4.0,
     "liquid": {
       "Name": "minecraft:lava",

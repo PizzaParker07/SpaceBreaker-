@@ -1,4 +1,4 @@
-// 1.21.1	2026-11-08T01:51:07.243987484	Registries
+// 1.21.1	2026-12-08T13:10:19.341447458	Registries
 a38072ba4c640199737ebfbbc034c7ff4c262ce1 data/spacebreaker/neoforge/biome_modifier/add_oil_deposit.json
 359e688a8c7c731c92b480293ac4de3414233fdb data/spacebreaker/neoforge/biome_modifier/add_oil_deposit_sparse.json
 09748e9f324cff73a2a33cba57c1dd08e29a4564 data/spacebreaker/neoforge/biome_modifier/add_ore_bauxite.json
@@ -159,7 +159,7 @@ fa4aab3fe2921f4520993e71125f6eeda3b01006 data/spacebreaker/worldgen/configured_f
 9046dd8aae865cc3e831e5ab9cb508f9b1952a52 data/spacebreaker/worldgen/configured_feature/hydra_block.json
 55d066e332a989e4bc65107a3fcc650cf347a9c3 data/spacebreaker/worldgen/configured_feature/io_boulder.json
 aceb2d82c5835c458442d12415c6e4af1aa759de data/spacebreaker/worldgen/configured_feature/io_lava_flows.json
-9f41c74dd0289fd2903cd09c7c96c051f44ad566 data/spacebreaker/worldgen/configured_feature/io_paterae.json
+39e71ca5df1b653c09c4f2cd6c712c4dbcce233f data/spacebreaker/worldgen/configured_feature/io_paterae.json
 e2d8dd448a2811f1cc0db5dde7816fa512acdf0d data/spacebreaker/worldgen/configured_feature/io_plumes.json
 0e12ee9b2244146e516299f173328ad62e987ea7 data/spacebreaker/worldgen/configured_feature/io_sulfur_ore.json
 475974c5b46a6ff8a3dae8c900fad04d5b341805 data/spacebreaker/worldgen/configured_feature/itokawa_block.json
