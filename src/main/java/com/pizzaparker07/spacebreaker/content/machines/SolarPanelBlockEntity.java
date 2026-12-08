@@ -13,7 +13,8 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.EnergyStorage;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
-public class SolarPanelBlockEntity extends BlockEntity implements com.pizzaparker07.spacebreaker.core.env.DustLoad.Dusty {
+public class SolarPanelBlockEntity extends BlockEntity implements com.pizzaparker07.spacebreaker.core.env.DustLoad.Dusty,
+        software.bernie.geckolib.animatable.GeoBlockEntity {
     /** Peak output in FE/t with the sun square on the cells (tier 1 silicon). */
     public static final int PEAK_OUTPUT = 20;
     /** Mechanical limit of the tracker, radians either side of horizontal. */
@@ -33,6 +34,19 @@ public class SolarPanelBlockEntity extends BlockEntity implements com.pizzaparke
     private double exactOutput;
     /** Dust cover on the cells, 0 = clean, 1 = fully covered. */
     private float dust;
+
+    /** GeckoLib (the station array is a bone model; its wing turns by code, no keyframe animation). */
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+    }
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
 
     // client-side animation state
     private float tilt;
