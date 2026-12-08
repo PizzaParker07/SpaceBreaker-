@@ -2565,6 +2565,26 @@ def station_hull(seed=301):
     return cv
 
 
+def station_wall():
+    """Inside face of a module: a light panel with a recessed handhold and a grey cable run along the bottom."""
+    cv = block_noise(311, HULL, 3, 5, passes=1, grain=0.1)
+    for i in range(16):
+        cv[i, 0] = HULL[5]
+        cv[0, i] = HULL[5]
+        cv[i, 15] = HULL[2]
+        cv[15, i] = HULL[2]
+    for x in range(5, 11):                                  # handhold: a dark slot with a lit lip
+        cv[x, 6] = HULL[0]
+        cv[x, 7] = HULL[1]
+        cv[x, 5] = HULL[5]
+    for x in range(1, 15):                                  # cable run in a grey channel
+        cv[x, 12] = TITAN[1]
+        cv[x, 13] = TITAN[3] if x % 4 else TITAN[2]
+    for x, y in ((2, 2), (13, 2)):
+        cv[x, y] = HULL[1]
+    return cv
+
+
 def station_hull_rail():
     """Hull panel with a yellow EVA handrail across it on two stand-offs."""
     cv = station_hull(302)
@@ -2890,11 +2910,14 @@ def warning_light_lens(phase=None):
     return cv
 
 
+GREEN_LENS = ramp('#082a10', '#0d4219', '#166628', '#21923a', '#3cc458', '#86eb94', '#d4fbd8')
 RED_LENS = ramp('#3a0806', '#5e0d0a', '#8c1610', '#c4231a', '#ee3b2c', '#ff7a66', '#ffd0c4')
 
 
-def warning_light_lens_red(on=None):
-    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks)."""
+def warning_light_lens_red(on=None, lens=None):
+    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks).
+    With another lens ramp, the same dome in that colour (the green position light)."""
+    RED_LENS = lens or globals()['RED_LENS']
     cv = Canvas()
     for y in range(16):
         for x in range(16):
@@ -3174,6 +3197,7 @@ def export_facility(save):
         save(limit_colours(launch_pad_top(v), 8), 'block', f'launch_pad_top_{v}', blk)
     save(limit_colours(station_hull()), 'block', 'station_hull', (180, 30, 0, None))
     save(limit_colours(station_hull_rail(), 8), 'block', 'station_hull_rail', (180, 30, 0, None))
+    save(limit_colours(station_wall(), 8), 'block', 'station_wall', (170, 30, 0, None))
     save(limit_colours(station_hull_foil(), 8), 'block', 'station_hull_foil', (180, 30, 0, None))
     save(limit_colours(station_hull_vent(), 8), 'block', 'station_hull_vent', (180, 30, 0, None))
     save(station_window(), 'block', 'station_window', (200, 20, 0, None))
@@ -3227,6 +3251,8 @@ def export_facility(save):
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
     save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(None, GREEN_LENS)), 'block', 'warning_light_lens_green', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, None))
     # red, lit: a slow blink (one second on, one off), the bright frame glowing
     blink = Canvas(16, 32)
     for f, on in enumerate((True, False)):

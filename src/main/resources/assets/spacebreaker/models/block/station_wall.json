@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "north": "spacebreaker:block/station_wall",
+    "south": "spacebreaker:block/station_hull",
+    "east": "spacebreaker:block/station_hull",
+    "west": "spacebreaker:block/station_hull",
+    "up": "spacebreaker:block/station_hull",
+    "down": "spacebreaker:block/station_hull",
+    "particle": "spacebreaker:block/station_wall"
+  }
+}
