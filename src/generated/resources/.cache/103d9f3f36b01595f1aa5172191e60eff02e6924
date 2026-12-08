@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-08T13:26:42.990321304	Registries
+// 1.21.1	2026-12-08T13:38:02.859281568	Registries
 a38072ba4c640199737ebfbbc034c7ff4c262ce1 data/spacebreaker/neoforge/biome_modifier/add_oil_deposit.json
 359e688a8c7c731c92b480293ac4de3414233fdb data/spacebreaker/neoforge/biome_modifier/add_oil_deposit_sparse.json
 09748e9f324cff73a2a33cba57c1dd08e29a4564 data/spacebreaker/neoforge/biome_modifier/add_ore_bauxite.json
@@ -201,7 +201,7 @@ da9af9995caa9debc9d8e20f1bae33a33c6e1590 data/spacebreaker/worldgen/configured_f
 d86878130fc48095ba508eaab1299e2c64b70866 data/spacebreaker/worldgen/configured_feature/triton_block.json
 3ac5279676d19f6365a30d286ea350053e8240a2 data/spacebreaker/worldgen/configured_feature/triton_cantaloupe.json
 6ff0b1209a2948e3fd21722faa13e47beaae74b1 data/spacebreaker/worldgen/configured_feature/triton_clathrate.json
-78170970a1e603a814e07cd2e875ef2aceaebe23 data/spacebreaker/worldgen/configured_feature/triton_geysers.json
+7539a1e009b49430dfefb25961088afd6ed306eb data/spacebreaker/worldgen/configured_feature/triton_geysers.json
 618ede29ef4bd03461d4cb112756e2008faea01e data/spacebreaker/worldgen/configured_feature/umbriel_block.json
 1d46ff7a659cfb21e0e4ccfe7397d072df4dd539 data/spacebreaker/worldgen/configured_feature/umbriel_soot.json
 0b67c3225f1cc0acc46b731d8ad2accbb52aa007 data/spacebreaker/worldgen/configured_feature/umbriel_wunda.json

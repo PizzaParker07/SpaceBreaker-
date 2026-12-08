@@ -83,9 +83,11 @@ public final class NeptuneData {
                 Optional.empty());
     }
 
-    /** Nitrogen geysers in the polar caps, each with a dark streak of fallen dust. */
+    /** Nitrogen geysers in the polar caps, each with a dark streak of fallen dust blown downwind. */
     public static VentFeature.Config geysers() {
-        return new VentFeature.Config(s(NITROGEN_GEYSER), List.of(s(PLUME_DUST)), 130, 0.55, 7, -90, -50, Optional.empty());
+        // the dust drifts downwind in long dark tongues, all pointing the same way, as Voyager 2 saw on the southern cap
+        return new VentFeature.Config(s(NITROGEN_GEYSER), List.of(s(PLUME_DUST)), 130, 0.55, 7, -90, -50, Optional.empty(),
+                Optional.of(new VentFeature.Streak(100, 8, 40, 12)));
     }
 
     // ------------------------------------------------------------------ datagen
