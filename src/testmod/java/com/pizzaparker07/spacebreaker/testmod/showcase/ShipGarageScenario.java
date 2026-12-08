@@ -133,7 +133,7 @@ final class ShipGarageScenario implements ShowcaseScenario {
     private static ShowcaseDriver.Shot built(String name, double dx, double dy, double dz) {
         net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST;
         net.minecraft.core.BlockPos mouth = YARD.relative(east, 3).above(2);
-        Vec3 berth = Vec3.atCenterOf(mouth).add(8, -1, 0);   // the craft docks nose-first at the port in the mouth
+        Vec3 berth = Vec3.atCenterOf(mouth).add(9, -1, 0);   // the craft docks nose-first at the port in the mouth
         Vec3 eye = berth.add(dx, dy, dz);
         Vec3 d = berth.subtract(eye).normalize();
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
@@ -149,6 +149,11 @@ final class ShipGarageScenario implements ShowcaseScenario {
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var result = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(p, console, FIGHTER);
             ShowcaseDriver.log("garage build: " + result);
+            var yard = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+            for (ShipEntity ship : level.getEntitiesOfClass(ShipEntity.class, yard.bounds().inflate(4))) {
+                ShowcaseDriver.log("garage build: craft at " + ship.position() + " yaw " + ship.getYRot() + ", port " + yard.portPos()
+                        + " facing " + yard.portFacing() + ", berth " + yard.bounds());
+            }
         }, () -> net.minecraft.client.Minecraft.getInstance().setScreen(null));
     }
 

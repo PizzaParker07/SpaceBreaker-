@@ -1206,6 +1206,24 @@ public final class RocketryGameTests {
         helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
                 == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.OCCUPIED, "one craft per berth");
         ship.discard();
+        // a garage craft of modules docks nose to the port, its whole hull inside the berth, its axis level with the port
+        var craft = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, craft)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "the garage craft builds");
+        var built = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds()).get(0);
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(craft.modules());
+        var out = net.minecraft.world.phys.Vec3.atLowerCornerOf(berth.portFacing().getNormal());
+        var port = net.minecraft.world.phys.Vec3.atCenterOf(berth.portPos());
+        var axisMid = built.position().add(0, lay.axisY(), 0);
+        var nose = axisMid.subtract(out.scale(lay.length() / 2.0));
+        var tail = axisMid.add(out.scale(lay.length() / 2.0));
+        helper.assertTrue(nose.distanceTo(port.add(out)) < 0.01, "the nose meets the port: nose " + nose + ", port " + port);
+        // (the berth box starts past the port's collar block: the nose sits in that collar, one block out from the port)
+        var withCollar = berth.bounds().expandTowards(out.scale(-1)).inflate(0.01);
+        helper.assertTrue(withCollar.contains(nose) && berth.bounds().inflate(0.01).contains(tail),
+                "the hull lies inside the berth: " + nose + " .. " + tail + " in " + berth.bounds());
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(built), "docked");
+        built.discard();
         helper.succeed();
     }
 
