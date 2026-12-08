@@ -1578,6 +1578,7 @@ ORANGE = ramp('#4f1c0c', '#7a2c12', '#a03d18', '#c0521f', '#d7692a', '#e8873e')
 ARM_WHITE = ramp('#7b8088', '#a9aeb5', '#cfd3d8', '#e9ebee', '#f7f8f9')
 AMBER_LAMP = (255, 176, 46)
 TOWER = ramp('#2a2d31', '#3d4146', '#53585e', '#6c7178', '#878c93', '#a5aab0')
+HEAT = ramp('#3b2419', '#5a3622', '#7d5134')
 SCORCH = ramp('#1c1b1a', '#2a2826', '#3a3734')
 SCREEN = ramp('#06140a', '#0b2412', '#12381b', '#1e5a2b', '#3a8f48', '#7ce07a')
 BLUEPRINT = ramp('#0f2445', '#16335e', '#1f4479', '#2d5a94', '#7fa6d6', '#cfe0f4')
@@ -1627,20 +1628,25 @@ def launch_pad_side():
 
 
 def flame_trench_top():
-    """Steel grate over the trench: dark slots with the deflector glimpsed below."""
+    """Heavy steel grating over the trench: bars across, and between them the flame deflector below, a ridge down
+    the middle with its scorched, heat-browned flanks falling away into the dark channel."""
     cv = Canvas()
     for y in range(16):
         for x in range(16):
-            bar = (x % 4 == 0) or (y in (0, 15))
-            if bar:
-                cv[x, y] = STEEL[5] if x % 4 == 0 and y % 5 else STEEL[4]
+            if y % 4 == 0:
+                cv[x, y] = STEEL[5] if x % 5 else STEEL[6]          # cross bar, bolted every 5 px
+            elif y % 4 == 3:
+                cv[x, y] = STEEL[2]                                # the bar's shadow on the deflector
             else:
-                cv[x, y] = SCORCH[0] if (x + y) % 5 else SCORCH[1]
-    for x in range(0, 16, 4):
-        for y in (5, 10):
-            cv[x, y] = STEEL[7]
-    for y in range(16):
-        cv[15, y] = STEEL[2]
+                d = abs(x - 7.5)
+                if d < 1:
+                    cv[x, y] = HEAT[2]                             # deflector ridge catching the light
+                elif d < 3.5:
+                    cv[x, y] = HEAT[1]
+                elif d < 6:
+                    cv[x, y] = HEAT[0]
+                else:
+                    cv[x, y] = SCORCH[0]                           # the channel floor, in shadow
     return cv
 
 
