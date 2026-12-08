@@ -117,6 +117,10 @@ final class ResearchLang {
         l.add("gui.spacebreaker.tablet.footer", "1-5: apps · Esc: close", "1-5: uygulamalar · Esc: kapat");
         l.add("gui.spacebreaker.tablet.footer.app", "0: home · 1-5: apps · Esc: back", "0: ana ekran · 1-5: uygulamalar · Esc: geri");
         l.add("gui.spacebreaker.tablet.tab.map", "Map", "Harita");
+        l.add("gui.spacebreaker.tablet.planets.orbit", "%s AU from the Sun · day %s · year %s", "Güneş'e %s AB · gün %s · yıl %s");
+        l.add("gui.spacebreaker.tablet.planets.days", "days", "gün");
+        l.add("gui.spacebreaker.tablet.planets.years", "years", "yıl");
+        l.add("gui.spacebreaker.tablet.missions.step", "Step %s of %s", "Adım %s / %s");
         l.add("gui.spacebreaker.tablet.home", "Home", "Ana ekran");
         l.add("gui.spacebreaker.tablet.home_tip", "Home  [0]", "Ana ekran  [0]");
         l.add("gui.spacebreaker.tablet.os", "SPACEBREAKER  MISSION OS", "SPACEBREAKER  GÖREV OS");
