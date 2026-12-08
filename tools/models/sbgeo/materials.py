@@ -187,6 +187,16 @@ def solid(col):
     return paint
 
 
+def steel_frame(c):
+    """Painted structural steel (launch tower white): flat paint, a lit edge on the long side, a darker last row."""
+    along_x = c.w >= c.h
+    for y in range(c.h):
+        for x in range(c.w):
+            k = y if along_x else x
+            n = c.h if along_x else c.w
+            c.cv[x, y] = WHITE[3] if k == 0 else WHITE[0] if k == n - 1 else WHITE[2]
+
+
 def standard(m):
     """Registers the flagship materials on a sbgeo.Model, with their LabPBR values."""
     m.material('panel', panel(), smooth=150, f0=25)
@@ -208,3 +218,4 @@ def standard(m):
     for colour in LENS:
         m.material('lens_' + colour, lens(colour), smooth=220, f0=30)
     m.material('steel_dark', solid((62, 68, 76)), smooth=180, f0=230)
+    m.material('steel_frame', steel_frame, smooth=140, f0=25)

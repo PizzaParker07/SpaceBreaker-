@@ -37,6 +37,16 @@ Painters are in `sbgeo/materials.py`. A painter is a function of the face (`c.cv
 model pixels into texels, `c.glow` marks emissive texels), so new materials are small functions. The modules live
 in `tools/models/modules/geo_<name>.py`, and `python3 tools/models/gen_assets.py` runs them with the other models.
 
+Parametric parts (`sbgeo/parts.py`):
+
+- `truss(bone, x0, z0, width, depth, y0, height, bays)`: a square lattice section with corner posts, a rail ring
+  at every bay line and an X brace in each bay on each chosen face. Long towers are built as repeating 4–5 block
+  segments.
+- `bar(bone, a, b, thickness, mat, axis)`: one diagonal member, a cube rotated about `x` or `z`.
+- `pipe(bone, start, end, radius, flanges=...)`: an axis-aligned pipe with an octagonal section and bolted flanges.
+- `pipe_path(bone, points, radius)`: axis-aligned runs with elbow bodies at the corners.
+- `blink(model, name, bones, period, on, phase)`: an on/off animation for lamp bones.
+
 On the Java side: the block entity implements `GeoBlockEntity` with its animation controllers, and a
 `DefaultedBlockGeoModel` sets the bones that follow live values (scale, hidden). A `GeoBlockRenderer` adds
 `AutoGlowingGeoLayer` and draws the canvas (screen, paint) on top. The block's id goes in
