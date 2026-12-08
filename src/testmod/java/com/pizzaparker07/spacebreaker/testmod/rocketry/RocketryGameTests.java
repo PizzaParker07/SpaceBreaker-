@@ -1729,15 +1729,15 @@ public final class RocketryGameTests {
 
     @GameTest(template = EMPTY)
     public static void shipModulesLayOutEndToEnd(GameTestHelper helper) {
-        var capsule = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER;
-        var tank = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_FIGHTER;
+        var nose = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER;
+        var body = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_FIGHTER;
         var engine = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX;
         // a layout names modules nose first; anything that is not a module is left out
-        var ids = List.of(capsule.layoutId(), tank.layoutId(), Spacebreaker.id("ship/cabin"), engine.layoutId());
+        var ids = List.of(nose.layoutId(), body.layoutId(), Spacebreaker.id("ship/cabin"), engine.layoutId());
         var modules = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.modules(ids);
-        helper.assertTrue(modules.equals(List.of(capsule, tank, engine)), "modules read back from the layout: " + modules);
+        helper.assertTrue(modules.equals(List.of(nose, body, engine)), "modules read back from the layout: " + modules);
         var layout = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(modules);
-        float length = capsule.length() + tank.length() + engine.length();
+        float length = nose.length() + body.length() + engine.length();
         helper.assertTrue(Math.abs(layout.length() - length) < 1e-4, "length is the sum of the modules");
         // tail first from -length/2, each module's rear ring at the last one's front ring, ending at +length/2
         helper.assertTrue(layout.parts().get(0).module() == engine && Math.abs(layout.parts().get(0).z() + length / 2) < 1e-4,
@@ -1749,20 +1749,30 @@ public final class RocketryGameTests {
         helper.assertTrue(layout.axisY() > layout.radius(), "the widest module clears the ground");
         // wings hang on the body: centred on it, not lengthening the craft
         var wings = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA;
-        var winged = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(capsule, tank, engine, wings));
+        var winged = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(nose, body, engine, wings));
         helper.assertTrue(Math.abs(winged.length() - length) < 1e-4, "wings do not lengthen the craft");
-        var body = winged.parts().stream().filter(p -> p.module() == tank).findFirst().orElseThrow();
+        var placedBody = winged.parts().stream().filter(p -> p.module() == body).findFirst().orElseThrow();
         var wing = winged.parts().stream().filter(p -> p.module() == wings).findFirst().orElseThrow();
-        helper.assertTrue(Math.abs(wing.z() + wings.length() / 2 - (body.z() + tank.length() / 2)) < 1e-4, "wings centred on the body");
+        helper.assertTrue(Math.abs(wing.z() + wings.length() / 2 - (placedBody.z() + body.length() / 2)) < 1e-4, "wings centred on the body");
         // a round module next to a flat one gets a collar between them, its round end toward the round module
-        var SM = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.class;
-        var mixed = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(capsule,
+        var mixed = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(nose,
                 com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER, engine));
-        helper.assertTrue(mixed.equals(List.of(capsule, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_ROUND_FLAT,
+        helper.assertTrue(mixed.equals(List.of(nose, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_ROUND_FLAT,
                 com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER,
                 com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_FLAT_ROUND, engine)), "collars between the lines: " + mixed);
-        helper.assertTrue(SM != null && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(capsule, tank, engine))
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(nose, body, engine))
                 .size() == 3, "no collar inside one line");
+                // every module says which line it is: the round ones civil, the flat ones military
+        for (var m : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.all()) {
+            if (m.slot() == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.ADAPTER) {
+                continue;
+            }
+            boolean round = m.id().startsWith("nose_capsule") || m.id().startsWith("nose_canopy") || m.id().startsWith("nose_bridge")
+                    || m.id().startsWith("tank_") || m.id().equals("engine_single") || m.id().equals("engine_twin")
+                    || m.id().equals("engine_quad") || m.id().equals("engine_nuclear");
+            helper.assertTrue((m.line() == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Line.CIVIL) == round,
+                    m.id() + " is in the " + m.line() + " line");
+        }
         helper.succeed();
     }
 
