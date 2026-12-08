@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,connected=true": {
       "model": "spacebreaker:block/fuel_umbilical"
     },
-    "facing=east": {
+    "facing=north,connected=false": {
+      "model": "spacebreaker:block/fuel_umbilical_released"
+    },
+    "facing=east,connected=true": {
       "model": "spacebreaker:block/fuel_umbilical",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,connected=false": {
+      "model": "spacebreaker:block/fuel_umbilical_released",
+      "y": 90
+    },
+    "facing=south,connected=true": {
       "model": "spacebreaker:block/fuel_umbilical",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,connected=false": {
+      "model": "spacebreaker:block/fuel_umbilical_released",
+      "y": 180
+    },
+    "facing=west,connected=true": {
       "model": "spacebreaker:block/fuel_umbilical",
+      "y": 270
+    },
+    "facing=west,connected=false": {
+      "model": "spacebreaker:block/fuel_umbilical_released",
       "y": 270
     }
   }
