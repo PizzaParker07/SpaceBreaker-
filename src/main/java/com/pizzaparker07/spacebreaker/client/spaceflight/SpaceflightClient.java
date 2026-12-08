@@ -99,8 +99,9 @@ public final class SpaceflightClient {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent.class,
                 e -> {
                     var mc = Minecraft.getInstance();
-                    if (mc.player != null && mc.player.getVehicle() instanceof ShipEntity) {
-                        e.setDistance(Math.max(e.getDistance(), CAMERA_DISTANCE));
+                    if (mc.player != null && mc.player.getVehicle() instanceof ShipEntity ship) {
+                        // far enough to see the whole hull, however long the design
+                        e.setDistance(Math.max(e.getDistance(), Math.max(CAMERA_DISTANCE, ship.hullLength() * 0.9F + 3)));
                     }
                 });
     }
