@@ -78,24 +78,17 @@ public final class LodDepth {
     private static volatile float coverage;
     private static volatile long wantedUntil;
     private static int frame;
+    private static int readFbo;
     private static int pbo;
     private static boolean pending;
-    private static com.mojang.blaze3d.pipeline.TextureTarget probeTarget;
-    private static net.minecraft.client.renderer.ShaderInstance probeShader;
-    private static int samples;
-    private static long lastReport;
-    private static String lastSetup = "";
-
-    static void setProbeShader(net.minecraft.client.renderer.ShaderInstance shader) {
-        probeShader = shader;
-    }
+    private static float pendingFar;
+    private static boolean glErrorLogged;
 
     /**
-     * Share of the screen (0..1) where DH drew LOD terrain lately: a 16×9 grid over DH's depth texture, drawn by a small
-     * shader that samples that texture (the way our sky composite does) into colour and read back asynchronously
-     * through a pixel-pack buffer, a few frames late. Reading only happens while someone keeps asking (this call asks
-     * for the next two seconds), so normal play, menus and orbits never read anything back. For effects that need to
-     * know whether LOD ground is in view without DH's data store (whose column queries can hang, see
+     * Share of the screen (0..1) where DH drew LOD terrain lately: a coarse grid of DH's depth texture, read back
+     * asynchronously (the result is a few frames old). Reading only happens while someone keeps asking (this call
+     * asks for the next two seconds), so normal play, menus and orbits never read the depth back. For effects that need
+     * to know whether LOD ground is in view without DH's data store (whose column queries can hang, see
      * {@link DhCompat#lodUnder}).
      */
     public static float coverage() {
@@ -104,24 +97,23 @@ public final class LodDepth {
     }
 
     /**
-     * Called at AFTER_LEVEL on the render thread. While {@link #coverage()} is being asked for, every 5th frame: reads
-     * the grid drawn the last time out of the pixel-pack buffer, then draws and queues the next one.
+     * Called at AFTER_LEVEL on the render thread. While {@link #coverage()} is being asked for, every 5th frame: maps
+     * the grid read the last time (a pixel-pack buffer, so the GPU is not made to wait), then starts the next read.
      */
     static void sample() {
         if (System.nanoTime() > wantedUntil) {
-            pending = false;
+            pending = false; // stale by the time anyone asks again
             return;
         }
-        if (++frame % 5 != 0 || probeShader == null) {
+        if (++frame % 5 != 0) {
             return;
         }
-        com.mojang.blaze3d.pipeline.RenderTarget main = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
-        int oldPack = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER_BINDING);
         int oldRead = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int oldTex = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+        int oldPack = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER_BINDING);
         while (org.lwjgl.opengl.GL11.glGetError() != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
             // errors left by others are not ours to report
         }
-        String setup = "";
         try {
             if (pbo == 0) {
                 pbo = org.lwjgl.opengl.GL15.glGenBuffers();
@@ -132,21 +124,22 @@ public final class LodDepth {
             if (pending) {
                 collect();
             }
-            setup = draw();
-            lastSetup = setup;
+            start();
         } catch (RuntimeException e) {
             coverage = 0F;
             pending = false;
-            lastSetup = "exception " + e;
         } finally {
             org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, oldPack);
             org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, oldRead);
-            main.bindWrite(true);
+            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, oldTex);
             int err = org.lwjgl.opengl.GL11.glGetError();
             if (err != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
                 coverage = 0F;
                 pending = false;
-                lastSetup = lastSetup + ", GL error 0x" + Integer.toHexString(err);
+                if (!glErrorLogged) {
+                    glErrorLogged = true;
+                    Spacebreaker.LOGGER.debug("Reading Distant Horizons' depth left GL error 0x{}; LOD coverage reads as 0", Integer.toHexString(err));
+                }
                 while (org.lwjgl.opengl.GL11.glGetError() != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
                     // leave no error behind
                 }
@@ -154,88 +147,62 @@ public final class LodDepth {
         }
     }
 
-    /** Reads the grid queued last time out of the pixel-pack buffer; reports it now and then while it finds nothing. */
+    /** Reads the grid queued last time out of the pixel-pack buffer. */
     private static void collect() {
         pending = false;
         java.nio.ByteBuffer data = org.lwjgl.opengl.GL30.glMapBufferRange(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, 0,
                 (long) COLS * ROWS * 4, org.lwjgl.opengl.GL30.GL_MAP_READ_BIT);
         if (data == null) {
-            report(-1, 0, 0, "buffer not mapped");
             return;
         }
-        int lod = 0, min = 255, max = 0;
         try {
+            java.nio.FloatBuffer f = data.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int lod = 0;
             for (int i = 0; i < COLS * ROWS; i++) {
-                int r = data.get(i * 4) & 255, g = data.get(i * 4 + 1) & 255;
-                if (r > 127) {
+                if (Math.abs(f.get(i) - pendingFar) > 1.0e-5F) {
                     lod++;
                 }
-                min = Math.min(min, g);
-                max = Math.max(max, g);
             }
             coverage = lod / (float) (COLS * ROWS);
         } finally {
             org.lwjgl.opengl.GL15.glUnmapBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER);
         }
-        report(lod, min, max, "mapped");
     }
 
-    private static void report(int lod, int min, int max, String buffer) {
-        samples++;
-        long now = System.nanoTime();
-        if (samples <= 3 || (lod <= 0 && now - lastReport > 10_000_000_000L)) {
-            lastReport = now;
-            Spacebreaker.LOGGER.info("DH state: LOD coverage: {} of {} grid points show LOD terrain, raw depth {}..{} of 255, buffer {}, {}",
-                    lod, COLS * ROWS, min, max, buffer, lastSetup);
-        }
-    }
-
-    /** Draws the grid into a tiny target and queues its read into the pixel-pack buffer (no wait here). */
-    private static String draw() {
+    /** Queues the grid read from DH's depth texture into the pixel-pack buffer (no wait here). */
+    private static void start() {
         int tex = texture();
         if (tex <= 0) {
             coverage = 0F;
-            return "no DH depth texture";
+            return;
         }
-        if (probeTarget == null) {
-            probeTarget = new com.mojang.blaze3d.pipeline.TextureTarget(COLS, ROWS, false, net.minecraft.client.Minecraft.ON_OSX);
-            probeTarget.setFilterMode(org.lwjgl.opengl.GL11.GL_NEAREST);
+        org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex);
+        int w = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH);
+        int h = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT);
+        if (w <= 0 || h <= 0) {
+            coverage = 0F;
+            return;
         }
-        float far = farDepth();
-        org.joml.Matrix4f oldProjection = new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
-        com.mojang.blaze3d.vertex.VertexSorting oldSorting = com.mojang.blaze3d.systems.RenderSystem.getVertexSorting();
-        org.joml.Matrix4fStack modelView = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.identity();
-        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
-        com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(new org.joml.Matrix4f(), com.mojang.blaze3d.vertex.VertexSorting.ORTHOGRAPHIC_Z);
-        try {
-            probeTarget.bindWrite(true); // also sets the 16×9 viewport
-            com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-            com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
-            com.mojang.blaze3d.systems.RenderSystem.setShader(() -> probeShader);
-            com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, tex);
-            probeShader.safeGetUniform("LodFar").set(far);
-            com.mojang.blaze3d.vertex.BufferBuilder b = com.mojang.blaze3d.vertex.Tesselator.getInstance()
-                    .begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION);
-            b.addVertex(-1F, -1F, 0F);
-            b.addVertex(1F, -1F, 0F);
-            b.addVertex(1F, 1F, 0F);
-            b.addVertex(-1F, 1F, 0F);
-            com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(b.buildOrThrow());
-            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, probeTarget.frameBufferId);
-            org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0);
-            org.lwjgl.opengl.GL11.glReadPixels(0, 0, COLS, ROWS, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, 0L);
-            pending = true;
-        } finally {
-            com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
-            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
-            com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(oldProjection, oldSorting);
-            modelView.popMatrix();
-            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        if (readFbo == 0) {
+            readFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
         }
-        return "texture " + tex + ", far " + far;
+        org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readFbo);
+        org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT,
+                org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex, 0);
+        org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_NONE);
+        if (org.lwjgl.opengl.GL30.glCheckFramebufferStatus(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER) != org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_COMPLETE) {
+            coverage = 0F; // no usable DH depth right now (resizing, not created yet)
+            return;
+        }
+        for (int j = 0; j < ROWS; j++) {
+            for (int i = 0; i < COLS; i++) {
+                int x = (int) ((i + 0.5F) / COLS * w), y = (int) ((j + 0.5F) / ROWS * h);
+                org.lwjgl.opengl.GL11.glReadPixels(x, y, 1, 1, org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT, org.lwjgl.opengl.GL11.GL_FLOAT,
+                        (long) (j * COLS + i) * 4);
+            }
+        }
+        pendingFar = farDepth();
+        pending = true;
     }
 
     /** Depth value of "nothing drawn" in DH's buffer (1 for forward Z, 0 for reversed Z). */
