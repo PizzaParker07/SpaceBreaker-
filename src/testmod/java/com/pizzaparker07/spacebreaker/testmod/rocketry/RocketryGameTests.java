@@ -1728,6 +1728,37 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void shipModulesLayOutEndToEnd(GameTestHelper helper) {
+        var capsule = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE;
+        var tank = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER;
+        var engine = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_SINGLE;
+        // a layout names modules nose first; anything that is not a module is left out
+        var ids = List.of(capsule.layoutId(), tank.layoutId(), Spacebreaker.id("ship/cabin"), engine.layoutId());
+        var modules = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.modules(ids);
+        helper.assertTrue(modules.equals(List.of(capsule, tank, engine)), "modules read back from the layout: " + modules);
+        var layout = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(modules);
+        float length = capsule.length() + tank.length() + engine.length();
+        helper.assertTrue(Math.abs(layout.length() - length) < 1e-4, "length is the sum of the modules");
+        // tail first from -length/2, each module's rear ring at the last one's front ring, ending at +length/2
+        helper.assertTrue(layout.parts().get(0).module() == engine && Math.abs(layout.parts().get(0).z() + length / 2) < 1e-4,
+                "the engine is at the tail");
+        for (int i = 1; i < layout.parts().size(); i++) {
+            var prev = layout.parts().get(i - 1);
+            helper.assertTrue(Math.abs(layout.parts().get(i).z() - (prev.z() + prev.module().length())) < 1e-4, "modules meet end to end");
+        }
+        helper.assertTrue(layout.axisY() > layout.radius(), "the widest module clears the ground");
+        for (var slot : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.values()) {
+            if (slot == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.NOSE
+                    || slot == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.TANK
+                    || slot == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.ENGINE) {
+                helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.inSlot(slot).size() >= 3,
+                        slot + " offers at least three modules");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void slowClimbAndEntry(GameTestHelper helper) {
         // the climb through air is shown for over a minute, and the fall from entry to the chutes takes about half one,
         // so the sky and the planet below change slowly both ways

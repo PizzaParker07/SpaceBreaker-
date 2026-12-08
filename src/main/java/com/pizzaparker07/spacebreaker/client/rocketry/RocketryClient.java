@@ -60,6 +60,12 @@ public final class RocketryClient {
 
     @SubscribeEvent
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        // crafts built at a shipyard: their modules as GeckoLib models (older layouts of whole sections as before)
+        com.pizzaparker07.spacebreaker.client.spaceflight.ShipRenderer.setHullRenderer((ship, parts, pose, buffers, light, partialTick) -> {
+            if (!ShipModuleRenderer.render(parts, pose, buffers, light, partialTick)) {
+                ShipHullRenderer.render(parts, pose, buffers, light);
+            }
+        });
         com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlock.openScreen = pos -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.level != null && mc.level.getBlockEntity(pos) instanceof com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity be) {
