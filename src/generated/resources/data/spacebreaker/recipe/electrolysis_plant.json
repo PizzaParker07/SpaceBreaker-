@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "c:plates/aluminum_lithium"
+    },
+    "C": {
+      "item": "spacebreaker:advanced_circuit"
+    },
+    "E": {
+      "item": "spacebreaker:electrolyzer"
+    },
+    "S": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "pattern": [
+    "EAE",
+    "SCS",
+    "EAE"
+  ],
+  "result": {
+    "count": 1,
+    "id": "spacebreaker:electrolysis_plant"
+  }
+}

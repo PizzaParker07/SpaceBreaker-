@@ -173,6 +173,17 @@ final class MissionsPanel implements TabletPanel, ClientAdvancements.Listener {
             float pulse = 0.5F + 0.5F * Mth.sin(seconds * 3.2F);
             g.drawString(font, Component.translatable("gui.spacebreaker.tablet.missions.next"), x + 10, cardY + 7,
                     TabletStyle.alpha(TabletStyle.AMBER_BRIGHT, 0.65F + 0.35F * pulse), false);
+            // where this goal is on the road: a step counter and one segment per step
+            Component step = Component.translatable("gui.spacebreaker.tablet.missions.step", n + 1, ROAD.size());
+            int stepX = x + w - 10 - font.width(step);
+            g.drawString(font, step, stepX, cardY + 7, TabletStyle.CYAN_BRIGHT, false);
+            int segW = 4, segGap = 1, segsW = ROAD.size() * (segW + segGap) - segGap;
+            int segX = x + w - 10 - segsW, segY = cardY + 17;
+            for (int i = 0; i < ROAD.size(); i++) {
+                int col = i < n && done(ROAD.get(i)) ? TabletStyle.CYAN : i == n
+                        ? TabletStyle.alpha(TabletStyle.AMBER_BRIGHT, 0.6F + 0.4F * pulse) : 0xFF2C4A66;
+                g.fill(segX + i * (segW + segGap), segY, segX + i * (segW + segGap) + segW, segY + 3, col);
+            }
             // icon on a lit disc
             int ix = x + 12, iy = cardY + 22;
             g.fill(ix - 4, iy - 4, ix + 20, iy + 20, 0x331A9DB0);

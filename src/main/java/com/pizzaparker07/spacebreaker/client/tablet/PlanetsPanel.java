@@ -129,21 +129,22 @@ final class PlanetsPanel implements TabletPanel {
         // the chosen world
         int px = x + listW + 8, pw = w - listW - 8;
         Optional<CelestialBody> body = Locations.body(selected);
-        int r = Math.min(42, Math.min(pw / 4, h / 3));
-        int bcx = px + r + 18, bcy = y + r + 18;
-        // a faint target ring and a moon on a dotted orbit, turning
+        int r = Math.max(24, Math.min(58, Math.min(pw / 5, (h - 118) / 2 - 8)));
+        int bcx = px + r + 20, bcy = y + r + 18;
+        // a faint target ring and a moon on a dotted orbit, the world turning slowly inside
         drawOrbit(g, bcx, bcy, r + 10, seconds);
-        if (!BodyPreview.draw(g, selected, bcx, bcy, r, seconds * 0.35F)) {
+        if (!BodyPreview.draw(g, selected, bcx, bcy, r, seconds * 0.2F)) {
             disc(g, bcx, bcy, r);
         }
-        int tx = px + 2 * r + 42, tw = px + pw - tx;
+        int tx = px + 2 * r + 46, tw = px + pw - tx;
         g.drawString(font, Location.bodyName(selected).copy().withStyle(s -> s.withBold(true)), tx, y + 8, TabletStyle.TEXT, false);
         Component kind = Component.translatable("gui.spacebreaker.star_map.kind." + body.map(b -> b.type().name()).orElse("TERRESTRIAL").toLowerCase(Locale.ROOT));
         g.drawString(font, kind, tx, y + 20, TabletStyle.AMBER_BRIGHT, false);
         String aboutKey = "gui.spacebreaker.star_map.about." + selected.getPath();
         if (I18n.exists(aboutKey) && tw > 40) {
             List<FormattedCharSequence> lines = font.split(Component.translatable(aboutKey), tw);
-            for (int i = 0; i < Math.min(5, lines.size()); i++) {
+            int maxLines = Math.max(2, (2 * r - 34) / 10);
+            for (int i = 0; i < Math.min(maxLines, lines.size()); i++) {
                 g.drawString(font, lines.get(i), tx, y + 34 + i * 10, TabletStyle.TEXT_DIM, false);
             }
         }
@@ -153,26 +154,27 @@ final class PlanetsPanel implements TabletPanel {
             Component link = Component.translatable("gui.spacebreaker.tablet.missions.read");
             linkW = font.width(link) + 10;
             linkX = tx;
-            linkY = y + 2 * r + 20;
+            linkY = y + 2 * r + 14;
             boolean hot = mouseX >= linkX && mouseX < linkX + linkW && mouseY >= linkY && mouseY < linkY + 12;
             g.fill(linkX, linkY, linkX + linkW, linkY + 12, hot ? 0x663FD6E6 : 0x331A9DB0);
             TabletStyle.outline(g, linkX, linkY, linkW, 12, TabletStyle.CYAN);
             g.drawString(font, link, linkX + 5, linkY + 2, TabletStyle.CYAN_BRIGHT, false);
         }
         // numbers and dangers
-        int statY = y + 2 * r + 42;
+        int statY = y + 2 * r + 36;
         if (body.isPresent()) {
             CelestialBody b = body.get();
             int col = (pw - 8) / 3;
             stat(g, font, px, statY, col, Component.translatable("gui.spacebreaker.tablet.planets.gravity"),
-                    String.format(Locale.ROOT, "%.2f g", b.physical().surfaceGravity() / 9.81));
+                    TabletStyle.num("%.2f g", b.physical().surfaceGravity() / 9.81));
             stat(g, font, px + col + 4, statY, col, Component.translatable("gui.spacebreaker.tablet.planets.temperature"),
-                    String.format(Locale.ROOT, "%d / %d °C", Math.round(b.climate().dayTempC()), Math.round(b.climate().nightTempC())));
+                    TabletStyle.num("%d / %d °C", Math.round(b.climate().dayTempC()), Math.round(b.climate().nightTempC())));
             double kpa = b.atmosphere().pressureKpa();
             stat(g, font, px + 2 * (col + 4), statY, col, Component.translatable("gui.spacebreaker.tablet.planets.air"),
                     kpa < 0.01 ? Component.translatable("gui.spacebreaker.star_map.hazard.no_air").getString()
-                            : kpa < 10 ? String.format(Locale.ROOT, "%.2f kPa", kpa) : String.format(Locale.ROOT, "%.0f kPa", kpa));
-            int chipX = px, chipY = statY + 30;
+                            : kpa < 10 ? TabletStyle.num("%.2f kPa", kpa) : TabletStyle.num("%.0f kPa", kpa));
+            orbitSketch(g, font, px, statY + 28, pw, 36, b, seconds);
+            int chipX = px, chipY = statY + 70;
             for (StarMapData.Hazard hz : StarMapData.hazards(b)) {
                 Component c = Component.translatable(hz.key());
                 int cw = font.width(c) + 8;
@@ -186,6 +188,55 @@ final class PlanetsPanel implements TabletPanel {
                 chipX += cw + 4;
             }
         }
+    }
+
+    private static final double KM_PER_AU = 149_597_870.7;
+
+    /**
+     * A small orbit sketch: the Sun on the left, a line out to the far planets with a tick for each, and this world
+     * (or the planet it circles) on it, with its distance from the Sun, its day and its year.
+     */
+    private void orbitSketch(GuiGraphics g, Font font, int x, int y, int w, int hh, CelestialBody b, float seconds) {
+        TabletStyle.panel(g, x, y, w, hh);
+        ResourceLocation sys = StarMapData.system(selected);
+        CelestialBody around = Locations.body(sys).filter(p -> p.orbit().semiMajorAxisKm() > 0).orElse(b);
+        double au = around.orbit().semiMajorAxisKm() / KM_PER_AU;
+        // the line from the Sun, log scale 0.3 .. 60 AU
+        int lx0 = x + 14, lx1 = x + w - 10, ly = y + 12;
+        MapPanel.disc(g, lx0, ly, 4F, TabletStyle.AMBER_BRIGHT);
+        g.fill(lx0 + 6, ly, lx1, ly + 1, 0x553FD6E6);
+        for (ResourceLocation p : StarMapData.planets()) {
+            Optional<CelestialBody> pb = Locations.body(p);
+            if (pb.isEmpty() || pb.get().orbit().semiMajorAxisKm() <= 0) {
+                continue;
+            }
+            int tx = lineX(pb.get().orbit().semiMajorAxisKm() / KM_PER_AU, lx0 + 8, lx1);
+            g.fill(tx, ly - 2, tx + 1, ly + 3, 0x881A9DB0);
+        }
+        if (au > 0) {
+            int wx = lineX(au, lx0 + 8, lx1);
+            boolean blink = (int) (seconds * 2) % 2 == 0;
+            MapPanel.disc(g, wx, ly, 2.5F, TabletStyle.CYAN_BRIGHT);
+            Hologram.brackets(g, wx - 5, ly - 5, 11, 11, 3, blink ? TabletStyle.CYAN : TabletStyle.CYAN_DIM);
+        }
+        // the numbers
+        String dist = au > 0 ? TabletStyle.num("%.2f", au) : "—";
+        double dayH = b.rotation().dayLengthHours();
+        String day = b.rotation().tidallyLocked() && b.orbit().periodDays() > 0
+                ? days(b.orbit().periodDays()) : Math.abs(dayH) >= 48 ? days(Math.abs(dayH) / 24) : TabletStyle.num("%.1f h", Math.abs(dayH));
+        String year = around.orbit().periodDays() > 0 ? days(around.orbit().periodDays()) : "—";
+        Component line = Component.translatable("gui.spacebreaker.tablet.planets.orbit", dist, day, year);
+        g.drawString(font, font.plainSubstrByWidth(line.getString(), w - 12), x + 6, y + hh - 13, TabletStyle.TEXT_DIM, false);
+    }
+
+    private static String days(double d) {
+        return d >= 1000 ? TabletStyle.num("%.1f %s", d / 365.25, I18n.get("gui.spacebreaker.tablet.planets.years"))
+                : TabletStyle.num(d < 10 ? "%.1f %s" : "%.0f %s", d, I18n.get("gui.spacebreaker.tablet.planets.days"));
+    }
+
+    private static int lineX(double au, int x0, int x1) {
+        double f = Math.log(Math.max(0.3, au) / 0.3) / Math.log(60 / 0.3);
+        return x0 + (int) Math.round((x1 - x0) * Math.min(1, f));
     }
 
     private static void stat(GuiGraphics g, Font font, int x, int y, int w, Component label, String value) {

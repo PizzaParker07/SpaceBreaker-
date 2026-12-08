@@ -1,0 +1,35 @@
+{
+  "name": "multiblock.spacebreaker.electrolysis_plant",
+  "controller": "C",
+  "tech": "spacebreaker:industrial_electrolysis",
+  "self_assembling": true,
+  "layers": [
+    [
+      "CL",
+      "LL"
+    ],
+    [
+      "UU",
+      "UU"
+    ]
+  ],
+  "key": {
+    "C": {
+      "block": "spacebreaker:electrolysis_plant"
+    },
+    "L": {
+      "block": "spacebreaker:machine_part",
+      "properties": {
+        "shape": "plant_lower",
+        "facing": "north"
+      }
+    },
+    "U": {
+      "block": "spacebreaker:machine_part",
+      "properties": {
+        "shape": "plant_upper",
+        "facing": "north"
+      }
+    }
+  }
+}

@@ -218,14 +218,21 @@ class Model:
             if cubes:
                 out['cubes'] = cubes
             bones.append(out)
+        # visible bounds from the model's extent (blocks), so large models are not culled while on screen
+        xs = [v for b in self.bones for c in b.cubes for v in (c.fr[0] - 8, c.to[0] - 8, c.fr[2] - 8, c.to[2] - 8)] or [8]
+        ys = [v for b in self.bones for c in b.cubes for v in (c.fr[1], c.to[1])] or [16]
+        vw = max(3, int(2 * max(abs(v) for v in xs) / 16) + 2)
+        vh = max(3, int(max(ys) / 16) + 2)
         return {'format_version': '1.12.0', 'minecraft:geometry': [{
             'description': {'identifier': f'geometry.{self.name}', 'texture_width': W, 'texture_height': H,
-                            'visible_bounds_width': 3, 'visible_bounds_height': 3, 'visible_bounds_offset': [0, 1.5, 0]},
+                            'visible_bounds_width': vw, 'visible_bounds_height': vh,
+                            'visible_bounds_offset': [0, vh / 2, 0]},
             'bones': bones}]}
 
     def animation(self, name, length, loop=True, bones=None):
-        """bones: {bone: {'rotation'|'position'|'scale': {time_s: [x, y, z] or {'vector': [...], 'easing': ...}}}}.
-        Vectors are in Java model space; x is mirrored here for Bedrock (rotation y/z and position x flip sign)."""
+        """bones: {bone: {'rotation'|'position'|'scale': {time_s: [x, y, z]}}}. loop: True, False or
+        'hold_on_last_frame'. Vectors are in Java model space; x is mirrored here for Bedrock (rotation y/z and
+        position x flip sign)."""
         conv = {}
         for bone, chans in (bones or {}).items():
             conv[bone] = {}
