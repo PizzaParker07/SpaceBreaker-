@@ -268,6 +268,230 @@ def icon_planets() -> Canvas:
     ], L)
 
 
+def icon_map() -> Canvas:
+    return _icon([
+        "................",
+        "................",
+        "....dddddddd....",
+        "..dd........dd..",
+        ".d...cccccc...d.",
+        "d...c......c..ad",
+        "d..c...aa...c..d",
+        "d..c...aa...c..d",
+        "d...c......C...d",
+        ".d...cccccc...d.",
+        "..dd........dd..",
+        "....dddddddd....",
+        "................",
+        "................",
+        "................",
+        "................",
+    ], L)
+
+
+def icon_home() -> Canvas:
+    return _icon([
+        "................",
+        "................",
+        "..ccc.ccc.ccc...",
+        "..cCc.cCc.cCc...",
+        "..ccc.ccc.ccc...",
+        "................",
+        "..ccc.aaa.ccc...",
+        "..cCc.aAa.cCc...",
+        "..ccc.aaa.ccc...",
+        "................",
+        "..ccc.ccc.ccc...",
+        "..cCc.cCc.cCc...",
+        "..ccc.ccc.ccc...",
+        "................",
+        "................",
+        "................",
+    ], L)
+
+
+# ----------------------------------------------------------------------------- high-resolution app icons
+# The home screen shows its apps as 32x32 GUI tiles; they are drawn here at 64x64 (supersampled from 256x256) so
+# they stay crisp at GUI scale 2 and above. One look for all: a dark glass tile with a cyan rim and a top gloss,
+# the app's glyph in cyan line art with one amber accent.
+
+from PIL import ImageDraw  # noqa: E402
+
+S = 256  # drawing size, scaled down to 64
+
+
+def _rgba(c, a=255):
+    return tuple(c[:3]) + (a,)
+
+
+def _tile() -> Image.Image:
+    img = _img(S, S)
+    d = ImageDraw.Draw(img)
+    # drop shadow, rim, glass
+    d.rounded_rectangle((10, 16, S - 6, S - 2), 44, fill=(0, 0, 0, 120))
+    d.rounded_rectangle((6, 6, S - 10, S - 14), 44, fill=_rgba(CYAN[1]))
+    d.rounded_rectangle((14, 14, S - 18, S - 22), 38, fill=_rgba(GLASS[1]))
+    # glass gradient
+    grad = _img(S, S)
+    gp = grad.load()
+    for y in range(S):
+        t = y / S
+        c = mix(GLASS[3], GLASS[0], t)
+        for x in range(S):
+            gp[x, y] = _rgba(c)
+    mask = _img(S, S)
+    ImageDraw.Draw(mask).rounded_rectangle((18, 18, S - 22, S - 26), 34, fill=(255, 255, 255, 255))
+    img.paste(grad, (0, 0), mask)
+    # faint scan lines on the glass
+    over = _img(S, S)
+    od = ImageDraw.Draw(over)
+    for y in range(22, S - 28, 8):
+        od.line((22, y, S - 26, y), fill=_rgba(CYAN[2], 14), width=2)
+    # top gloss
+    od.rounded_rectangle((26, 22, S - 30, 70), 26, fill=(255, 255, 255, 22))
+    img.alpha_composite(over)
+    return img
+
+
+def _finish(img: Image.Image) -> Image.Image:
+    return img.resize((64, 64), Image.LANCZOS)
+
+
+def _glow(img: Image.Image, draw_fn, colour, width):
+    """Draws a stroke twice: a wide faint halo, then the line itself."""
+    halo = _img(S, S)
+    draw_fn(ImageDraw.Draw(halo), _rgba(colour, 60), width + 14)
+    img.alpha_composite(halo)
+    line = _img(S, S)
+    draw_fn(ImageDraw.Draw(line), _rgba(colour), width)
+    img.alpha_composite(line)
+
+
+def app_guide() -> Image.Image:
+    img = _tile()
+    c = CYAN[3]
+
+    def book(d, col, w):
+        d.line((128, 78, 128, 190), fill=col, width=w)
+        d.polygon((128, 78, 60, 66, 60, 178, 128, 190), outline=col, width=w)
+        d.polygon((128, 78, 196, 66, 196, 178, 128, 190), outline=col, width=w)
+    _glow(img, book, c, 8)
+    d = ImageDraw.Draw(img)
+    for i, y in enumerate((96, 116, 136, 156)):
+        d.line((76, y - 2, 114, y + 3), fill=_rgba(CYAN[2]), width=6)
+        if i < 3:
+            d.line((142, y + 3, 180, y - 2), fill=_rgba(CYAN[2]), width=6)
+    # amber bookmark
+    d.polygon((166, 60, 184, 60, 184, 108, 175, 98, 166, 108), fill=_rgba(AMBER[3]))
+    return _finish(img)
+
+
+def app_tech() -> Image.Image:
+    img = _tile()
+    nodes = [(76, 80), (76, 176), (128, 128), (184, 84), (184, 172)]
+
+    def tree(d, col, w):
+        d.line((76, 80, 128, 128), fill=col, width=w)
+        d.line((76, 176, 128, 128), fill=col, width=w)
+        d.line((128, 128, 184, 84), fill=col, width=w)
+        d.line((128, 128, 184, 172), fill=col, width=w)
+    _glow(img, tree, CYAN[2], 7)
+    d = ImageDraw.Draw(img)
+    for i, (x, y) in enumerate(nodes):
+        r = 20 if i == 2 else 16
+        fill = AMBER[3] if i == 2 else GLASS[2]
+        d.ellipse((x - r, y - r, x + r, y + r), fill=_rgba(fill), outline=_rgba(CYAN[3] if i != 2 else AMBER[4]), width=7)
+    d.ellipse((120, 120, 136, 136), fill=_rgba(AMBER[4]))
+    return _finish(img)
+
+
+def app_missions() -> Image.Image:
+    img = _tile()
+
+    def rings(d, col, w):
+        d.ellipse((58, 60, 198, 200), outline=col, width=w)
+        d.ellipse((90, 92, 166, 168), outline=col, width=w)
+    _glow(img, rings, CYAN[3], 7)
+    d = ImageDraw.Draw(img)
+    for a in range(0, 360, 90):
+        x = 128 + 82 * math.cos(math.radians(a))
+        y = 130 + 82 * math.sin(math.radians(a))
+        x2 = 128 + 60 * math.cos(math.radians(a))
+        y2 = 130 + 60 * math.sin(math.radians(a))
+        d.line((x, y, x2, y2), fill=_rgba(CYAN[3]), width=7)
+    d.ellipse((112, 114, 144, 146), fill=_rgba(AMBER[3]))
+    d.ellipse((120, 122, 136, 138), fill=_rgba(AMBER[4]))
+    # a check flag in the corner: the goal
+    d.line((182, 60, 182, 104), fill=_rgba(ALU[4]), width=6)
+    d.polygon((184, 60, 214, 70, 184, 82), fill=_rgba(AMBER[3]))
+    return _finish(img)
+
+
+def app_planets() -> Image.Image:
+    img = _tile()
+    d = ImageDraw.Draw(img)
+    # the ring behind
+    d.arc((40, 104, 216, 168), 180, 360, fill=_rgba(AMBER[2]), width=8)
+    # the ball, lit from the top left
+    ball = _img(S, S)
+    bp = ball.load()
+    for y in range(68, 190):
+        for x in range(68, 190):
+            dx, dy = (x - 128) / 60, (y - 128) / 60
+            r2 = dx * dx + dy * dy
+            if r2 <= 1:
+                z = math.sqrt(1 - r2)
+                light = max(0, (-dx * 0.55 - dy * 0.6 + z * 0.6))
+                band = 0.08 * math.sin(dy * 9)
+                c = mix(CYAN[0], CYAN[3], max(0, min(1, light * 0.95 + band)))
+                bp[x, y] = _rgba(c)
+    img.alpha_composite(ball)
+    d = ImageDraw.Draw(img)
+    d.ellipse((68, 68, 188, 188), outline=_rgba(CYAN[4], 160), width=4)
+    # the ring in front
+    d.arc((40, 104, 216, 168), 0, 180, fill=_rgba(AMBER[3]), width=8)
+    return _finish(img)
+
+
+def app_map() -> Image.Image:
+    img = _tile()
+    d = ImageDraw.Draw(img)
+    for i, r in enumerate((36, 62, 90)):
+        d.ellipse((128 - r, 132 - r * 0.62, 128 + r, 132 + r * 0.62), outline=_rgba(CYAN[2 if i < 2 else 1]), width=5)
+    d.ellipse((116, 120, 140, 144), fill=_rgba(AMBER[3]))
+    d.ellipse((121, 125, 135, 139), fill=_rgba(AMBER[4]))
+    # planets on their orbits
+    for r, a, col in ((36, 210, CYAN[3]), (62, 330, CYAN[4]), (90, 70, CYAN[3])):
+        x = 128 + r * math.cos(math.radians(a))
+        y = 132 + r * 0.62 * math.sin(math.radians(a))
+        d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=_rgba(col))
+    # a dashed transfer arc from the second orbit to the third
+    pts = []
+    for k in range(0, 21):
+        t = math.radians(330 + k * 5)
+        rr = 62 + (90 - 62) * (k / 20)
+        pts.append((128 + rr * math.cos(t), 132 + rr * 0.62 * math.sin(t)))
+    for k in range(0, len(pts) - 1, 2):
+        d.line((pts[k], pts[k + 1]), fill=_rgba(AMBER[3]), width=5)
+    return _finish(img)
+
+
+def app_home() -> Image.Image:
+    """The tablet's own mark for the home screen header: a tiny mission patch (orbit round a dot)."""
+    img = _img(S, S)
+    d = ImageDraw.Draw(img)
+    d.ellipse((24, 24, S - 24, S - 24), outline=_rgba(CYAN[3]), width=14)
+    d.ellipse((96, 96, S - 96, S - 96), fill=_rgba(AMBER[3]))
+    pts = []
+    for k in range(73):
+        a = math.radians(k * 5)
+        x, y = 100 * math.cos(a), 34 * math.sin(a)
+        r = math.radians(-28)
+        pts.append((128 + x * math.cos(r) - y * math.sin(r), 128 + x * math.sin(r) + y * math.cos(r)))
+    d.line(pts, fill=_rgba(AMBER[4]), width=12)
+    return _finish(img)
+
+
 def export(save):
     save(shell(), 'item', 'tablet_shell')
     save(screen(False), 'item', 'tablet_screen_off')
@@ -285,5 +509,8 @@ def export(save):
     with open(os.path.join(sprites, 'bezel.png.mcmeta'), 'w') as f:
         f.write('{"gui": {"scaling": {"type": "nine_slice", "width": 64, "height": 64, "border": 16}}}\n')
     for name, fn in (('icon_guide', icon_guide), ('icon_tech', icon_tech), ('icon_missions', icon_missions),
-                     ('icon_planets', icon_planets)):
+                     ('icon_planets', icon_planets), ('icon_map', icon_map), ('icon_home', icon_home)):
         save(fn(), 'gui/sprites/tablet', name)
+    for name, fn in (('app_guide', app_guide), ('app_tech', app_tech), ('app_missions', app_missions),
+                     ('app_planets', app_planets), ('app_map', app_map), ('app_mark', app_home)):
+        fn().save(os.path.join(sprites, name + '.png'))

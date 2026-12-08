@@ -23,18 +23,11 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The electrolyzer's live parts, drawn over its model (tools/models/modules/machines_flagship.py, whose geometry the
- * constants below follow; model pixels, front = north, viewer's left = +x):
- * <ul>
- *   <li>the mission-control screen in the head: water, hydrogen and oxygen levels, a charge graph, the batch
- *       progress and a status light, readable from a few blocks without opening the machine;</li>
- *   <li>water in the two glass cells and, while it runs, bubbles rising through it, twice as many on the hydrogen
- *       side (2 H2 for every O2);</li>
- *   <li>the circulation pump's impeller behind its grille, spinning up and coasting down;</li>
- *   <li>the light rail: an amber chase while it runs, all lenses blinking amber without power, red when an outlet
- *       is full.</li>
- * </ul>
- * The screen and the lights are full-bright; the water and the impeller take the light in front of the machine.
+ * The electrolyzer's canvas, drawn over its GeckoLib model by {@link ElectrolyzerGeoRenderer} (model geometry in
+ * tools/models/modules/geo_electrolyzer.py; model pixels, front = north, viewer's left = +x): the mission-control
+ * screen in the head (water, hydrogen and oxygen levels, a charge graph, the batch progress and a status light,
+ * readable from a few blocks without opening the machine) and the stencilled paint on the flanks. The moving parts
+ * and the state lights are bones of the model, animated by GeckoLib.
  */
 public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachineBlockEntity> {
     private static final net.minecraft.resources.ResourceLocation WHITE = Spacebreaker.id("block/flagship_white");
@@ -65,7 +58,6 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
         long gameTime = be.getLevel().getGameTime();
         float t = gameTime + partialTick;
         be.sampleCharge(gameTime);
-        int front = LevelRenderer.getLightColor(be.getLevel(), be.getBlockPos().relative(facing));
         TextureAtlasSprite white = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(WHITE);
         Quads q = new Quads(buffers, white);
 
@@ -76,9 +68,6 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
         pose.translate(-0.5F, 0F, -0.5F);
         pose.scale(1F / 16F, 1F / 16F, 1F / 16F);
 
-        cells(pose, q, be, lit, t, front);
-        impeller(pose, q, be, lit, partialTick, front);
-        lights(pose, q, be, lit, t);
         screen(pose, q, buffers, be, lit, t);
         flanks(pose, buffers, be, facing);
         pose.popPose();
@@ -127,77 +116,6 @@ public class ElectrolyzerRenderer implements BlockEntityRenderer<ProcessingMachi
             case WEST -> 270F;
             default -> 0F;
         };
-    }
-
-    // ------------------------------------------------------------------ cells
-
-    /** Water in both cells at the input tank's level; bubbles while running (hydrogen cell at +x, oxygen at -x). */
-    private static void cells(PoseStack pose, Quads q, ElectrolyzerBlockEntity be, boolean lit, float t, int light) {
-        float level = be.tank(0).fraction();
-        float bottom = 2.55F, top = 6.45F;
-        float surface = bottom + (top - bottom) * level;
-        for (int cell = 0; cell < 2; cell++) {
-            float x0 = cell == 0 ? 11F : 1F;
-            if (level > 0.01F) {
-                q.box(pose, x0 + 0.3F, bottom, 1.3F, x0 + 3.7F, surface, 3.7F, 0x9C3C8CDC, light);
-            }
-            if (!lit || level < 0.08F) {
-                continue;
-            }
-            int n = cell == 0 ? 6 : 3;
-            for (int i = 0; i < n; i++) {
-                float phase = (i * 0.618F + cell * 0.31F) % 1F;
-                float rise = ((t * (0.045F + 0.01F * (i % 3)) + phase) % 1F);
-                float y = bottom + 0.2F + rise * (surface - bottom - 0.5F);
-                float x = x0 + 2F + Mth.sin(t * 0.21F + i * 2.1F) * 0.9F;
-                float z = 2.5F + Mth.cos(i * 1.7F + cell) * 0.7F;
-                float r = 0.18F + 0.06F * (i % 2);
-                q.box(pose, x - r, y - r, z - r, x + r, y + r, z + r, 0xD0E6F6FF, light);
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ pump
-
-    /** Four-blade impeller behind the grille (centre x 8, y 4.5, between the grille and the body at z 3.5..4). */
-    private static void impeller(PoseStack pose, Quads q, ElectrolyzerBlockEntity be, boolean lit, float partialTick, int light) {
-        float angle = be.pumpAngle(lit, partialTick);
-        float cx = 8F, cy = 4.5F, z = 3.75F;
-        q.rect(pose, cx - 0.6F, cy - 0.6F, cx + 0.6F, cy + 0.6F, z - 0.05F, 0xFF4A525C, light);
-        for (int k = 0; k < 4; k++) {
-            float a = angle + k * Mth.HALF_PI;
-            float ca = Mth.cos(a), sa = Mth.sin(a);
-            // a blade from the hub to the rim, slightly swept: two inner corners, two outer
-            float r0 = 0.5F, r1 = 2.2F, w0 = 0.35F, w1 = 0.6F;
-            float[][] c = {{r0, -w0}, {r1, -w1 + 0.25F}, {r1, w1 + 0.25F}, {r0, w0}};
-            float[] xs = new float[4], ys = new float[4];
-            for (int i = 0; i < 4; i++) {
-                xs[i] = cx + c[i][0] * ca - c[i][1] * sa;
-                ys[i] = cy + c[i][0] * sa + c[i][1] * ca;
-            }
-            q.flat(pose, xs, ys, z, k % 2 == 0 ? 0xFF98A2AE : 0xFF86909C, light);
-        }
-    }
-
-    // ------------------------------------------------------------------ light rail
-
-    /** Lenses at x 13.5, 11.5 .. 3.5 on the rail (y 7..8, front at z 0.5). */
-    private static void lights(PoseStack pose, Quads q, ElectrolyzerBlockEntity be, boolean lit, float t) {
-        int status = be.status();
-        for (int k = 0; k < 6; k++) {
-            float cx = 13.5F - 2F * k;
-            int color = 0;
-            if (status == 2) {
-                color = ((int) (t / 5) % 2 == 0) ? RED : 0;
-            } else if (status == 1) {
-                color = ((int) (t / 10) % 2 == 0) ? AMBER : 0;
-            } else if (lit && (int) (t / 3) % 6 == k) {
-                color = AMBER;
-            }
-            if (color != 0) {
-                q.rect(pose, cx - 0.45F, 7.1F, cx + 0.45F, 7.9F, 0.44F, color, LightTexture.FULL_BRIGHT, -1);
-            }
-        }
     }
 
     // ------------------------------------------------------------------ screen

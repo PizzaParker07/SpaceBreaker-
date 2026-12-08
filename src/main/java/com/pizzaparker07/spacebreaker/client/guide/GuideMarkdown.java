@@ -417,7 +417,27 @@ public final class GuideMarkdown {
 
     // ================================================================== inline
 
-    public static final int LINK_COLOR = 0x1D63C4, ITEM_COLOR = 0x2F5E86, CODE_COLOR = 0x7A2E6E, KEY_COLOR = 0x0F6B61, TECH_COLOR = 0xA4520F;
+    /** Text colours of the current theme: dark ink on cream paper, or light text on the tablet's dark glass. */
+    public static int LINK_COLOR = 0x1D63C4, ITEM_COLOR = 0x2F5E86, CODE_COLOR = 0x7A2E6E, KEY_COLOR = 0x0F6B61, TECH_COLOR = 0xA4520F;
+    /** Whether chapters are parsed for the dark (tablet) theme; parsed chapters are cached per theme. */
+    public static boolean dark;
+
+    public static void theme(boolean dark) {
+        GuideMarkdown.dark = dark;
+        if (dark) {
+            LINK_COLOR = 0x6FE3F0;
+            ITEM_COLOR = 0x9AD0FF;
+            CODE_COLOR = 0xE7A6DC;
+            KEY_COLOR = 0x7FEBCB;
+            TECH_COLOR = 0xFFB85C;
+        } else {
+            LINK_COLOR = 0x1D63C4;
+            ITEM_COLOR = 0x2F5E86;
+            CODE_COLOR = 0x7A2E6E;
+            KEY_COLOR = 0x0F6B61;
+            TECH_COLOR = 0xA4520F;
+        }
+    }
 
     /** Parses inline markup into a styled component. */
     public static MutableComponent inline(String text, References refs) {
@@ -557,8 +577,19 @@ public final class GuideMarkdown {
         emit(buf, out, style);
     }
 
-    /** The guide's own tones, readable on cream paper. */
+    /** The guide's own tones, readable on cream paper (or, brighter, on the tablet's dark glass). */
     private static TextColor named(String name) {
+        if (dark) {
+            return TextColor.fromRgb(switch (name) {
+                case "blue" -> 0x6FB6FF;
+                case "orange" -> 0xFFA24A;
+                case "green" -> 0x6FD98A;
+                case "purple" -> 0xC7A0FF;
+                case "red" -> 0xFF7A6A;
+                case "gold" -> 0xFFD060;
+                default -> 0xA8B8C4;
+            });
+        }
         return TextColor.fromRgb(switch (name) {
             case "blue" -> 0x1D63C4;
             case "orange" -> 0xC8620C;
@@ -584,7 +615,7 @@ public final class GuideMarkdown {
         if (f != null && f.isColor()) {
             return TextColor.fromLegacyFormat(f);
         }
-        return TextColor.fromRgb(0x3B2A1A);
+        return TextColor.fromRgb(dark ? 0xE8F4F8 : 0x3B2A1A);
     }
 
     private static void emit(StringBuilder buf, MutableComponent out, Style style) {

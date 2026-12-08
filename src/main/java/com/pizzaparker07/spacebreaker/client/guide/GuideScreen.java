@@ -68,7 +68,25 @@ public class GuideScreen extends Screen {
     private static int W = 360, H = 220, PAGE = 174, BOOK_PAGE_W = 150, TOP = 19, LEFT_X = 19, RIGHT_X = 191;
     private static float TS = 1F;
     private static int PAGE_W = 150, PAGE_H = 170;
-    static final int INK = 0x2E2419, INK_SOFT = 0x6E5F4B, INK_FAINT = 0x9C8C72, TITLE = 0x1C4F8F, SUBTITLE = 0xA4520F, LINK = GuideMarkdown.LINK_COLOR;
+    /** Page colours of the current theme (cream paper, or dark glass on the tablet); see {@link #applyTheme}. */
+    static int INK = 0x2E2419, INK_SOFT = 0x6E5F4B, INK_FAINT = 0x9C8C72, TITLE = 0x1C4F8F, SUBTITLE = 0xA4520F, LINK = GuideMarkdown.LINK_COLOR,
+            ORNAMENT = 0xCDBB94;
+
+    /** On the tablet the pages are dark glass with light text, cyan titles and amber accents; alone, cream paper. */
+    private void applyTheme() {
+        boolean d = host != null;
+        if (GuideMarkdown.dark == d && INK == (d ? 0xDCEAF0 : 0x2E2419)) {
+            return;
+        }
+        GuideMarkdown.theme(d);
+        INK = d ? 0xDCEAF0 : 0x2E2419;
+        INK_SOFT = d ? 0x9FB7C6 : 0x6E5F4B;
+        INK_FAINT = d ? 0x5F7A92 : 0x9C8C72;
+        TITLE = d ? 0x9AF4FB : 0x1C4F8F;
+        SUBTITLE = d ? 0xFFC457 : 0xA4520F;
+        LINK = GuideMarkdown.LINK_COLOR;
+        ORNAMENT = d ? 0x1A9DB0 : 0xCDBB94;
+    }
 
     private enum Mode { CONTENTS, CHAPTER, SEARCH }
 
@@ -123,6 +141,7 @@ public class GuideScreen extends Screen {
 
     @Override
     protected void init() {
+        applyTheme();
         int fullW = host != null ? areaW : width, fullH = host != null ? areaH : height;
         int bookH = Math.max(160, Math.min(fullH - 20 - 2 * 6 - 4, 290));
         int pageH = bookH - 12;
@@ -457,10 +476,19 @@ public class GuideScreen extends Screen {
 
     private static int categoryColor(ResourceLocation chapter) {
         GuideBook.Category c = GuideBook.INSTANCE.categoryOf(chapter);
-        return c == null ? INK : darken(c.color());
+        return c == null ? INK : textTone(c.color());
     }
 
     /** Category colours are bright for ribbons; text needs a darker tone on cream paper. */
+    /** A category colour as text: darker on cream paper, lighter on the tablet's dark glass. */
+    static int textTone(int rgb) {
+        if (!GuideMarkdown.dark) {
+            return darken(rgb);
+        }
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        return ((r + (255 - r) * 45 / 100) << 16) | ((g + (255 - g) * 45 / 100) << 8) | (b + (255 - b) * 45 / 100);
+    }
+
     static int darken(int rgb) {
         int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
         return ((int) (r * 0.62) << 16) | ((int) (g * 0.62) << 8) | (int) (b * 0.62);
@@ -534,6 +562,7 @@ public class GuideScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        applyTheme();
         super.render(g, mouseX, mouseY, partialTick);
         backButton.active = !back.isEmpty();
         forwardButton.active = !forward.isEmpty();
@@ -551,9 +580,19 @@ public class GuideScreen extends Screen {
         } else {
             g.blitSprite(COVER, 0, 0, W, H);
         }
-        g.blitSprite(PAGE_L, 6, 6, PAGE, H - 12);
-        g.blitSprite(PAGE_R, 6 + PAGE, 6, PAGE, H - 12);
-        g.fill(5 + PAGE, 4, 7 + PAGE, H - 4, 0xFF0F1830);
+        if (host != null) {
+            // dark glass pages: a soft gradient, faint scan lines, a cyan spine
+            g.fillGradient(6, 6, 6 + 2 * PAGE, H - 6, 0xFF0B1D3A, 0xFF050D1C);
+            for (int yy = 8; yy < H - 6; yy += 3) {
+                g.fill(6, yy, 6 + 2 * PAGE, yy + 1, 0x0A3FD6E6);
+            }
+            g.fill(5 + PAGE, 4, 7 + PAGE, H - 4, 0xFF0F3A4A);
+            g.fill(6 + PAGE, 6, 6 + PAGE + 1, H - 6, 0x883FD6E6);
+        } else {
+            g.blitSprite(PAGE_L, 6, 6, PAGE, H - 12);
+            g.blitSprite(PAGE_R, 6 + PAGE, 6, PAGE, H - 12);
+            g.fill(5 + PAGE, 4, 7 + PAGE, H - 4, 0xFF0F1830);
+        }
         int spread = place.spread();
         for (int side = 0; side < 2; side++) {
             int idx = spread * 2 + side;
@@ -996,7 +1035,7 @@ public class GuideScreen extends Screen {
 
         @Override
         void render(Ctx c, int x, int y) {
-            int mid = x + PAGE_W / 2, col = 0xFF000000 | 0xCDBB94;
+            int mid = x + PAGE_W / 2, col = 0xFF000000 | ORNAMENT;
             c.g.fill(x + 12, y + 3, mid - 5, y + 4, col);
             c.g.fill(mid + 5, y + 3, x + PAGE_W - 12, y + 4, col);
             for (int i = 0; i < 3; i++) {
@@ -1146,7 +1185,7 @@ public class GuideScreen extends Screen {
             boolean hot = menu && c.over(x, y, PAGE_W, height() - 1);
             String marker = menu ? (open ? "▶ " : "") : "";
             c.g.drawString(font, Component.literal(marker + GuideBook.INSTANCE.categoryName(cat.id())).withStyle(ChatFormatting.BOLD),
-                    x, y + 2, hot ? LINK : darken(cat.color()), false);
+                    x, y + 2, hot ? LINK : textTone(cat.color()), false);
             if (menu) {
                 String n = String.valueOf(cat.chapters().size());
                 c.g.drawString(font, n, x + PAGE_W - font.width(n), y + 2, INK_SOFT, false);

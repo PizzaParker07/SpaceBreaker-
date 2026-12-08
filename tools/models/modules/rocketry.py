@@ -715,7 +715,13 @@ def _wall(name, tex):
 
 
 def station_blocks():
-    write('blockstates/station_hull.json', {'variants': {'': {'model': b('station_hull')}}})
+    # the hull breaks up into differently fitted panels: plain ones, EVA handrails, gold foil blankets, vents
+    hull_variants = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        if name != 'station_hull':
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b(name)}})
+        hull_variants.append({'model': b(name), 'weight': weight})
+    write('blockstates/station_hull.json', {'variants': {'': hull_variants}})
     write('models/block/station_hull.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b('station_hull')}})
     write('models/item/station_hull.json', {'parent': b('station_hull')})
     write('blockstates/station_window.json', {'variants': {'': {'model': b('station_window')}}})
@@ -855,12 +861,16 @@ def station_blocks():
                     {'from': [5, 9, 5], 'to': [11, 10, 11], 'faces': faces('#base')}]}
     write('models/block/warning_light.json', light_model('warning_light_lens', False))
     write('models/block/warning_light_on.json', light_model('warning_light_lens_on', True))
+    write('models/block/warning_light_red.json', light_model('warning_light_lens_red', False))
+    write('models/block/warning_light_red_on.json', light_model('warning_light_lens_red_on', True))
     frot = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'south': {'x': 90, 'y': 180}, 'west': {'x': 90, 'y': 270}, 'east': {'x': 90, 'y': 90}}
     variants = {}
     for f, r in frot.items():
         for lit in ('false', 'true'):
             for powered in ('false', 'true'):
-                variants[f'facing={f},lit={lit},powered={powered}'] = dict({'model': b('warning_light_on' if lit == 'true' else 'warning_light')}, **r)
+                for colour, suffix in (('amber', ''), ('red', '_red')):
+                    model = b('warning_light' + suffix + ('_on' if lit == 'true' else ''))
+                    variants[f'color={colour},facing={f},lit={lit},powered={powered}'] = dict({'model': model}, **r)
     write('blockstates/warning_light.json', {'variants': variants})
     write('models/item/warning_light.json', {'parent': b('warning_light_on')})
     write('models/block/landing_beacon.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
