@@ -74,64 +74,135 @@ public final class LodDepth {
         }
     }
 
+    private static final int COLS = 16, ROWS = 9;
     private static volatile float coverage;
+    private static volatile long wantedUntil;
     private static int frame;
     private static int readFbo;
+    private static int pbo;
+    private static boolean pending;
+    private static float pendingFar;
+    private static boolean glErrorLogged;
 
     /**
-     * Share of the screen (0..1) where DH drew LOD terrain in the last sampled frame: a coarse grid of DH's depth
-     * texture read back on the render thread every few frames. For effects that need to know whether LOD ground is
-     * in view without asking DH's data store (whose column queries can hang, see {@link DhCompat#lodUnder}).
+     * Share of the screen (0..1) where DH drew LOD terrain lately: a coarse grid of DH's depth texture, read back
+     * asynchronously (the result is a few frames old). Reading only happens while someone keeps asking (this call
+     * asks for the next two seconds), so normal play, menus and orbits never read the depth back. For effects that need
+     * to know whether LOD ground is in view without DH's data store (whose column queries can hang, see
+     * {@link DhCompat#lodUnder}).
      */
     public static float coverage() {
+        wantedUntil = System.nanoTime() + 2_000_000_000L;
         return coverage;
     }
 
-    /** Called at AFTER_LEVEL on the render thread: samples DH's depth every 5th frame while DH draws. */
+    /**
+     * Called at AFTER_LEVEL on the render thread. While {@link #coverage()} is being asked for, every 5th frame: maps
+     * the grid read the last time (a pixel-pack buffer, so the GPU is not made to wait), then starts the next read.
+     */
     static void sample() {
+        if (System.nanoTime() > wantedUntil) {
+            pending = false; // stale by the time anyone asks again
+            return;
+        }
         if (++frame % 5 != 0) {
             return;
         }
+        int oldRead = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int oldTex = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+        int oldPack = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+        while (org.lwjgl.opengl.GL11.glGetError() != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
+            // errors left by others are not ours to report
+        }
+        try {
+            if (pbo == 0) {
+                pbo = org.lwjgl.opengl.GL15.glGenBuffers();
+                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, pbo);
+                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, (long) COLS * ROWS * 4, org.lwjgl.opengl.GL15.GL_STREAM_READ);
+            }
+            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, pbo);
+            if (pending) {
+                collect();
+            }
+            start();
+        } catch (RuntimeException e) {
+            coverage = 0F;
+            pending = false;
+        } finally {
+            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, oldPack);
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, oldRead);
+            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, oldTex);
+            int err = org.lwjgl.opengl.GL11.glGetError();
+            if (err != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
+                coverage = 0F;
+                pending = false;
+                if (!glErrorLogged) {
+                    glErrorLogged = true;
+                    Spacebreaker.LOGGER.debug("Reading Distant Horizons' depth left GL error 0x{}; LOD coverage reads as 0", Integer.toHexString(err));
+                }
+                while (org.lwjgl.opengl.GL11.glGetError() != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
+                    // leave no error behind
+                }
+            }
+        }
+    }
+
+    /** Reads the grid queued last time out of the pixel-pack buffer. */
+    private static void collect() {
+        pending = false;
+        java.nio.ByteBuffer data = org.lwjgl.opengl.GL30.glMapBufferRange(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER, 0,
+                (long) COLS * ROWS * 4, org.lwjgl.opengl.GL30.GL_MAP_READ_BIT);
+        if (data == null) {
+            return;
+        }
+        try {
+            java.nio.FloatBuffer f = data.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+            int lod = 0;
+            for (int i = 0; i < COLS * ROWS; i++) {
+                if (Math.abs(f.get(i) - pendingFar) > 1.0e-5F) {
+                    lod++;
+                }
+            }
+            coverage = lod / (float) (COLS * ROWS);
+        } finally {
+            org.lwjgl.opengl.GL15.glUnmapBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER);
+        }
+    }
+
+    /** Queues the grid read from DH's depth texture into the pixel-pack buffer (no wait here). */
+    private static void start() {
         int tex = texture();
         if (tex <= 0) {
             coverage = 0F;
             return;
         }
-        int oldRead = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
-        int oldTex = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
-        try {
-            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex);
-            int w = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH);
-            int h = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT);
-            if (w <= 0 || h <= 0) {
-                return;
-            }
-            if (readFbo == 0) {
-                readFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
-            }
-            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readFbo);
-            org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT,
-                    org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex, 0);
-            org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_NONE);
-            float far = farDepth();
-            int cols = 16, rows = 9, lod = 0;
-            float[] px = new float[1];
-            for (int j = 0; j < rows; j++) {
-                for (int i = 0; i < cols; i++) {
-                    int x = (int) ((i + 0.5F) / cols * w), y = (int) ((j + 0.5F) / rows * h);
-                    org.lwjgl.opengl.GL11.glReadPixels(x, y, 1, 1, org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT, org.lwjgl.opengl.GL11.GL_FLOAT, px);
-                    if (Math.abs(px[0] - far) > 1.0e-5F) {
-                        lod++;
-                    }
-                }
-            }
-            coverage = lod / (float) (cols * rows);
-        } catch (RuntimeException e) {
+        org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex);
+        int w = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH);
+        int h = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT);
+        if (w <= 0 || h <= 0) {
             coverage = 0F;
-        } finally {
-            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, oldRead);
-            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, oldTex);
+            return;
         }
+        if (readFbo == 0) {
+            readFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
+        }
+        org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readFbo);
+        org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT,
+                org.lwjgl.opengl.GL11.GL_TEXTURE_2D, tex, 0);
+        org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_NONE);
+        if (org.lwjgl.opengl.GL30.glCheckFramebufferStatus(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER) != org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_COMPLETE) {
+            coverage = 0F; // no usable DH depth right now (resizing, not created yet)
+            return;
+        }
+        for (int j = 0; j < ROWS; j++) {
+            for (int i = 0; i < COLS; i++) {
+                int x = (int) ((i + 0.5F) / COLS * w), y = (int) ((j + 0.5F) / ROWS * h);
+                org.lwjgl.opengl.GL11.glReadPixels(x, y, 1, 1, org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT, org.lwjgl.opengl.GL11.GL_FLOAT,
+                        (long) (j * COLS + i) * 4);
+            }
+        }
+        pendingFar = farDepth();
+        pending = true;
     }
 
     /** Depth value of "nothing drawn" in DH's buffer (1 for forward Z, 0 for reversed Z). */

@@ -510,6 +510,31 @@ environment; the plugins compile against both APIs and the line itself is covere
   blue day sky with clouds around the spacecraft. It is now `ORBIT` (`CompatGameTests` checks it). Any new space or
   orbit dimension needs a line there (or a celestial body whose `orbitDimension` names it).
 
+- **Distant Horizons' terrain queries never complete in single player (draft bug report, not filed):** our
+  `lodUnder` asks DH which columns hold LOD data. Drafted for DH's issue tracker, to be filed by the owner if wanted:
+
+  > **DH version:** 3.3.3 (NeoForge 1.21.1, file `DistantHorizons-3.3.3-1.21.1-fabric-neoforge.jar`), with Sodium
+  > 0.8.13 and Iris 1.8.14-beta.1 (Complementary Reimagined r5.9.3); same without a shader pack.
+  > **Call:** `DhApi.Delayed.terrainRepo.getColumnDataAtBlockPos(levelWrapper, x, z, terrainRepo.createSoftCache())`
+  > from a mod, in single player, with the level wrapper from `DhApi.Delayed.worldProxy.getSinglePlayerLevel()` (also
+  > tried every wrapper from `getAllLoadedLevelsWithDimensionNameLike`: `ClientLevelWrapper` and `ServerLevelWrapper`).
+  > **Expected:** a `DhApiResult` with the column's data points (LOD terrain is visibly drawn around the player), or a
+  > failure result.
+  > **Actual:** with a `null` cache the call fails at once ("Missing [IDhApiTerrainDataCache] ..."). With a soft cache it
+  > never returns: `DhApiTerrainDataRepo.getTerrainDataColumnArray` calls `FullDataSourceProviderV2.getAsync(sectionPos)`,
+  > which is `CompletableFuture.supplyAsync(..., ThreadPoolUtil.getFileHandlerExecutor())`, then `get()` without a
+  > timeout; the task is never picked up (a thread dump shows no file-handler thread working, DH's other threads idle:
+  > Full Data Migration waiting in `take`, DataSource Request Ticker and Chunk Update Queue sleeping, World Gen Queue
+  > waiting). Called on the render thread this freezes the game for good.
+  > **Steps:** new single-player world with DH (distant generation on), wait until LODs are drawn around the spawn,
+  > call the method above from any thread (e.g. a client tick handler), see it never return (jstack: parked in
+  > `CompletableFuture.get` at `DhApiTerrainDataRepo.getTerrainDataColumnArray:260`).
+  > **Suggestion:** a timeout on that `get`, or a failure result when the file handler executor cannot take the task.
+
+  Our side: queries run on their own thread (`compat.AsyncProbe`); after 3 s without an answer they stop and
+  `lodUnder` falls back to `LodDepth.coverage()` (share of the screen where DH's depth texture shows LOD terrain, a
+  16×9 grid read back through a pixel-pack buffer, only while something asks for it).
+
 ## 8. Notes for 1.1, dynamic lights
 
 - **HUD layers vs. Jade / WTHIT:** vanilla stacks GUI layers 200 units apart in depth (`LayeredDraw.Z_SEPARATION`) and
