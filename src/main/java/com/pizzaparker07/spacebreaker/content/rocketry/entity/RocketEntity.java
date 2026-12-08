@@ -1408,7 +1408,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
             speed = new Vec3(0, -2.5, 0);
         } else if (!to.isEarth()) {
             // entry into another world's air: aerobrake behind the shield, chutes, then a short retro-burn
-            pos = landingSpot(target, new Vec3(getX() % 30000.0, Math.max(target.getMaxBuildHeight() + 200, 500), getZ() % 30000.0));
+            pos = landingSpot(target, new Vec3(getX() % 30000.0, entryHeight(target), getZ() % 30000.0));
             if (LANDING_DRIFT > 0 && !pos.equals(new Vec3(getX() % 30000.0, pos.y, getZ() % 30000.0))) {
                 // winds carry a parachute descent a little off the beacon, much further in a dust storm
                 float storm = com.pizzaparker07.spacebreaker.content.mars.MarsWeather.dusty(target)
@@ -1422,7 +1422,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
             {
                 double x = Double.isNaN(homeX) ? target.getSharedSpawnPos().getX() + 0.5 : homeX + 48;
                 double z = Double.isNaN(homeZ) ? target.getSharedSpawnPos().getZ() + 0.5 : homeZ + 16;
-                pos = new Vec3(x, Math.max(target.getMaxBuildHeight() + 260, 600), z);
+                pos = new Vec3(x, entryHeight(target), z);
                 next = FlightState.REENTRY;
                 speed = new Vec3(0, -3.2, 0);
                 // stages are left in orbit; only the capsule comes home
@@ -1576,12 +1576,25 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         }
     }
 
+    /**
+     * Height a capsule comes into a world with air at: high enough that the fall to where the chutes open takes about
+     * half a minute, so the view of the planet turns into its ground slowly.
+     */
+    public static double entryHeight(net.minecraft.world.level.Level target) {
+        return Math.max(target.getMaxBuildHeight() + 640, 1000);
+    }
+
+    /** Falling speed through the upper air, blocks a tick: fast at first, slowing to a steady fall behind the shield. */
+    public static double reentrySpeed(int t) {
+        return t < 60 ? -2.4 : Math.min(-1.4, -2.4 + (t - 60) * 0.01);
+    }
+
     private void tickReentry() {
         int t = timer() + 1;
         setTimer(t);
         teleporting = false;
         double ground = groundY();
-        double vy = t < 140 ? -3.2 : Math.min(-1.2, getDeltaMovement().y + 0.03);
+        double vy = reentrySpeed(t);
         setDeltaMovement(0, vy, 0);
         if (requiredShield > layout().payload().heatShield() && t % 20 == 0 && t < 160) {
             for (Entity p : getPassengers()) {
