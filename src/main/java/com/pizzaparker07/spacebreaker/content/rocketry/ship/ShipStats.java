@@ -48,8 +48,8 @@ public record ShipStats(double dryKg, double propKg, double thrustKn, double isp
         part("body_fighter", 1800, 6000, 0, 0, 1, 0);
         part("body_explorer", 2400, 14000, 0, 0, 2, 0);
         part("body_cargo", 3000, 4000, 0, 0, 8, 0);
-        part("engine_twin_box", 1600, 0, 800, 360, 0, 0);
-        part("engine_quad_box", 3400, 0, 700, 340, 0, 0);
+        part("engine_twin_box", 1600, 0, 900, 360, 0, 0);
+        part("engine_quad_box", 3400, 0, 1400, 330, 0, 0);
         part("engine_single_box", 1400, 0, 300, 420, 0, 0);
         part("engine_bell_shroud", 1500, 0, 450, 380, 0, 0);
         part("wings_delta", 800, 0, 0, 0, 0, 0);
@@ -80,7 +80,7 @@ public record ShipStats(double dryKg, double propKg, double thrustKn, double isp
 
     /** The figures of a craft (nose first; the collars between lines are counted too). */
     public static ShipStats of(List<ShipModule> modules) {
-        List<ShipModule> spine = ShipAssembler.withAdapters(modules.stream().filter(m -> m.slot().spine).toList());
+        List<ShipModule> spine = ShipAssembler.spineOf(modules);
         double dry = 0, prop = 0, thrust = 0, ispThrust = 0;
         int cargo = 0, seats = 0;
         for (List<ShipModule> group : List.of(spine, modules.stream().filter(m -> !m.slot().spine).toList())) {

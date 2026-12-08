@@ -51,9 +51,17 @@ public final class ShipAssembler {
         return out;
     }
 
+    /**
+     * The spine of a design, nose first, with its collars: the spine modules it names (any collars it names are
+     * dropped: they are always worked out here) and a collar between each two neighbours of different lines.
+     */
+    public static List<ShipModule> spineOf(List<ShipModule> noseFirst) {
+        return withAdapters(noseFirst.stream().filter(m -> m.slot().spine && m.slot() != ShipModule.Slot.ADAPTER).toList());
+    }
+
     /** Lays out spine modules given nose first. */
     public static Layout layout(List<ShipModule> noseFirst) {
-        List<ShipModule> spine = withAdapters(noseFirst.stream().filter(m -> m.slot().spine && m.slot() != ShipModule.Slot.ADAPTER).toList());
+        List<ShipModule> spine = spineOf(noseFirst);
         // (a layout lists the spine nose first, then the modules that hang on it)
         if (spine.isEmpty()) {
             // modules that hang on a spine, shown on their own (a garage preview): centred
