@@ -162,8 +162,9 @@ def generate():
     group_three()
     multiblocks()
     # the flagship pilot replaces the electrolyzer drawn in group_one
-    from modules.machines_flagship import electrolyzer
+    from modules.machines_flagship import electrolyzer, electrolysis_plant
     electrolyzer()
+    electrolysis_plant()
 
 
 def battery_bank():
@@ -376,7 +377,7 @@ def group_two():
                 lit_glow([10, 20.99, 10], [14, 20.99, 14], 'up', 'ember', [6, 6, 10, 10])])
 
     # press: bed on feet, four columns, crown with the hydraulic cylinder on top, pressure line down the left side,
-    # pump box on the right; the ram is drawn and stroked by PressRenderer
+    # pump box on the right (the item and particles; in the world the press is drawn as a GeckoLib model, geo_press.py)
     t = parts_tex(casing_tex('press_front')) | {'die': b('press_die')}
     pnl, pglow = panel('west', [-1, 2, 5], [1, 8, 11])
     els = legs(1, 1, 15, 15) + [

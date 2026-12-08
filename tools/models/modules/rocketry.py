@@ -526,7 +526,19 @@ def el(fr, to, tex, faces=ALL_FACES, uv=None, rot=None, light=None, shade=True):
 
 def launch_facility():
     # pad plating and trench grate: plain cubes
-    write('blockstates/launch_pad.json', {'variants': {'': {'model': b('launch_pad')}}})
+    # concrete slabs that vary: plain (turned four ways), sooty, cracked, burnt, an anchor plate
+    pad_variants = []
+    for v, weight in ((0, 8), (1, 3), (2, 2), (3, 1), (4, 1)):
+        name = 'launch_pad' if v == 0 else f'launch_pad_{v}'
+        if v:
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
+                'top': b(f'launch_pad_top_{v}'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
+        for rot in (0, 90, 180, 270):
+            entry = {'model': b(name), 'weight': weight}
+            if rot:
+                entry['y'] = rot
+            pad_variants.append(entry)
+    write('blockstates/launch_pad.json', {'variants': {'': pad_variants}})
     write('models/block/launch_pad.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
         'top': b('launch_pad_top'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
     write('models/item/launch_pad.json', {'parent': b('launch_pad')})
@@ -715,9 +727,27 @@ def _wall(name, tex):
 
 
 def station_blocks():
-    write('blockstates/station_hull.json', {'variants': {'': {'model': b('station_hull')}}})
+    # the hull breaks up into differently fitted panels: plain ones, EVA handrails, gold foil blankets, vents
+    hull_variants = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        if name != 'station_hull':
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b(name)}})
+        hull_variants.append({'model': b(name), 'weight': weight})
+    write('blockstates/station_hull.json', {'variants': {'': hull_variants}})
     write('models/block/station_hull.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b('station_hull')}})
     write('models/item/station_hull.json', {'parent': b('station_hull')})
+    # inside panel on the north face (the cabin side), the hull's outside variants everywhere else
+    wall_models = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        model = 'station_wall' if name == 'station_hull' else 'station_wall_' + name.split('_')[-1]
+        write(f'models/block/{model}.json', {'parent': 'minecraft:block/cube', 'textures': {
+            'north': b('station_wall'), 'south': b(name), 'east': b(name), 'west': b(name), 'up': b(name), 'down': b(name),
+            'particle': b('station_wall')}})
+        wall_models.append((model, weight))
+    rots = {'north': {}, 'east': {'y': 90}, 'south': {'y': 180}, 'west': {'y': 270}, 'up': {'x': 270}, 'down': {'x': 90}}
+    write('blockstates/station_wall.json', {'variants': {f'facing={f}': [dict({'model': b(m), 'weight': w}, **r) for m, w in wall_models]
+                                                         for f, r in rots.items()}})
+    write('models/item/station_wall.json', {'parent': b('station_wall')})
     write('blockstates/station_window.json', {'variants': {'': {'model': b('station_window')}}})
     # frame on the cutout layer, tinted glass on the translucent layer: shaders darken only the glass
     write('models/block/station_window.json', {
@@ -855,12 +885,18 @@ def station_blocks():
                     {'from': [5, 9, 5], 'to': [11, 10, 11], 'faces': faces('#base')}]}
     write('models/block/warning_light.json', light_model('warning_light_lens', False))
     write('models/block/warning_light_on.json', light_model('warning_light_lens_on', True))
+    write('models/block/warning_light_red.json', light_model('warning_light_lens_red', False))
+    write('models/block/warning_light_red_on.json', light_model('warning_light_lens_red_on', True))
+    write('models/block/warning_light_green.json', light_model('warning_light_lens_green', False))
+    write('models/block/warning_light_green_on.json', light_model('warning_light_lens_green_on', True))
     frot = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'south': {'x': 90, 'y': 180}, 'west': {'x': 90, 'y': 270}, 'east': {'x': 90, 'y': 90}}
     variants = {}
     for f, r in frot.items():
         for lit in ('false', 'true'):
             for powered in ('false', 'true'):
-                variants[f'facing={f},lit={lit},powered={powered}'] = dict({'model': b('warning_light_on' if lit == 'true' else 'warning_light')}, **r)
+                for colour, suffix in (('amber', ''), ('red', '_red'), ('green', '_green')):
+                    model = b('warning_light' + suffix + ('_on' if lit == 'true' else ''))
+                    variants[f'color={colour},facing={f},lit={lit},powered={powered}'] = dict({'model': model}, **r)
     write('blockstates/warning_light.json', {'variants': variants})
     write('models/item/warning_light.json', {'parent': b('warning_light_on')})
     write('models/block/landing_beacon.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {

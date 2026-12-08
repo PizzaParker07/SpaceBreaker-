@@ -10,13 +10,14 @@ Bu rehber {item spacebreaker:guide_book} üzerinde durur: açmak için tableti k
 {recipe spacebreaker:guide_book}
 
 ## Görev tableti {#tablet}
-Tabletin solunda dört sayfa var (ya da **1**-**4** tuşları):
+Tableti açınca açılır ve **ana ekranı** gösterir: görev saati, sıradaki hedefin, kaç teknoloji bildiğin ve bulunduğun dünyanın bir hologramı (tıklarsan o dünyayı açar). Beş uygulama yan yana durur (ya da **1**-**5** tuşları):
 - **Saha rehberi:** bu kitap.
 - **Teknoloji:** araştırma ağacı. → [Araştırma Ağacı](research_tree)
 - **Görevler:** sıradaki hedefin ve onu anlatan bölüme bağlantı, ilk cevherden Güneş Sistemi'nin kıyısına kadar yolun bütün adımları ve tamamladıklarının günlüğü.
-- **Gezegenler:** her dünya dönen bir model olarak; yerçekimi, gündüz ve gece sıcaklığı, havası, tehlikeleri ve bölümüne bağlantıyla.
+- **Dünyalar:** her dünya dönen bir model olarak; yerçekimi, gündüz ve gece sıcaklığı, havası, tehlikeleri ve bölümüne bağlantıyla.
+- **Harita:** Güneş Sistemi yukarıdan; her gezegen şu an olduğu yerde. Bulunduğun dünya işaretlidir; bir dünyaya tıklarsan Dünyalar'da açılır, fare tekerleğiyle yakınlaştırırsın. Yakın ve uzak gezegenler birlikte sığsın diye uzaklıklar sıkıştırılmıştır.
 
-Üst şerit nerede olduğunu ve günün saatini gösterir. Tableti **Esc** kapatır.
+Bir uygulamanın içindeyken soldaki şerit uygulamalar arasında geçiş yapar; en üstteki düğme (ya da **0**) ana ekrana döner. **Esc** uygulamadan ana ekrana döner, ana ekrandaysa tableti kapatır. Üst şerit nerede olduğunu ve günün saatini gösterir.
 
 ## Kitabı kullanmak
 - **İçindekiler** konuları sol sayfada listeler: birine tıklayınca bölümleri sağ sayfada çıkar, sonra açmak için bölüm adına tıkla. Bir konu seçmeden önce sağ sayfa nereden başlayacağını önerir.

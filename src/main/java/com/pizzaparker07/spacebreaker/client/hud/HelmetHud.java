@@ -38,9 +38,10 @@ import java.util.Locale;
  */
 @EventBusSubscriber(modid = Spacebreaker.MOD_ID, value = Dist.CLIENT)
 public final class HelmetHud {
-    private static final int TEXT = 0x9FE3EA;
-    private static final int WARN = 0xFFB040;
-    private static final int ALARM = 0xFF5A4A;
+    // the mission tablet's palette (TabletStyle): cyan for information, amber for attention, red for danger
+    private static final int TEXT = TabletHud.TEXT;
+    private static final int WARN = TabletHud.WARN;
+    private static final int ALARM = TabletHud.ALARM;
     /** Caution yellow: the warning that still leaves time to act (turn back now). */
     private static final int CAUTION = 0xFFD24A;
 
@@ -61,7 +62,7 @@ public final class HelmetHud {
     }
 
     private static int argb(int rgb, float alpha) {
-        return (Mth.clamp(Math.round(alpha * 255), 0, 255) << 24) | (rgb & 0xFFFFFF);
+        return TabletHud.argb(rgb, alpha);
     }
 
     // ------------------------------------------------------------------ visor frame
@@ -74,6 +75,7 @@ public final class HelmetHud {
         int w = g.guiWidth();
         int h = g.guiHeight();
         boolean rim = HudConfig.visorFrame();
+        visorCorners(g, w, h);
         if (rim) {
             // the thin visor rim, stretched over the screen (an option, off by default)
             RenderSystem.enableBlend();
@@ -97,6 +99,29 @@ public final class HelmetHud {
         }
     }
 
+    /**
+     * The edge of the visor, just hinted: a faint cyan quarter-curve in each corner of the screen, like the rim of the
+     * glass at the edge of sight. Drawn by code, very light, always on while the helmet is worn.
+     */
+    private static void visorCorners(GuiGraphics g, int w, int h) {
+        int r = Math.max(18, Math.min(w, h) / 9);
+        int col = argb(0x3FD6E6, 0.16F * HudConfig.opacity());
+        int shade = argb(0x02060E, 0.10F * HudConfig.opacity());
+        for (int i = 0; i <= r; i++) {
+            // quarter circle: for each step along the edge, how far in the curve sits
+            int d = r - (int) Math.round(Math.sqrt((double) r * r - (double) (r - i) * (r - i)));
+            // a light shade outside the curve, the thin rim line on it
+            g.fill(i, 0, i + 1, d, shade);
+            g.fill(w - i - 1, 0, w - i, d, shade);
+            g.fill(i, h - d, i + 1, h, shade);
+            g.fill(w - i - 1, h - d, w - i, h, shade);
+            g.fill(i, d, i + 1, d + 1, col);
+            g.fill(w - i - 1, d, w - i, d + 1, col);
+            g.fill(i, h - d - 1, i + 1, h - d, col);
+            g.fill(w - i - 1, h - d - 1, w - i, h - d, col);
+        }
+    }
+
     private static final ResourceLocation FRAME = Spacebreaker.id("textures/gui/visor_frame.png");
     private static final ResourceLocation FROST = Spacebreaker.id("textures/gui/visor_frost.png");
     private static float frostLevel, frostPrev;
@@ -116,10 +141,10 @@ public final class HelmetHud {
 
     private static final ResourceLocation ICONS = Spacebreaker.id("textures/gui/hud_icons.png");
     private static final int ICON_OXYGEN = 0, ICON_SUIT = 1, ICON_TEMP = 2, ICON_RAD = 3, ICON_PRESSURE = 4, ICON_MMU = 5;
-    private static final int OXYGEN = 0x36B1C0;
-    private static final int GOOD = 0x7CD36A;
-    private static final int BAR_W = 41;
-    private static final int ROW_H = 11;
+    private static final int OXYGEN = TabletHud.OXYGEN;
+    private static final int GOOD = TabletHud.GOOD;
+    private static final int BAR_W = TabletHud.BAR_W;
+    private static final int ROW_H = TabletHud.ROW_H;
 
     /** One gauge row: icon, bar (fill 0..1, or a marker position when {@code marker}), short value. */
     private record Row(int icon, float fill, int color, String value, int valueColor, boolean marker) {
@@ -138,7 +163,9 @@ public final class HelmetHud {
         float alpha = HudConfig.opacity();
         float scale = (float) (SbConfig.CLIENT_SPEC.isLoaded() ? SbConfig.HUD_SCALE.get() : 1.0);
         Font font = mc.font;
-        boolean blink = (player.tickCount / 8) % 2 == 0;
+        // a soft pulse (0.35..1) for whatever wants attention, instead of a hard on/off blink
+        float pulse = pulse(player.tickCount + delta.getGameTimeDeltaPartialTick(false));
+        boolean blink = pulse > 0.67F;
         boolean breathable = s.has(SuitStatusPayload.BREATHABLE);
         boolean sealed = s.has(SuitStatusPayload.SEALED);
 
@@ -268,7 +295,7 @@ public final class HelmetHud {
         int height = rows.size() * ROW_H - 2;
         // anchor: beside the hotbar on the offhand side (past the offhand slot), away from the held item;
         // mirrored for left-handed play; top-left corner if the screen is too narrow
-        int pad = 3;
+        int pad = TabletHud.PAD;
         int pw = Math.round((width + pad * 2) * scale);
         int ph = Math.round((height + pad * 2) * scale);
         boolean rightHanded = mc.options.mainHand().get() == HumanoidArm.RIGHT;
@@ -283,8 +310,8 @@ public final class HelmetHud {
         g.pose().pushPose();
         g.pose().translate(ax, ay, 0);
         g.pose().scale(scale, scale, 1F);
-        // translucent backing like vanilla's chat/tooltip background, for bright terrain
-        g.fill(0, 0, width + pad * 2, height + pad * 2, argb(0x000000, 0.45F * alpha));
+        // the mission tablet's panel: deep blue glass, a thin cyan edge and corner ticks
+        TabletHud.panel(g, 0, 0, width, height, alpha);
         g.pose().translate(pad, pad, 0);
         int y = 0;
         for (Row r : rows) {
@@ -304,10 +331,10 @@ public final class HelmetHud {
             if (y == 0) {
                 for (int i = 0; i < hazards.size(); i++) {
                     int[] h = hazards.get(i);
-                    boolean show = h[1] != ALARM || blink;
-                    if (show) {
-                        // the icon tinted in the hazard's colour
-                        g.setColor(((h[1] >> 16) & 0xFF) / 255F, ((h[1] >> 8) & 0xFF) / 255F, (h[1] & 0xFF) / 255F, alpha);
+                    {
+                        // the icon tinted in the hazard's colour; an alarm breathes softly
+                        float a = h[1] == ALARM ? alpha * pulse : alpha;
+                        g.setColor(((h[1] >> 16) & 0xFF) / 255F, ((h[1] >> 8) & 0xFF) / 255F, (h[1] & 0xFF) / 255F, a);
                         g.blit(ICONS, hazardX + i * 10, 0, h[0] * 9, 0, 9, 9, 9 * 6, 9);
                         g.setColor(1F, 1F, 1F, 1F);
                     }
@@ -348,11 +375,16 @@ public final class HelmetHud {
         } else if (s.has(SuitStatusPayload.MMU) && s.mmuFuel() * 10 < com.pizzaparker07.spacebreaker.content.suit.ManeuveringUnitItem.CAPACITY) {
             warning = Component.translatable("hud.spacebreaker.warn.mmu_low");
         }
-        if (warning != null && blink) {
+        if (warning != null) {
             int ww = font.width(warning);
             int wx = (g.guiWidth() - ww) / 2;
             int wy = g.guiHeight() - 59 - (player.isCreative() ? 0 : 10);
-            g.drawString(font, warning, wx, wy, argb(warningColor, alpha), true);
+            if (Minecraft.getInstance().gui.overlayMessageTime > 0) {
+                // the action bar message sits at guiHeight - 72; the warning goes a line above it instead of over it
+                wy = Math.min(wy, g.guiHeight() - 84);
+            }
+            // fades in and out softly instead of blinking
+            g.drawString(font, warning, wx, wy, argb(warningColor, alpha * Math.max(0.15F, pulse)), true);
         }
     }
 
@@ -368,29 +400,28 @@ public final class HelmetHud {
         g.pose().popPose();
     }
 
-    /** Vanilla-looking bar: dark frame, coloured fill with a lighter top line; marker style for temperatures. */
+    /** The tablet's thin bar: dark track, coloured fill with a white cap at its end; marker style for temperatures. */
     private static void drawBar(GuiGraphics g, int x, int y, Row r, float alpha, boolean blink) {
-        int h = 5;
-        g.fill(x, y, x + BAR_W, y + h, argb(0x101014, 0.75F * alpha));
-        g.fill(x + 1, y + 1, x + BAR_W - 1, y + h - 1, argb(0x2A2C33, 0.75F * alpha));
-        int inner = BAR_W - 2;
+        int h = TabletHud.BAR_H;
         if (r.marker()) {
+            g.fill(x, y, x + BAR_W, y + h, argb(0x0A1626, 0.9F * alpha));
             // normal band (35..38.5 °C) and the marker
-            int b0 = x + 1 + Math.round(inner * (5F / 14F));
-            int b1 = x + 1 + Math.round(inner * (8.5F / 14F));
-            g.fill(b0, y + 1, b1, y + h - 1, argb(0x3E6B3A, alpha));
-            int mx = x + 1 + Math.round((inner - 2) * r.fill());
-            g.fill(mx, y, mx + 2, y + h, argb(r.color(), alpha));
+            int b0 = x + Math.round(BAR_W * (5F / 14F));
+            int b1 = x + Math.round(BAR_W * (8.5F / 14F));
+            g.fill(b0, y, b1, y + h, argb(0x1F5A44, alpha));
+            int mx = x + Math.round((BAR_W - 2) * r.fill());
+            g.fill(mx, y - 1, mx + 2, y + h + 1, argb(r.color(), alpha));
             return;
         }
-        int w = Math.round(inner * Mth.clamp(r.fill(), 0F, 1F));
-        if (w > 0) {
-            g.fill(x + 1, y + 1, x + 1 + w, y + h - 1, argb(r.color(), alpha));
-            g.fill(x + 1, y + 1, x + 1 + w, y + 2, argb(lighten(r.color()), alpha));
-        }
+        TabletHud.bar(g, x, y, r.fill(), r.color(), alpha);
         if (r.color() == ALARM && !blink) {
-            g.fill(x, y, x + BAR_W, y + h, argb(ALARM, 0.25F * alpha));
+            TabletHud.alarmWash(g, x, y, alpha);
         }
+    }
+
+    /** 0.35..1, a slow breath (about 1.6 s). */
+    private static float pulse(float ticks) {
+        return TabletHud.pulse(ticks);
     }
 
     private static int lighten(int rgb) {

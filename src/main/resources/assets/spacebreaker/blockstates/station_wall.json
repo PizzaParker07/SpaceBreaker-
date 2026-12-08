@@ -1,0 +1,132 @@
+{
+  "variants": {
+    "facing=north": [
+      {
+        "model": "spacebreaker:block/station_wall",
+        "weight": 10
+      },
+      {
+        "model": "spacebreaker:block/station_wall_rail",
+        "weight": 3
+      },
+      {
+        "model": "spacebreaker:block/station_wall_foil",
+        "weight": 3
+      },
+      {
+        "model": "spacebreaker:block/station_wall_vent",
+        "weight": 2
+      }
+    ],
+    "facing=east": [
+      {
+        "model": "spacebreaker:block/station_wall",
+        "weight": 10,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/station_wall_rail",
+        "weight": 3,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/station_wall_foil",
+        "weight": 3,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/station_wall_vent",
+        "weight": 2,
+        "y": 90
+      }
+    ],
+    "facing=south": [
+      {
+        "model": "spacebreaker:block/station_wall",
+        "weight": 10,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/station_wall_rail",
+        "weight": 3,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/station_wall_foil",
+        "weight": 3,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/station_wall_vent",
+        "weight": 2,
+        "y": 180
+      }
+    ],
+    "facing=west": [
+      {
+        "model": "spacebreaker:block/station_wall",
+        "weight": 10,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/station_wall_rail",
+        "weight": 3,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/station_wall_foil",
+        "weight": 3,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/station_wall_vent",
+        "weight": 2,
+        "y": 270
+      }
+    ],
+    "facing=up": [
+      {
+        "model": "spacebreaker:block/station_wall",
+        "weight": 10,
+        "x": 270
+      },
+      {
+        "model": "spacebreaker:block/station_wall_rail",
+        "weight": 3,
+        "x": 270
+      },
+      {
+        "model": "spacebreaker:block/station_wall_foil",
+        "weight": 3,
+        "x": 270
+      },
+      {
+        "model": "spacebreaker:block/station_wall_vent",
+        "weight": 2,
+        "x": 270
+      }
+    ],
+    "facing=down": [
+      {
+        "model": "spacebreaker:block/station_wall",
+        "weight": 10,
+        "x": 90
+      },
+      {
+        "model": "spacebreaker:block/station_wall_rail",
+        "weight": 3,
+        "x": 90
+      },
+      {
+        "model": "spacebreaker:block/station_wall_foil",
+        "weight": 3,
+        "x": 90
+      },
+      {
+        "model": "spacebreaker:block/station_wall_vent",
+        "weight": 2,
+        "x": 90
+      }
+    ]
+  }
+}

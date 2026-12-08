@@ -981,7 +981,7 @@ public final class RocketryGameTests {
         helper.assertTrue(hull == 25, "a 5x5 hull floor: " + hull);
         helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.station.StationKitItem.unfold(level, floor), "not over existing blocks");
         // hull, windows and the port keep the air in (the suit area's oxygen distributor)
-        for (var block : List.of(RocketryModule.STATION_HULL.get(), RocketryModule.STATION_WINDOW.get(), RocketryModule.DOCKING_PORT.get())) {
+        for (var block : List.of(RocketryModule.STATION_HULL.get(), RocketryModule.STATION_WALL.get(), RocketryModule.STATION_WINDOW.get(), RocketryModule.DOCKING_PORT.get())) {
             BlockPos p = floor.above(2);
             level.setBlock(p, block.defaultBlockState(), 3);
             helper.assertTrue(com.pizzaparker07.spacebreaker.content.suit.block.SealedRoom.airtight(level, p, level.getBlockState(p)),
@@ -1150,6 +1150,63 @@ public final class RocketryGameTests {
             int v = be.room().volume();
             helper.assertTrue(v >= 215 && v <= 240, "core + passages + quarters, less ducts and fittings: " + v);
         });
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "rocketry_station_shipyard_build")
+    public static void shipyardBuildsACraft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = helper.absolutePos(new BlockPos(4, 110, 4));
+        clearAbove(level, centre, 12, 40);
+        Direction forward = Direction.SOUTH;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, centre, forward, "tester"), "the core unfolds");
+        BlockPos mouth = centre.relative(forward, 3).above(2);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "tester"), "the shipyard attaches");
+        BlockPos console = mouth.relative(forward).below().relative(forward.getClockWise(), -2);
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_SMALL)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_CHEMICAL).withRcs(2);
+        helper.assertTrue(design.problems().isEmpty(), "a valid design: " + design.problems());
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        // an unfinished design and an empty inventory are refused
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.INVALID, "no build without a valid design");
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.MISSING, "no build without the materials");
+        // with the bill in the inventory it builds, takes the materials and docks the craft at the berth's port
+        var bill = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.of(design);
+        for (var line : bill) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(line.item());
+            int left = line.count();
+            while (left > 0) {
+                int n = Math.min(left, item.getDefaultMaxStackSize());
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(item, n));
+                left -= n;
+            }
+        }
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "it builds");
+        for (var line : bill) {
+            helper.assertTrue(player.getInventory().countItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(line.item())) == 0,
+                    "the bill is paid: " + line.item());
+        }
+        var berth = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+        var ships = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds());
+        helper.assertTrue(ships.size() == 1, "one craft in the berth");
+        var ship = ships.get(0);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(ship), "docked at the port");
+        helper.assertTrue(Math.abs(ship.mass() - design.wetMassKg()) < 1 && Math.abs(ship.propellant() - design.propellantKg()) < 1,
+                "the design's masses, tanks full: " + ship.mass());
+        helper.assertTrue(Math.abs(ship.deltaV() - design.deltaV()) < design.deltaV() * 0.02, "the design's delta-v: " + ship.deltaV() + " vs " + design.deltaV());
+        // the berth is taken now
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.OCCUPIED, "one craft per berth");
+        ship.discard();
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "rocketry_station_shipyard")
@@ -1667,6 +1724,30 @@ public final class RocketryGameTests {
                     helper.succeed();
                 });
             });
+        });
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void redObstructionLight(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var block = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.class;
+        var LIT = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.LIT;
+        var COLOR = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.COLOR;
+        var RED = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.Colour.RED;
+        BlockPos light = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlock(light, RocketryModule.WARNING_LIGHT.get().defaultBlockState().setValue(COLOR, RED), 3);
+        // a rocket being fuelled next to it does not matter to an obstruction light: only the night does
+        RocketEntity rocket = RocketEntity.create(level, RocketryModule.MOON_ROCKET, helper.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 2, 4.5)), 0F);
+        level.addFreshEntity(rocket);
+        rocket.fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_OXYGEN.stack(1000), false);
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(level.getBlockState(light).getValue(LIT) == level.isNight(), "a red light is lit exactly at night");
+            // redstone still lights it, at the obstruction light's softer level
+            level.setBlock(light.east(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            helper.assertTrue(level.getBlockState(light).getValue(LIT) && level.getBlockState(light).getLightEmission() == 8, "redstone lights it, light 8");
+            helper.assertTrue(block.isInstance(level.getBlockState(light).getBlock()), "still the same block");
+            rocket.discard();
+            helper.succeed();
         });
     }
 

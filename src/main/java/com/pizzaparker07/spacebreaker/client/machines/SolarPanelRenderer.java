@@ -60,6 +60,20 @@ public class SolarPanelRenderer implements BlockEntityRenderer<SolarPanelBlockEn
         pose.popPose();
     }
 
+    /** Only the dust film, turned with the tracker (for the GeckoLib array, whose wing the model draws). */
+    public void renderDustFilm(SolarPanelBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        float dust = be.dust();
+        if (dust <= DUST_SHOWN) {
+            return;
+        }
+        pose.pushPose();
+        pose.translate(0.5F, PIVOT_Y, 0.5F);
+        pose.mulPose(Axis.ZP.rotation(be.getTilt(partialTick)));
+        pose.translate(-0.5F, -PIVOT_Y, -0.5F);
+        renderDust(pose, buffers.getBuffer(RenderType.translucent()), dust, be.getTilt(partialTick), light);
+        pose.popPose();
+    }
+
     /** Film opacity for a dust cover: cells clear at 30%, faint but still visible when fully covered. */
     public static float dustAlpha(float dust) {
         return 0.65F * (float) Math.pow(Math.max(0F, Math.min(1F, dust)), 1.2);

@@ -290,3 +290,28 @@ def _enhance(name, cv):
     if name == 'interstage':
         return stringers(cv)
     return up(cv)
+
+
+def spec_rule(c):
+    """LabPBR specular for the hero sheets, by material: smoothness, F0 (>= 230 = metal), porosity, emission."""
+    if c[3] == 0:
+        return None
+    r, g, b = c[0], c[1], c[2]
+    l = lum(c)
+    hi, lo = max(r, g, b), min(r, g, b)
+    sat = (hi - lo) / max(1, hi)
+    if tuple(c[:3]) in (AMBER, CYAN):
+        return 200, 30, 0, 180                      # status lights: glossy lens, glowing
+    if r > g > b and g < r * 0.6 and sat > 0.6:
+        return 50, 30, 60, 255                      # spray-on foam: rough, porous
+    if r >= g >= b and sat > 0.3 and l >= 90:
+        return 205, 240, 0, 255                     # gold foil, copper: polished metal
+    if r >= g >= b and sat > 0.2:
+        return 185, 235, 0, 255                     # heat-tinted nozzle metal
+    if sat < 0.12 and l > 175:
+        return 170, 30, 0, 255                      # painted panels
+    if sat < 0.15 and 80 <= l <= 175:
+        return 195, 232, 0, 255                     # bare aluminium and steel
+    if l < 60:
+        return 70, 30, 0, 255                       # black tiles, carbon: matte
+    return None

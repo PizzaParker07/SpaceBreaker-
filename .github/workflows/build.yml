@@ -12,6 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Commit identity audit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/1.21.1'
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            python3 tools/qa/identity_audit.py "${{ github.sha }}~1..${{ github.sha }}"
+          else
+            python3 tools/qa/identity_audit.py "$BEFORE..${{ github.sha }}"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

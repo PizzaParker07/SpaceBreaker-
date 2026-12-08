@@ -44,6 +44,12 @@ final class TritonScenario extends OuterShowcase {
             double y = Math.max(ground(level, v.getX() + 18, v.getZ() + 12), v.getY() + 1) + 5;
             shot("03_nitrogen_geyser", v.getX() + 18.5, y, v.getZ() + 12.5, MoonScenario.yaw(-18, -12), -20F, 140, erupting(v, 0.15, false),
                     MoonScenario::farView);
+            // from the side and up high: the dark streak running away downwind across the cap
+            double a = Math.toRadians(geysers.streak().map(st -> st.heading()).orElse(40.0));
+            double mx = v.getX() + Math.cos(a) * 40;
+            double mz = v.getZ() + Math.sin(a) * 40;
+            look(level, "03b_geyser_streak", mx - Math.sin(a) * 38, mz + Math.cos(a) * 38, 30, mx, mz, erupting(v, 0.15, false), 160,
+                    MoonScenario::farView);
         }
         look(level, "04_pink_polar_cap", 60, pole * 0.7 + 40, 10, 0, pole * 0.7, at(0.12), 220, MoonScenario::farView);
         int y0 = stage(level, NeptuneModule.TRITON_FROST.get().defaultBlockState(), NeptuneModule.TRITON_ICE.base().get().defaultBlockState(),

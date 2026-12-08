@@ -1,7 +1,101 @@
 {
   "variants": {
-    "": {
-      "model": "spacebreaker:block/launch_pad"
-    }
+    "": [
+      {
+        "model": "spacebreaker:block/launch_pad",
+        "weight": 8
+      },
+      {
+        "model": "spacebreaker:block/launch_pad",
+        "weight": 8,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/launch_pad",
+        "weight": 8,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/launch_pad",
+        "weight": 8,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_1",
+        "weight": 3
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_1",
+        "weight": 3,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_1",
+        "weight": 3,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_1",
+        "weight": 3,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_2",
+        "weight": 2
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_2",
+        "weight": 2,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_2",
+        "weight": 2,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_2",
+        "weight": 2,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_3",
+        "weight": 1
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_3",
+        "weight": 1,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_3",
+        "weight": 1,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_3",
+        "weight": 1,
+        "y": 270
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_4",
+        "weight": 1
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_4",
+        "weight": 1,
+        "y": 90
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_4",
+        "weight": 1,
+        "y": 180
+      },
+      {
+        "model": "spacebreaker:block/launch_pad_4",
+        "weight": 1,
+        "y": 270
+      }
+    ]
   }
 }

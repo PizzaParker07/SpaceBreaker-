@@ -2,8 +2,8 @@
 model). Space-agency hardware: a white, gold-foiled instrument head with a big screen bezel over two glass
 electrolysis cells and the circulation pump, black heat tiles and hazard stripes on the plinth, white flanks
 (the renderer paints "SB-01" and the outlet marks on them), the H2 and O2 take-offs on the side the gas leaves (H2 on the viewer's left, O2 on the right), foam
-lagged lines on the lid. The screen content, the water and bubbles in the cells, the impeller and the light chase
-are drawn by the block entity renderer (client/machines/ElectrolyzerRenderer), which reads the geometry below.
+lagged lines on the lid. In the world the block is drawn as its GeckoLib model (modules/geo_electrolyzer.py, same
+geometry, animated); this JSON model is the item's and gives the breaking particles.
 
 Model space: front = north (z = 0), viewer's left = +x (east)."""
 from sbmodels.common import *  # noqa: F401,F403
@@ -88,3 +88,18 @@ def electrolyzer():
     ]
     on = [glow(box([2, 7, 0.45], [14, 8, 0.5], 'lamps_on', faces=('north',), uv={'north': [2, 4, 14, 5]}))]
     polished('electrolyzer', tex, els, on_textures={'lamps_on': t('lamps_on')}, on_glow=on)
+
+
+def electrolysis_plant():
+    """The plant draws itself as a GeckoLib model from its controller; its blockstate only needs a model for the
+    breaking particles, and the item shows the electrolyzer's JSON model (the same family)."""
+    variants = {}
+    from modules.machines_industry import ROT
+    for facing, y in ROT.items():
+        for lit in ('false', 'true'):
+            v = {'model': b('electrolyzer')}
+            if y:
+                v['y'] = y
+            variants[f'facing={facing},lit={lit}'] = v
+    write('blockstates/electrolysis_plant.json', {'variants': variants})
+    write('models/item/electrolysis_plant.json', {'parent': b('electrolyzer')})

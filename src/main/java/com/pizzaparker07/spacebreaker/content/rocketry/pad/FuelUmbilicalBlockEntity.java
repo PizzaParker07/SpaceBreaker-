@@ -14,7 +14,33 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
 /** Pass-through fluid handler: fills the rocket on the nearby pad; holds nothing itself. */
-public class FuelUmbilicalBlockEntity extends BlockEntity {
+public class FuelUmbilicalBlockEntity extends BlockEntity implements software.bernie.geckolib.animatable.GeoBlockEntity {
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+    @org.jetbrains.annotations.Nullable
+    private Boolean shownState;
+    @org.jetbrains.annotations.Nullable
+    private software.bernie.geckolib.animation.RawAnimation shownAnimation;
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
+
+    /**
+     * The animation for a two-state part: first seen, it takes the pose at once; on a change it plays the move
+     * (held at its end).
+     */
+    private software.bernie.geckolib.animation.RawAnimation pick(boolean on, String poseOn, String poseOff, String moveOn, String moveOff) {
+        if (shownState == null) {
+            shownAnimation = software.bernie.geckolib.animation.RawAnimation.begin().thenLoop(on ? poseOn : poseOff);
+        } else if (shownState != on) {
+            shownAnimation = software.bernie.geckolib.animation.RawAnimation.begin().thenPlayAndHold(on ? moveOn : moveOff);
+        }
+        shownState = on;
+        return shownAnimation;
+    }
+
     private BlockPos padCenter;
     private long lastLookup = -1000;
 
@@ -97,7 +123,7 @@ public class FuelUmbilicalBlockEntity extends BlockEntity {
             level.setBlock(pos, state.setValue(FuelUmbilicalBlock.CONNECTED, connect), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
             if (!connect && level instanceof net.minecraft.server.level.ServerLevel server) {
                 var facing = state.getValue(TowerAttachmentBlock.FACING);
-                server.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5 + facing.getStepX() * 1.2, pos.getY() + 0.4,
+                server.sendParticles(ParticleTypes.WHITE_SMOKE, pos.getX() + 0.5 + facing.getStepX() * 1.2, pos.getY() + 0.4,
                         pos.getZ() + 0.5 + facing.getStepZ() * 1.2, 18, 0.25, 0.2, 0.25, 0.06);
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 0.5F);
             }
@@ -114,7 +140,13 @@ public class FuelUmbilicalBlockEntity extends BlockEntity {
             var facing = state.getValue(TowerAttachmentBlock.FACING);
             double x = pos.getX() + 0.5 + facing.getStepX() * 0.9;
             double z = pos.getZ() + 0.5 + facing.getStepZ() * 0.9;
-            level.addParticle(ParticleTypes.CLOUD, x, pos.getY() + 0.5, z, facing.getStepX() * 0.03, -0.01, facing.getStepZ() * 0.03);
+            level.addParticle(ParticleTypes.WHITE_SMOKE, x, pos.getY() + 0.5, z, facing.getStepX() * 0.03, -0.01, facing.getStepZ() * 0.03);
         }
+    }
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new software.bernie.geckolib.animation.AnimationController<>(this, "lines", 0, s -> s.setAndContinue(
+                pick(getBlockState().getValue(FuelUmbilicalBlock.CONNECTED), "connected", "released", "connected", "release"))));
     }
 }

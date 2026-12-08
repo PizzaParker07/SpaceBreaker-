@@ -43,5 +43,5 @@ Aşağıdaki tuşlar **senin** ayarlarındaki tuşlardır; değiştirdiğinde bu
 
 ## Ayarlar {#settings}
 İstemci ayarları oyunun config klasöründedir:
-- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **CUBE** (yavaşça dönen pikselli bir küp, varsayılan), **VOXEL** (bloklardan bir top), **PIXEL** (uzaktan bloklar, yakından pikselli bir küre) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada, yıldız haritasında ve tabletin gezegenler sayfasında kullanılır.
+- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **CUBE** (yavaşça dönen pikselli bir küp, varsayılan), **VOXEL** (bloklardan bir top), **PIXEL** (uzaktan bloklar, yakından pikselli bir küre) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada, yıldız haritasında ve tabletin Dünyalar uygulamasında kullanılır.
 - **spacebreaker-hud.toml:** kask göstergesi, vizör kenarı ve ses. → [Kask](eva_suit#hud)

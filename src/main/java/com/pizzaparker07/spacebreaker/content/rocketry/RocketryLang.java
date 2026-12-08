@@ -46,6 +46,7 @@ final class RocketryLang {
                 "Yanarken radyasyon yayar: motordan uzak dur. Soğukken güvenlidir; mürettebat gölge kalkanının arkasında kalır");
         l.item(RocketryModule.CREW_CAPSULE_LARGE, "Crew Capsule (3 seats)", "Mürettebat Kapsülü (3 kişilik)");
         l.block(RocketryModule.STATION_HULL, "Station Hull", "İstasyon Gövdesi");
+        l.block(RocketryModule.STATION_WALL, "Station Wall Panel", "İstasyon İç Duvar Paneli");
         l.block(RocketryModule.STATION_WINDOW, "Station Window", "İstasyon Penceresi");
         l.block(RocketryModule.DOCKING_PORT, "Docking Port", "Yanaşma Portu");
         l.item(RocketryModule.STATION_KIT, "Station Construction Kit", "İstasyon Kurulum Kiti");
@@ -124,6 +125,14 @@ final class RocketryLang {
         l.add("ship.spacebreaker.remove_last", "Remove last", "Sonuncuyu çıkar");
         l.add("ship.spacebreaker.clear", "Clear", "Temizle");
         l.add("ship.spacebreaker.save", "Save design", "Tasarımı kaydet");
+        l.add("ship.spacebreaker.build", "Build", "İnşa et");
+        l.add("ship.spacebreaker.build.tooltip", "Builds the craft in the berth and docks it, paying the bill from your inventory",
+                "Aracı yuvada inşa eder ve kenetler; malzemeler envanterinden düşülür");
+        l.add("ship.spacebreaker.build.done", "The craft is built and docked in the berth", "Araç inşa edildi ve yuvaya kenetlendi");
+        l.add("ship.spacebreaker.build.invalid", "The design is not ready to build yet", "Tasarım henüz inşaya hazır değil");
+        l.add("ship.spacebreaker.build.no_berth", "No shipyard berth by this console", "Bu konsolun yanında tersane yuvası yok");
+        l.add("ship.spacebreaker.build.occupied", "The berth is taken: undock the craft in it first", "Yuva dolu: önce içindeki aracı ayır");
+        l.add("ship.spacebreaker.build.missing", "Not enough materials. Still missing:", "Malzeme yetersiz. Eksikler:");
         l.add("ship.spacebreaker.view_side", "Side", "Yandan");
         l.add("ship.spacebreaker.view_top", "Top", "Üstten");
         l.add("ship.spacebreaker.stat_dv", "Δv (full tanks)", "Δv (dolu tank)");
