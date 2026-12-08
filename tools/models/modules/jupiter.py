@@ -24,7 +24,7 @@ def generate():
         stairs(f'{stem}_stairs', tex)
         slab(f'{stem}_slab', tex, base)
         wall(f'{stem}_wall', tex)
-    for s in ('europan_ice', 'stained_ice', 'refrozen_brine', 'grooved_ice', 'dark_ice_crust'):
+    for s in ('europan_ice', 'stained_ice', 'refrozen_brine', 'grooved_ice', 'dark_ice_crust', 'io_lava_crust'):
         simple_block(s)
     ore('salt_ore', b('europan_ice'), 'salt_ore_overlay')
     ore('ionian_sulfur_ore', b('ionian_basalt'), 'ionian_sulfur_ore_overlay')

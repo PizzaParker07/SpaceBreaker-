@@ -35,6 +35,7 @@ import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DropExperienceBlock;
+import net.minecraft.world.level.block.MagmaBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -94,6 +95,11 @@ public final class JupiterModule implements SbModule {
             p -> new VentBlock(new VentBlock.Kind(VentBlock.Style.SULFUR, 0.35, 2F, 900, 520, 48), p),
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(3F, 9F).sound(SoundType.BASALT).lightLevel(s -> 7)
                     .requiresCorrectToolForDrops());
+    /** The cooled skin of an Io lava lake: dark crust split by glowing seams; burns like magma. */
+    public static final DeferredBlock<MagmaBlock> IO_LAVA_CRUST = KIT.block("io_lava_crust", MagmaBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(1.2F, 6F).sound(SoundType.BASALT).lightLevel(s -> 6)
+                    .requiresCorrectToolForDrops().isValidSpawn((st, g, p, e) -> e.fireImmune()).hasPostProcess((st, g, p) -> true)
+                    .emissiveRendering((st, g, p) -> true));
 
     // ---- Ganymede
     public static final DeferredBlock<LunarRegolithBlock> GANYMEDE_REGOLITH = KIT.block("ganymede_regolith", LunarRegolithBlock::new,
@@ -163,6 +169,7 @@ public final class JupiterModule implements SbModule {
         BlockKit.familyNames(lang, IONIAN_BASALT, "Ionian Basalt", "Io Bazaltı");
         lang.block(IONIAN_SULFUR_ORE, "Ionian Sulfur Ore", "Io Kükürt Cevheri");
         lang.block(SULFUR_VENT, "Sulfur Plume Vent", "Kükürt Bulutu Bacası");
+        lang.block(IO_LAVA_CRUST, "Io Lava Crust", "Io Lav Kabuğu");
         lang.block(GANYMEDE_REGOLITH, "Ganymedean Regolith", "Ganymede Regoliti");
         lang.block(GROOVED_ICE, "Grooved Ice", "Oluklu Buz");
         lang.block(DARK_ICE_CRUST, "Dark Ice Crust", "Koyu Buz Kabuğu");
@@ -177,7 +184,7 @@ public final class JupiterModule implements SbModule {
     @Override
     public void addBlockLoot(SbBlockLoot loot) {
         for (DeferredBlock<? extends Block> b : java.util.List.of(EUROPAN_FROST, EUROPAN_ICE, STAINED_ICE, REFROZEN_BRINE, ICE_GEYSER, SULFUR_SAND, SO2_FROST,
-                RED_SULFUR, SULFUR_VENT, GANYMEDE_REGOLITH, GROOVED_ICE, DARK_ICE_CRUST, CALLISTO_REGOLITH, BRIGHT_FROST)) {
+                RED_SULFUR, SULFUR_VENT, IO_LAVA_CRUST, GANYMEDE_REGOLITH, GROOVED_ICE, DARK_ICE_CRUST, CALLISTO_REGOLITH, BRIGHT_FROST)) {
             loot.self(b.get());
         }
         loot.ore(SALT_ORE.get(), OCEAN_SALT.get());
@@ -192,7 +199,7 @@ public final class JupiterModule implements SbModule {
         tags.block(BlockTags.MINEABLE_WITH_SHOVEL, EUROPAN_FROST.get(), SULFUR_SAND.get(), SO2_FROST.get(), RED_SULFUR.get(), GANYMEDE_REGOLITH.get(),
                 CALLISTO_REGOLITH.get(), BRIGHT_FROST.get());
         tags.block(BlockTags.MINEABLE_WITH_PICKAXE, EUROPAN_ICE.get(), STAINED_ICE.get(), REFROZEN_BRINE.get(), SALT_ORE.get(), ICE_GEYSER.get(),
-                IONIAN_SULFUR_ORE.get(), SULFUR_VENT.get(), GROOVED_ICE.get(), DARK_ICE_CRUST.get());
+                IONIAN_SULFUR_ORE.get(), SULFUR_VENT.get(), IO_LAVA_CRUST.get(), GROOVED_ICE.get(), DARK_ICE_CRUST.get());
         for (BlockKit.Family f : KIT.families()) {
             f.all().forEach(b -> tags.block(BlockTags.MINEABLE_WITH_PICKAXE, b.get()));
             tags.block(BlockTags.STAIRS, f.stairs().get());

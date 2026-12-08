@@ -28,10 +28,11 @@ import java.util.Optional;
  * @param maxRadius   largest lake radius
  * @param depth       depth at the centre
  * @param latitude    lakes only poleward of this absolute latitude (0 = anywhere)
+ * @param crust       optional crust floating on the liquid (Io's lava lakes)
  */
 public class LakeFeature extends Feature<LakeFeature.Config> {
     public record Config(BlockState liquid, Optional<BlockState> bed, Optional<BlockState> shore, int cell, double chance, double minRadius,
-                         double maxRadius, double depth, double latitude) implements FeatureConfiguration {
+                         double maxRadius, double depth, double latitude, Optional<Crust> crust) implements FeatureConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockState.CODEC.fieldOf("liquid").forGetter(Config::liquid),
                 BlockState.CODEC.optionalFieldOf("bed").forGetter(Config::bed),
@@ -41,8 +42,38 @@ public class LakeFeature extends Feature<LakeFeature.Config> {
                 Codec.DOUBLE.optionalFieldOf("min_radius", 14.0).forGetter(Config::minRadius),
                 Codec.DOUBLE.optionalFieldOf("max_radius", 60.0).forGetter(Config::maxRadius),
                 Codec.DOUBLE.optionalFieldOf("depth", 6.0).forGetter(Config::depth),
-                Codec.DOUBLE.optionalFieldOf("latitude", 0.0).forGetter(Config::latitude)
+                Codec.DOUBLE.optionalFieldOf("latitude", 0.0).forGetter(Config::latitude),
+                Crust.CODEC.optionalFieldOf("crust").forGetter(Config::crust)
         ).apply(i, Config::new));
+
+        public Config(BlockState liquid, Optional<BlockState> bed, Optional<BlockState> shore, int cell, double chance, double minRadius,
+                      double maxRadius, double depth, double latitude) {
+            this(liquid, bed, shore, cell, chance, minRadius, maxRadius, depth, latitude, Optional.empty());
+        }
+    }
+
+    /**
+     * A cooled crust on a lava lake, as on Io's paterae: a band of blackened crust stuck to the shore, inside it a bright
+     * moat of open lava, and over the middle crust plates split by glowing cracks, some plates foundered into open lava.
+     *
+     * @param plate    the floating crust (a crust with glowing seams)
+     * @param rim      the blackened crust stuck to the shore
+     * @param size     mean plate size (blocks)
+     * @param crack    crack width between plates (share of the plate size)
+     * @param cover    share of plates still afloat
+     * @param rimWidth width of the shore crust (share of the radius)
+     * @param moat     width of the open moat inside it (share of the radius)
+     */
+    public record Crust(BlockState plate, BlockState rim, double size, double crack, double cover, double rimWidth, double moat) {
+        public static final Codec<Crust> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockState.CODEC.fieldOf("plate").forGetter(Crust::plate),
+                BlockState.CODEC.fieldOf("rim").forGetter(Crust::rim),
+                Codec.DOUBLE.optionalFieldOf("size", 7.0).forGetter(Crust::size),
+                Codec.DOUBLE.optionalFieldOf("crack", 0.16).forGetter(Crust::crack),
+                Codec.DOUBLE.optionalFieldOf("cover", 0.75).forGetter(Crust::cover),
+                Codec.DOUBLE.optionalFieldOf("rim_width", 0.08).forGetter(Crust::rimWidth),
+                Codec.DOUBLE.optionalFieldOf("moat", 0.07).forGetter(Crust::moat)
+        ).apply(i, Crust::new));
     }
 
     /** One lake: centre, radius and surface level. */
@@ -85,6 +116,47 @@ public class LakeFeature extends Feature<LakeFeature.Config> {
         double lobes = 1 + 0.22 * n.getValue(Math.cos(a) * 1.7 + l.seed() % 97, Math.sin(a) * 1.7)
                 + 0.08 * n.getValue(Math.cos(a) * 6 - 3, Math.sin(a) * 6 + l.seed() % 89);
         return Math.sqrt(dx * dx + dz * dz) / (l.radius() * lobes);
+    }
+
+    /** The crust block on a lake's surface column, or null for open liquid. */
+    static BlockState crust(PlanetTerrain t, Crust c, Lake l, double s, int x, int z) {
+        SimplexNoise n = Columns.noise(t.seed(), 93);
+        // ragged inner edges for the shore crust and the moat
+        double wobble = 0.03 * n.getValue(x * 0.15, z * 0.15);
+        if (s > 1 - c.rimWidth() + wobble) {
+            return c.rim();
+        }
+        if (s > 1 - c.rimWidth() - c.moat() + wobble) {
+            return null;
+        }
+        // plates: a jittered cell grid; the crack runs where the nearest and second nearest plate centres are equally far
+        double px = (x + 0.5 + 3.5 * n.getValue(x * 0.07, z * 0.07 + 40)) / c.size();
+        double pz = (z + 0.5 + 3.5 * n.getValue(x * 0.07 + 40, z * 0.07)) / c.size();
+        int cx = Mth.floor(px);
+        int cz = Mth.floor(pz);
+        double d1 = Double.MAX_VALUE;
+        double d2 = Double.MAX_VALUE;
+        long nearest = 0;
+        for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+                long h = Columns.cell(t.seed() ^ l.seed(), 94, cx + i, cz + j);
+                double dx = cx + i + 0.1 + 0.8 * Columns.unit(h, 0) - px;
+                double dz = cz + j + 0.1 + 0.8 * Columns.unit(h, 1) - pz;
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d < d1) {
+                    d2 = d1;
+                    d1 = d;
+                    nearest = h;
+                } else if (d < d2) {
+                    d2 = d;
+                }
+            }
+        }
+        if (d2 - d1 < c.crack() || Columns.unit(nearest, 2) > c.cover()) {
+            return null;
+        }
+        // the heart of a wide plate has cooled thickest: plain dark crust, the glowing seams only toward its cracks
+        return d2 - d1 > c.crack() + 0.2 ? c.rim() : c.plate();
     }
 
     @Override
@@ -132,6 +204,12 @@ public class LakeFeature extends Feature<LakeFeature.Config> {
                         }
                         for (int y = floor + 1; y <= l.level(); y++) {
                             level.setBlock(p.set(x, y, z), cfg.liquid(), 2);
+                        }
+                        if (cfg.crust().isPresent() && floor < l.level()) {
+                            BlockState skin = crust(t, cfg.crust().get(), l, s, x, z);
+                            if (skin != null) {
+                                level.setBlock(p.set(x, l.level(), z), skin, 2);
+                            }
                         }
                         any = true;
                     }
