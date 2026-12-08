@@ -116,9 +116,6 @@ def generate():
     for x, z in ((1, 1), (13, 1), (1, 13), (13, 13)):
         els.append(box([x, 5, z], [x + 2, 13, z + 2], 'steel'))
     machine('press', t, els)
-    write('models/block/press_ram.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
-                                          'textures': {'steel': b('press_steel'), 'particle': b('press_steel')},
-                                          'elements': [box([4, 9, 4], [12, 13, 12], 'steel'), box([6, 8, 6], [10, 9, 10], 'steel')]})
 
     # fabricator: cabinet, work table and a small gantry with a tool head
     t = casing_tex('fabricator_front', top='fabricator_top')
