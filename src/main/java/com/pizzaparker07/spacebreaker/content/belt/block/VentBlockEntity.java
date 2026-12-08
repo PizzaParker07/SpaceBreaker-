@@ -20,6 +20,7 @@ public class VentBlockEntity extends BlockEntity {
     private static final Vector3f SULFUR_YELLOW = new Vector3f(0.92F, 0.82F, 0.42F);
     private static final Vector3f SULFUR_PALE = new Vector3f(0.86F, 0.88F, 0.95F);
     private static final Vector3f ICE_WHITE = new Vector3f(0.93F, 0.96F, 1.0F);
+    private static final Vector3f ICE_BLUE = new Vector3f(0.78F, 0.86F, 0.97F);
     private static final Vector3f PLUME_DARK = new Vector3f(0.16F, 0.15F, 0.15F);
     private static final Vector3f PLUME_GREY = new Vector3f(0.42F, 0.4F, 0.4F);
 
@@ -62,10 +63,25 @@ public class VentBlockEntity extends BlockEntity {
                             z + r.nextGaussian() * 0.8, 0.12, -0.01, 0);
                 }
             } else if (kind.style() == VentBlock.Style.ICE) {
-                level.addAlwaysVisibleParticle(i % 3 == 0 ? ParticleTypes.CLOUD : ParticleTypes.SNOWFLAKE, true, x, y, z, vx, vy, vz);
-                if (i == 0) {
-                    level.addAlwaysVisibleParticle(new DustParticleOptions(ICE_WHITE, 2.4F), true, x, y + r.nextDouble() * kind.height(), z,
-                            r.nextGaussian() * 0.3, 0.05, r.nextGaussian() * 0.3);
+                // a jet of vapour and ice grains out of the crack...
+                if (i % 2 == 0) {
+                    level.addAlwaysVisibleParticle(i % 3 == 0 ? ParticleTypes.CLOUD : ParticleTypes.SNOWFLAKE, true, x, y, z, vx, vy, vz);
+                }
+                // ...fanning out as it rises into a broad, soft plume, the grains catching the sunlight
+                for (int k = 0; k < 2; k++) {
+                    double u = Math.pow(r.nextDouble(), 0.8);
+                    double h = u * kind.height();
+                    double spread = 0.25 + h * 0.12;
+                    level.addAlwaysVisibleParticle(new DustParticleOptions(k == 0 ? ICE_WHITE : ICE_BLUE, (float) (1.6 + 2.2 * u)), true,
+                            x + r.nextGaussian() * spread, y + h, z + r.nextGaussian() * spread,
+                            r.nextGaussian() * 0.02 * (1 + u * 3), 0.04, r.nextGaussian() * 0.02 * (1 + u * 3));
+                }
+                // soft puffs of vapour through the plume give it body
+                if (i % 2 == 1) {
+                    double h = Math.pow(r.nextDouble(), 0.7) * kind.height();
+                    double spread = 0.2 + h * 0.1;
+                    level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, true, x + r.nextGaussian() * spread, y + h, z + r.nextGaussian() * spread,
+                            r.nextGaussian() * 0.03, 0.02, r.nextGaussian() * 0.03);
                 }
             } else {
                 level.addAlwaysVisibleParticle(i % 2 == 0 ? new DustParticleOptions(SULFUR_YELLOW, 3.0F) : new DustParticleOptions(SULFUR_PALE, 2.2F),

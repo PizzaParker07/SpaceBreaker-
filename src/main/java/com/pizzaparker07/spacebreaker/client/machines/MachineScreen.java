@@ -90,9 +90,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         }
     }
 
-    /** Machines drawn in the flagship style (dark glass, schematic); the pilot is the electrolyzer. */
+    /** Machines drawn in the flagship style (dark glass, schematic): those with a flagship model. */
     private boolean flagship() {
-        return menu.machine instanceof com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity;
+        return menu.machine instanceof com.pizzaparker07.spacebreaker.content.machines.base.ProcessingMachineBlockEntity p && p.flagship();
     }
 
     @Override
@@ -180,7 +180,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         String name = shownTitle();
         if (flagship()) {
             g.drawString(font, name, titleLabelX, titleLabelY, 0xFFD6EEF5, false);
-            g.drawString(font, "SB-01", titleLabelX + font.width(name) + 5, titleLabelY, 0xFF4E8A9C, false);
+            g.drawString(font, FlagshipCanvas.code(((com.pizzaparker07.spacebreaker.content.machines.base.ProcessingMachineBlockEntity) menu.machine).modelName()), titleLabelX + font.width(name) + 5, titleLabelY, 0xFF4E8A9C, false);
         } else {
             g.drawString(font, name, titleLabelX, titleLabelY, 0x404040, false);
         }

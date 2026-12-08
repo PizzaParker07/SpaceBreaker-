@@ -203,3 +203,104 @@ def tower_segment(model, parent, kind, blocks, width=32, depth=32, x0=0, z0=0, b
                 lamp = model.bone(f'lamp_{colour}', parent=seg.name, pivot=(cx, h + 24 + i * 3, cz))
                 lamp.box([cx - 1.5, h + 24 + i * 3, cz - 1.5], [cx + 1.5, h + 26 + i * 3, cz + 1.5], 'lens_' + colour)
     return seg
+
+
+# ---------------------------------------------------------------------------------------------- flagship machines
+
+def screen_bezel(model, bone, x0, x1, y0, y1, lens_x=None, handles=True):
+    """The flagship instrument front (docs/FLAGSHIP_STYLE.md): proud white trim round a screen opening
+    (x0 + 1 .. x1 - 1, y0 + 1 .. y1 - 1, the canvas draws the screen there) on the plane z 0..1, a graphite sill under
+    it carrying the light rail, and optionally grab handles on stand-offs at both sides. The rail's lenses sit at
+    lens_x (default: 2 px apart, centred), each a dark lens always plus the lit sets as bones the Java side switches:
+    lights_on (cyan, running), chase_k / warn_k / fault_k (amber chase, amber no-power, red fault).
+    Returns the number of lenses (for flagship_animations)."""
+    if lens_x is None:
+        n = max(1, int((x1 - x0 - 2) // 2))
+        mid = (x0 + x1) / 2
+        lens_x = [mid + (n - 1) - 2 * k for k in range(n)]
+    bone.box([x0, y1 - 1, 0], [x1, y1, 1], 'panel_plain')
+    bone.box([x0, y0 + 1, 0], [x0 + 1, y1 - 1, 1], 'panel_plain')
+    bone.box([x1 - 1, y0 + 1, 0], [x1, y1 - 1, 1], 'panel_plain')
+    bone.box([x0, y0, 0.25], [x1, y0 + 1, 1], 'graphite')
+    ly = y0 + 0.5
+    on = model.bone('lights_on', parent=bone.name, pivot=((x0 + x1) / 2, ly, 0.4))
+    for k, cx in enumerate(lens_x):
+        bone.box([cx - 0.5, ly - 0.35, 0.2], [cx + 0.5, ly + 0.35, 0.25], 'lens_dark', skip=('south',))
+        on.box([cx - 0.5, ly - 0.35, 0.15], [cx + 0.5, ly + 0.35, 0.2], 'lens_cyan', skip=('south',))
+        for kind, colour in (('chase', 'amber'), ('warn', 'amber'), ('fault', 'red')):
+            b = model.bone(f'{kind}_{k}', parent=bone.name, pivot=(cx, ly, 0.1))
+            b.box([cx - 0.5, ly - 0.35, 0.05], [cx + 0.5, ly + 0.35, 0.1], 'lens_' + colour, skip=('south',))
+    if handles:
+        for x in (x0 - 0.75, x1 - 0.25):
+            bone.box([x, y0 + 2, -0.75], [x + 1, y0 + 6, 0.25], 'aluminium')
+            bone.box([x, y0 + 2, 0.25], [x + 1, y0 + 3, 1], 'aluminium')
+            bone.box([x, y0 + 5, 0.25], [x + 1, y0 + 6, 1], 'aluminium')
+    return len(lens_x)
+
+
+def flagship_animations(model, lenses, working, working_length=1.0, beacon='beacon'):
+    """The animation set every flagship machine has (FLAGSHIP_STYLE.md; ProcessingMachineBlockEntity's controllers):
+    'working' (the given bone tracks) and 'idle' on the machine controller; 'lights_working' (amber chase along the
+    rail), 'lights_no_power' (amber blink), 'lights_fault' (fast red blink) and 'lights_off' on the lights controller;
+    'beacon' (a short flash every two seconds)."""
+    model.animation('working', length=working_length, loop=True, bones=working)
+    model.animation('idle', length=1.0, loop=True, bones={})
+    step = 0.12
+    chase = {}
+    for k in range(lenses):
+        t1 = (k + 1) * step
+        end = lenses * step
+        if k == 0:
+            keys = {0: [1, 1, 1], round(t1 - 0.001, 3): [1, 1, 1], round(t1, 3): [0, 0, 0], end: [0, 0, 0]}
+        else:
+            keys = {0: [0, 0, 0], round(k * step - 0.001, 3): [0, 0, 0], round(k * step, 3): [1, 1, 1],
+                    round(t1 - 0.001, 3): [1, 1, 1],
+                    round(t1, 3): [0, 0, 0], end: [0, 0, 0]}
+        chase[f'chase_{k}'] = {'scale': keys}
+    model.animation('lights_working', length=lenses * step, loop=True, bones=chase)
+
+    def blinking(prefix, period):
+        half = period / 2
+        return {f'{prefix}_{k}': {'scale': {0: [1, 1, 1], round(half - 0.001, 3): [1, 1, 1], half: [0, 0, 0],
+                                            round(period - 0.001, 3): [0, 0, 0]}} for k in range(lenses)}
+    model.animation('lights_no_power', length=1.0, loop=True, bones=blinking('warn', 1.0))
+    model.animation('lights_fault', length=0.5, loop=True, bones=blinking('fault', 0.5))
+    model.animation('lights_off', length=1.0, loop=True, bones={})
+    if beacon:
+        model.animation('beacon', length=2.0, loop=True, bones={
+            beacon: {'scale': {0: [1, 1, 1], 0.2: [1, 1, 1], 0.201: [0, 0, 0], 1.999: [0, 0, 0]}}})
+
+
+def flywheel(model, name, parent, centre, radius, width=1.0, rim=1.0, spokes=4, rim_mat='steel_dark',
+             spoke_mat='aluminium', weight_mat='hazard'):
+    """A spoked flywheel turning about the x axis: a bone `name` pivoting at centre (x, y, z) holding an octagonal
+    rim (eight segments), `spokes` spokes, a hub and a hazard-striped balance weight on the rim so the turning reads
+    at a glance. width: along x. Spin it with a rotation track on x."""
+    cx, cy, cz = centre
+    w = model.bone(name, parent=parent, pivot=(cx, cy, cz))
+    x0, x1 = cx - width / 2, cx + width / 2
+    seg = radius * 0.8284          # 2 r tan(22.5): the side of the octagon on radius r
+    for k in range(8):
+        w.box([x0, cy + radius - rim, cz - seg / 2 - 0.05], [x1, cy + radius, cz + seg / 2 + 0.05], rim_mat,
+              rotation=[k * 45, 0, 0], pivot=[cx, cy, cz])
+    inner = radius - rim
+    for k in range(spokes):
+        w.box([x0 + 0.15, cy - inner, cz - 0.4], [x1 - 0.15, cy + inner, cz + 0.4], spoke_mat,
+              rotation=[k * 180 / spokes, 0, 0], pivot=[cx, cy, cz])
+    w.box([x0 - 0.25, cy - 1, cz - 1], [x1 + 0.25, cy + 1, cz + 1], rim_mat)
+    w.box([x0 - 0.1, cy + inner - 1.2, cz - 1.2], [x1 + 0.1, cy + inner, cz + 1.2], weight_mat)
+    return w
+
+
+def octagon(bone, centre, y0, y1, apothem, mat, faces=None):
+    """A regular octagonal prism standing on y0 (centre (x, z), `apothem` from the axis to each flat side), built
+    exactly as the union of four slabs: two axis-aligned and two turned 45 degrees about y, each 2 * apothem long
+    and as wide as one side of the octagon, so their corners are the octagon's corners."""
+    cx, cz = centre
+    a = apothem
+    h = a * 0.41421          # half a side: apothem * tan(22.5)
+    bone.box([cx - a, y0, cz - h], [cx + a, y1, cz + h], mat, faces=faces)
+    bone.box([cx - h, y0, cz - a], [cx + h, y1, cz + a], mat, faces=faces)
+    for ang in (45, -45):
+        bone.box([cx - a, y0, cz - h], [cx + a, y1, cz + h], mat, faces=faces, rotation=[0, ang, 0],
+                 pivot=[cx, y0, cz])
