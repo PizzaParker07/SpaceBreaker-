@@ -64,6 +64,19 @@ public final class ShowcaseDriver {
      * transition screen is part of what is filmed). Set by a scenario's shot setup.
      */
     public static volatile boolean burst;
+    /**
+     * Promo clips: -PpromoFrames=N turns every matching (non-"stay") shot into N frames, one per rendered frame, saved as
+     * {@code <name>_p000.png}..., while the camera drifts from the shot's spot by -PpromoMove="forward,right,up,yaw,pitch"
+     * (blocks and degrees over the whole clip, relative to the shot's view), eased at both ends so the clip loops when
+     * played forward and back (tools/promo). The world keeps running; -PpromoSettle = rendered frames to wait first.
+     */
+    private static final int PROMO_FRAMES = Integer.getInteger("spacebreaker.promoFrames", 0);
+    private static final double[] PROMO_MOVE = promoMove(System.getProperty("spacebreaker.promoMove", "0,0,0,0,0"));
+    private static final int PROMO_SETTLE = Integer.getInteger("spacebreaker.promoSettle", 8);
+    private static boolean promoActive;
+    private static int promoFrame;
+    private static double promoX, promoY, promoZ;
+    private static float promoYaw, promoPitch;
     private static boolean retreating;
     private static int savedRenderDistance;
     private static final String WORLD = "sb_showcase";
@@ -274,6 +287,21 @@ public final class ShowcaseDriver {
         if (ready && !QaUiProbe.finished(mc, shot.name())) {
             return; // QA screen probe: tooltips on this shot's screen first
         }
+        if (promoActive) {
+            return; // a promo clip is being filmed frame by frame (onRenderFrame)
+        }
+        if (PROMO_FRAMES > 0 && !shot.stays() && mc.player != null
+                && (ready || ticks > shot.minTicks() + 400)) {
+            promoX = mc.player.getX();
+            promoY = mc.player.getY();
+            promoZ = mc.player.getZ();
+            promoYaw = mc.player.getYRot();
+            promoPitch = mc.player.getXRot();
+            promoFrame = -PROMO_SETTLE;
+            promoActive = true;
+            log("promo clip " + shot.name() + ": " + PROMO_FRAMES + " frames");
+            return;
+        }
         if (ready || ticks > shot.minTicks() + (QaUiProbe.active() ? 12000 : 400)) {
             String file = PREFIX + "_" + shot.name() + ".png";
             Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> log("saved " + file));
@@ -306,6 +334,72 @@ public final class ShowcaseDriver {
             shotIndex++;
             shotApplied = false;
         }
+    }
+
+    /** Places the camera for the next promo frame, before the frame is drawn. */
+    @SubscribeEvent
+    static void onRenderFramePre(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!promoActive || mc.player == null || phase != Phase.SHOTS) {
+            return;
+        }
+        int i = Math.max(0, promoFrame);
+        double t = PROMO_FRAMES <= 1 ? 0 : (1 - Math.cos(Math.PI * i / (PROMO_FRAMES - 1))) / 2;
+        double yawRad = Math.toRadians(promoYaw);
+        double fx = -Math.sin(yawRad), fz = Math.cos(yawRad); // horizontal forward
+        double rx = -fz, rz = fx;                               // right
+        double x = promoX + (fx * PROMO_MOVE[0] + rx * PROMO_MOVE[1]) * t;
+        double y = promoY + PROMO_MOVE[2] * t;
+        double z = promoZ + (fz * PROMO_MOVE[0] + rz * PROMO_MOVE[1]) * t;
+        float yaw = (float) (promoYaw + PROMO_MOVE[3] * t);
+        float pitch = (float) (promoPitch + PROMO_MOVE[4] * t);
+        var p = mc.player;
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        p.setPos(x, y, z);
+        p.xo = p.xOld = x;
+        p.yo = p.yOld = y;
+        p.zo = p.zOld = z;
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        p.yRotO = yaw;
+        p.xRotO = pitch;
+        p.setYHeadRot(yaw);
+        p.yHeadRotO = yaw;
+    }
+
+    /** Saves the promo frame just drawn and moves on; after the last one the shot is done. */
+    @SubscribeEvent
+    static void onRenderFramePost(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!promoActive || phase != Phase.SHOTS || shots == null || shotIndex >= shots.size()) {
+            return;
+        }
+        if (promoFrame >= 0) {
+            String file = String.format(java.util.Locale.ROOT, "%s_%s_p%03d.png", PREFIX, shots.get(shotIndex).name(), promoFrame);
+            Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> { });
+        }
+        promoFrame++;
+        if (promoFrame >= PROMO_FRAMES) {
+            log("promo clip " + shots.get(shotIndex).name() + " saved");
+            promoActive = false;
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getPlayerList().getPlayers().get(0).setNoGravity(false));
+            shotIndex++;
+            shotApplied = false;
+        }
+    }
+
+    private static double[] promoMove(String spec) {
+        double[] v = new double[5];
+        String[] parts = spec.split(",");
+        for (int i = 0; i < Math.min(5, parts.length); i++) {
+            try {
+                v[i] = Double.parseDouble(parts[i].trim());
+            } catch (NumberFormatException e) {
+                v[i] = 0;
+            }
+        }
+        return v;
     }
 
     /**
