@@ -28,11 +28,6 @@ public class ElectrolysisPlantBlockEntity extends ElectrolyzerBlockEntity {
     }
 
     @Override
-    protected String modelName() {
-        return "electrolysis_plant";
-    }
-
-    @Override
     protected boolean tickServer(Level level, BlockPos pos, BlockState state) {
         boolean worked = false;
         for (int i = 0; i < STACKS; i++) {

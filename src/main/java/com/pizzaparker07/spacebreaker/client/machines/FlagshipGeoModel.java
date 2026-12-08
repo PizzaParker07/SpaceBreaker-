@@ -1,29 +1,30 @@
 package com.pizzaparker07.spacebreaker.client.machines;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
-import com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity;
+import com.pizzaparker07.spacebreaker.content.machines.base.ProcessingMachineBlockEntity;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.DefaultedBlockGeoModel;
 
 /**
- * The electrolyzer's GeckoLib model (geo/block/electrolyzer.geo.json, animations and atlas built by
- * tools/models/modules/geo_electrolyzer.py). Animations move the parts; this sets what depends on live values:
- * the water in both cells follows the input tank, the bubbles and the cyan lenses show while it runs, and only the
- * light set for the current state is visible (chase while running, amber without power, red with a full outlet).
+ * A flagship machine's GeckoLib model (geo/block/<id>.geo.json, animations and atlas built by
+ * tools/models/modules/geo_<id>.py). Animations move the parts; this sets what depends on live values: water in the
+ * cells follows the input tank, the bubbles, the falling grit and the cyan lenses show while it runs, the feed
+ * while the input slot holds something, and only the light set for the current state is visible (chase while
+ * running, amber without power, red with a full outlet). Bones a model does not have are skipped.
  */
-public class ElectrolyzerGeoModel extends DefaultedBlockGeoModel<ElectrolyzerBlockEntity> {
+public class FlagshipGeoModel extends DefaultedBlockGeoModel<ProcessingMachineBlockEntity> {
     private final String[] waterBones;
     private final int lenses;
 
     /** The single electrolyzer: two cells, six lenses. */
-    public ElectrolyzerGeoModel() {
+    public FlagshipGeoModel() {
         this("electrolyzer", new String[]{"water_h2", "water_o2"}, 6);
     }
 
     /** Another model of the same family (bones as in tools/models/modules/geo_*.py). */
-    public ElectrolyzerGeoModel(String name, String[] waterBones, int lenses) {
+    public FlagshipGeoModel(String name, String[] waterBones, int lenses) {
         super(Spacebreaker.id(name));
         this.waterBones = waterBones;
         this.lenses = lenses;
@@ -31,14 +32,14 @@ public class ElectrolyzerGeoModel extends DefaultedBlockGeoModel<ElectrolyzerBlo
 
     /** Translucent: the cells' water and the bubbles are see-through, the glass windows clear. */
     @Override
-    public RenderType getRenderType(ElectrolyzerBlockEntity animatable, ResourceLocation texture) {
+    public RenderType getRenderType(ProcessingMachineBlockEntity animatable, ResourceLocation texture) {
         return RenderType.entityTranslucent(texture);
     }
 
     @Override
-    public void setCustomAnimations(ElectrolyzerBlockEntity be, long instanceId, AnimationState<ElectrolyzerBlockEntity> state) {
+    public void setCustomAnimations(ProcessingMachineBlockEntity be, long instanceId, AnimationState<ProcessingMachineBlockEntity> state) {
         super.setCustomAnimations(be, instanceId, state);
-        float level = be.tank(0).fraction();
+        float level = be.tankCount() > 0 ? be.tank(0).fraction() : 0F;
         boolean running = be.running();
         int status = be.status();
         for (String cell : waterBones) {
@@ -48,6 +49,9 @@ public class ElectrolyzerGeoModel extends DefaultedBlockGeoModel<ElectrolyzerBlo
             });
         }
         getBone("bubbles").ifPresent(b -> b.setHidden(!running || level < 0.08F));
+        // item machines: the feed shows while the input slot holds something, the output grit while it runs
+        getBone("feed").ifPresent(b -> b.setHidden(be.items().getSlots() == 0 || be.items().getStackInSlot(0).isEmpty()));
+        getBone("dust").ifPresent(b -> b.setHidden(!running));
         getBone("lights_on").ifPresent(b -> b.setHidden(!running));
         for (int k = 0; k < lenses; k++) {
             int lens = k;

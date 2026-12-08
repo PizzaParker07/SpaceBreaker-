@@ -1,7 +1,7 @@
 """The electrolyzer as a GeckoLib model built by sbgeo (flagship pilot, docs/STYLE.md section 0).
 
 Model space as in the JSON models: front = north (z 0), viewer's left = +x (east); hydrogen leaves on the left,
-oxygen on the right. Bones the Java side drives (client/machines/ElectrolyzerGeoModel):
+oxygen on the right. Bones the Java side drives (client/machines/FlagshipGeoModel):
   impeller            spins while running (animation)
   water_h2, water_o2  scaled on y to the input tank's level (code)
   bubbles             shown only while running; each bubble_* rises in the working animation
@@ -12,6 +12,7 @@ oxygen on the right. Bones the Java side drives (client/machines/ElectrolyzerGeo
 The live screen and the flank paint are drawn by the renderer over the bezel and the flanks."""
 from sbgeo import Model
 from sbgeo import materials
+from sbgeo import parts
 
 NAME = 'electrolyzer'
 LENS_X = [13.5 - 2 * k for k in range(6)]     # lens centres on the light rail, viewer's left to right
@@ -73,24 +74,8 @@ def generate():
     # ---- instrument head: screen bezel, white flanks, gold foil lid, louvred back
     root.box([1, 7, 1], [15, 15, 15], 'panel', faces={'north': 'graphite', 'up': 'foil', 'south': 'vents',
                                                     'down': 'panel_plain'})
-    # proud white trim round the screen: lintel and two cheeks, a sill under it holding the light rail
-    root.box([1, 14, 0], [15, 15, 1], 'panel_plain')
-    root.box([1, 8, 0], [2, 14, 1], 'panel_plain')
-    root.box([14, 8, 0], [15, 14, 1], 'panel_plain')
-    root.box([1, 7, 0.25], [15, 8, 1], 'graphite')
-    # the light rail: dark lenses always, cyan when running, amber chase, amber / red warnings
-    on = m.bone('lights_on', parent='root', pivot=(8, 7.5, 0.4))
-    for k, cx in enumerate(LENS_X):
-        root.box([cx - 0.5, 7.15, 0.2], [cx + 0.5, 7.85, 0.25], 'lens_dark', skip=('south',))
-        on.box([cx - 0.5, 7.15, 0.15], [cx + 0.5, 7.85, 0.2], 'lens_cyan', skip=('south',))
-        for kind, colour in (('chase', 'amber'), ('warn', 'amber'), ('fault', 'red')):
-            bone = m.bone(f'{kind}_{k}', parent='root', pivot=(cx, 7.5, 0.1))
-            bone.box([cx - 0.5, 7.15, 0.05], [cx + 0.5, 7.85, 0.1], 'lens_' + colour, skip=('south',))
-    # grab handles on stand-offs
-    for x in (0.25, 14.75):
-        root.box([x, 9, -0.75], [x + 1, 13, 0.25], 'aluminium')
-        root.box([x, 9, 0.25], [x + 1, 10, 1], 'aluminium')
-        root.box([x, 12, 0.25], [x + 1, 13, 1], 'aluminium')
+    # proud white trim round the screen, the light rail under it, grab handles
+    lenses = parts.screen_bezel(m, root, 1, 15, 7, 15, lens_x=LENS_X)
 
     # ---- gas take-offs on the lower body: stub, colour band, lagged valve body (H2 +x, O2 -x)
     for side, gas in ((1, 'h2'), (-1, 'o2')):
@@ -114,32 +99,8 @@ def generate():
     beacon.box([7.25, 20, 12.25], [8.75, 21, 13.75], 'lens_amber')
 
     # ---- animations
-    m.animation('working', length=1.0, loop=True, bones={
+    parts.flagship_animations(m, lenses, {
         'impeller': {'rotation': {0: [0, 0, 0], 0.5: [0, 0, -180], 1.0: [0, 0, -360]}},
         **rises,
     })
-    m.animation('idle', length=1.0, loop=True, bones={})
-    step = 0.12
-    chase = {}
-    for k in range(6):
-        t0, t1 = k * step, (k + 1) * step
-        keys = {0: [0, 0, 0]}
-        keys[round(t0, 3)] = [1, 1, 1]
-        keys[round(t1 - 0.001, 3)] = [1, 1, 1]
-        keys[round(t1, 3)] = [0, 0, 0]
-        keys[6 * step] = [0, 0, 0]
-        if k == 0:
-            keys = {0: [1, 1, 1], round(t1 - 0.001, 3): [1, 1, 1], round(t1, 3): [0, 0, 0], 6 * step: [0, 0, 0]}
-        chase[f'chase_{k}'] = {'scale': keys}
-    m.animation('lights_working', length=6 * step, loop=True, bones=chase)
-
-    def blink(prefix, period):
-        half = period / 2
-        return {f'{prefix}_{k}': {'scale': {0: [1, 1, 1], round(half - 0.001, 3): [1, 1, 1], half: [0, 0, 0],
-                                            round(period - 0.001, 3): [0, 0, 0]}} for k in range(6)}
-    m.animation('lights_no_power', length=1.0, loop=True, bones=blink('warn', 1.0))
-    m.animation('lights_fault', length=0.5, loop=True, bones=blink('fault', 0.5))
-    m.animation('lights_off', length=1.0, loop=True, bones={})
-    m.animation('beacon', length=2.0, loop=True, bones={
-        'beacon': {'scale': {0: [1, 1, 1], 0.2: [1, 1, 1], 0.201: [0, 0, 0], 1.999: [0, 0, 0]}}})
     m.write()

@@ -11,8 +11,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 /**
  * The flagship look for machine screens, piloted on the electrolyzer: a dark glass panel on a faint drafting grid,
- * the process drawn as a schematic (water tank, electrolysis cell, hydrogen and oxygen lines to their tanks), slim
- * cyan-edged gauges, the cell filling amber as a batch runs. It uses the same {@link MachineLayout} positions as the
+ * the process drawn as a schematic (on the electrolyzer: water tank, electrolysis cell, hydrogen and oxygen lines to
+ * their tanks; on item machines: a line from the inputs through the progress glyph to the outputs), slim cyan-edged
+ * gauges, the progress glyph filling amber as a batch runs. It uses the same {@link MachineLayout} positions as the
  * plain screen, so slots and gauges sit where the menu expects them; the numbers stay in the tooltips.
  */
 final class FlagshipScreenStyle {
@@ -49,6 +50,7 @@ final class FlagshipScreenStyle {
         boolean running = frac > 0F;
 
         schematic(g, x0, y0, l, running, time);
+        flow(g, x0, y0, l, running, time);
 
         // machine slots
         for (int i = 0; i < l.slots.size(); i++) {
@@ -65,7 +67,7 @@ final class FlagshipScreenStyle {
             slot(g, x0 + 7 + c * 18, y0 + 141);
         }
 
-        // progress: an electrolysis cell glyph, two electrodes, filling amber left to right
+        // progress: on the electrolyzer a cell glyph with two electrodes, elsewhere three chevrons; filling amber
         if (l.progress == MachineLayout.Progress.ARROW) {
             int px = x0 + l.progressX, py = y0 + l.progressY;
             g.fill(px, py, px + 22, py + 13, TRACK);
@@ -74,10 +76,20 @@ final class FlagshipScreenStyle {
                 g.fill(px + 1, py + 1, px + 1 + fw, py + 12, 0xC0FFB028);
             }
             outline(g, px, py, px + 22, py + 13, running ? LINE_LIT : LINE);
-            g.fill(px + 6, py + 3, px + 7, py + 10, 0xFFD6EEF5);
-            g.fill(px + 15, py + 3, px + 16, py + 10, 0xFFD6EEF5);
-            g.drawString(font, "-", px + 4, py - 9, 0xFF7FA8B6, false);
-            g.drawString(font, "+", px + 14, py - 9, 0xFF7FA8B6, false);
+            if (l.tanks.size() >= 3) {
+                g.fill(px + 6, py + 3, px + 7, py + 10, 0xFFD6EEF5);
+                g.fill(px + 15, py + 3, px + 16, py + 10, 0xFFD6EEF5);
+                g.drawString(font, "-", px + 4, py - 9, 0xFF7FA8B6, false);
+                g.drawString(font, "+", px + 14, py - 9, 0xFF7FA8B6, false);
+            } else {
+                for (int k = 0; k < 3; k++) {
+                    int cx = px + 4 + k * 6;
+                    for (int r = 0; r < 4; r++) {
+                        g.fill(cx + r, py + 3 + r, cx + r + 2, py + 4 + r, 0xFFD6EEF5);
+                        g.fill(cx + r, py + 9 - r, cx + r + 2, py + 10 - r, 0xFFD6EEF5);
+                    }
+                }
+            }
         }
 
         // energy: segmented cyan column
@@ -132,6 +144,32 @@ final class FlagshipScreenStyle {
         g.fill(bx, oy, bx + 1, py, c);
         hline(g, bx, ox, oy, c, running, time);
         g.fill(ox, oy, ox + 1, y0 + o2.y(), c);
+    }
+
+    /**
+     * Item machines: a process line from the inputs through the progress glyph to the outputs, behind the slots.
+     */
+    private static void flow(GuiGraphics g, int x0, int y0, MachineLayout l, boolean running, float time) {
+        if (!l.tanks.isEmpty() || l.progress != MachineLayout.Progress.ARROW || l.slots.isEmpty()) {
+            return;
+        }
+        int c = running ? LINE_LIT : LINE;
+        int py = y0 + l.progressY + 6, px0 = x0 + l.progressX, px1 = px0 + 22;
+        int inRight = Integer.MIN_VALUE, outLeft = Integer.MAX_VALUE, outRight = Integer.MIN_VALUE;
+        for (MachineLayout.SlotPos s : l.slots) {
+            if (s.role() == MachineLayout.Role.OUTPUT) {
+                outLeft = Math.min(outLeft, x0 + s.x());
+                outRight = Math.max(outRight, x0 + s.x() + 18);
+            } else if (s.x() < l.progressX) {
+                inRight = Math.max(inRight, x0 + s.x() + 18);
+            }
+        }
+        if (inRight > Integer.MIN_VALUE) {
+            hline(g, inRight, px0, py, c, running, time);
+        }
+        if (outLeft < Integer.MAX_VALUE) {
+            hline(g, px1, outLeft, py, c, running, time);
+        }
     }
 
     private static void hline(GuiGraphics g, int a, int b, int y, int c, boolean running, float time) {

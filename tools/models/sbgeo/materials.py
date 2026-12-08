@@ -232,6 +232,29 @@ def solar_cells(c):
                 c.cv[x, y] = SOLAR[3]
 
 
+ROCK = [(74, 70, 66), (98, 93, 86), (122, 116, 106), (150, 143, 132)]
+JAW = [(40, 44, 50), (66, 72, 80), (104, 112, 122)]
+
+
+def rock(c):
+    """Broken ore: grey-brown lumps, a darker crack network and lit facets."""
+    n = fbm(max(c.w, 2), max(c.h, 2), c.rng.randint(0, 9999), [(c.px(2), 1.0), (c.px(1), 0.5)], grain=0.08)
+    for y in range(c.h):
+        for x in range(c.w):
+            v = n[y][x]
+            c.cv[x, y] = ROCK[0] if v < 0.22 else ROCK[1] if v < 0.5 else ROCK[2] if v < 0.82 else ROCK[3]
+
+
+def jaw(c):
+    """Manganese-steel jaw plate: dark steel with horizontal teeth, each a lit ridge over a shadowed groove."""
+    pitch = max(3, c.px(1))
+    for y in range(c.h):
+        k = y % pitch
+        col = JAW[2] if k == 0 else JAW[0] if k == pitch - 1 else JAW[1]
+        for x in range(c.w):
+            c.cv[x, y] = col
+
+
 def standard(m):
     """Registers the flagship materials on a sbgeo.Model, with their LabPBR values."""
     m.material('panel', panel(), smooth=150, f0=25)
@@ -255,3 +278,5 @@ def standard(m):
     m.material('steel_dark', solid((62, 68, 76)), smooth=180, f0=230)
     m.material('steel_frame', steel_frame, smooth=140, f0=25)
     m.material('solar_cells', solar_cells, smooth=235, f0=40)
+    m.material('rock', rock, smooth=30, f0=10, porosity=50)
+    m.material('jaw', jaw, smooth=150, f0=230)
