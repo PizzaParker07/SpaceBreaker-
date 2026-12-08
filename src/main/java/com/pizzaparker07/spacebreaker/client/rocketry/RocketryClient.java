@@ -33,6 +33,12 @@ public final class RocketryClient {
     }
 
     @SubscribeEvent
+    static void reloads(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
+        // painted ship textures are made from the module textures: drop them when those reload
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) rm -> ShipPaintTextures.clear());
+    }
+
+    @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(RocketryModule.ROCKET_ENTITY.get(), RocketRenderer::new);
         event.registerEntityRenderer(RocketryModule.SPENT_STAGE.get(), SpentStageRenderer::new);
@@ -69,7 +75,10 @@ public final class RocketryClient {
         com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlock.openScreen = pos -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.level != null && mc.level.getBlockEntity(pos) instanceof com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity be) {
-                mc.setScreen(new ShipyardScreen(pos, be.design()));
+                // the garage; a console that only holds an older section design opens it converted to modules
+                var craft = be.craft().parts().isEmpty() && !be.design().stack().isEmpty()
+                        ? com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.from(be.design()) : be.craft();
+                mc.setScreen(new GarageScreen(pos, craft));
             }
         };
         com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload.onClient = RocketToast::show;

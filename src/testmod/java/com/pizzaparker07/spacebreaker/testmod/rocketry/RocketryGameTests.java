@@ -1777,6 +1777,76 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void garageDesignsKeepTheirRules(GameTestHelper helper) {
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        // the starter is buildable, and its parts come back in canonical order whatever order they were given in
+        if (!d.problems().isEmpty()) {
+            helper.fail("the starter craft should be buildable: " + d.problems());
+        }
+        var shuffled = new com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign(
+                List.of("legs_hydraulic", "engine_twin_box", "rcs_quads", "nose_fighter", "unknown_module", "wings_delta", "body_fighter", "nose_capsule"),
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT);
+        if (!shuffled.parts().equals(d.parts())) {
+            helper.fail("parts should be kept nose, bodies, engine, hanging parts (one nose, unknown names dropped): " + shuffled.parts());
+        }
+        // slots: a body past the last one is added, clearing one closes the gap; a module that does not fit is refused
+        var two = d.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_2,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE));
+        if (two.get(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_2).orElse(null)
+                != com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE) {
+            helper.fail("a second body should be added: " + two.parts());
+        }
+        var one = two.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_1, java.util.Optional.empty());
+        if (one.get(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_1).orElse(null)
+                != com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE || one.get(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_2).isPresent()) {
+            helper.fail("clearing the first body should move the second up: " + one.parts());
+        }
+        if (!d.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.NOSE,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_QUAD)).equals(d)) {
+            helper.fail("an engine should not fit the nose slot");
+        }
+        // a mixed craft lays out with its collars in the layout the spacecraft carries
+        if (two.layout().stream().noneMatch(rl -> rl.getPath().startsWith("ship/adapter_"))) {
+            helper.fail("a military craft with a civil tank should carry collars in its layout: " + two.layout());
+        }
+        // what is missing is named
+        var bare = new com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign(List.of("body_cargo"), com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT);
+        for (String k : List.of("nose", "engine", "rcs_module")) {
+            if (!bare.problems().contains("ship.spacebreaker.problem." + k)) {
+                helper.fail("a lone cargo body should be missing its " + k + ": " + bare.problems());
+            }
+        }
+        var tooLong = new com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign(List.of("nose_bridge", "tank_sphere", "tank_sphere", "tank_sphere",
+                "engine_nuclear", "rcs_pods"), com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT);
+        if (!tooLong.problems().contains("ship.spacebreaker.problem.too_long")) {
+            helper.fail("a " + tooLong.length() + "-block craft should be too long for the berth");
+        }
+        // saved and loaded unchanged, paint included; paint out of range falls back into it
+        var painted = two.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 5, 2, 2));
+        var back = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, painted).getOrThrow()).getOrThrow();
+        if (!back.equals(painted)) {
+            helper.fail("a design should load as it was saved: " + back + " vs " + painted);
+        }
+        var wild = new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(99, -1, 16, 40, 7, 9);
+        if (wild.primary() >= com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.PALETTE.length || wild.secondary() < 0 || wild.wear() > 2) {
+            helper.fail("paint values should fall back into range: " + wild);
+        }
+        // an older section design opens converted, and the bill covers every module
+        var old = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_LARGE).with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_NUCLEAR).withRcs(2);
+        var converted = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.from(old);
+        if (!converted.parts().equals(List.of("nose_capsule", "tank_sphere", "engine_nuclear", "rcs_pods")) || !converted.problems().isEmpty()) {
+            helper.fail("an old design should convert to a buildable module craft: " + converted.parts() + " " + converted.problems());
+        }
+        if (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.of(d).isEmpty() || com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.kfe(two)
+                <= com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.kfe(d)) {
+            helper.fail("a bigger craft should cost more to build");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void shipStatsFollowTheParts(GameTestHelper helper) {
         for (var m : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.all()) {
             helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.covers(m), m.id() + " has its figures");

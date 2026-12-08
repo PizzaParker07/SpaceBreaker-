@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /** The shipyard console: keeps the spacecraft design worked out on it (synced to clients for the screen). */
 public class ShipyardConsoleBlockEntity extends BlockEntity {
     private ShipDesign design = ShipDesign.EMPTY;
+    /** The garage's design (modules and paint); empty until the garage first saves one. */
+    private CraftDesign craft = CraftDesign.EMPTY;
 
     public ShipyardConsoleBlockEntity(BlockPos pos, BlockState state) {
         super(RocketryModule.SHIPYARD_CONSOLE_BE.get(), pos, state);
@@ -31,16 +33,32 @@ public class ShipyardConsoleBlockEntity extends BlockEntity {
         }
     }
 
+    public CraftDesign craft() {
+        return craft;
+    }
+
+    public void setCraft(CraftDesign craft) {
+        this.craft = craft;
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         design = tag.contains("design") ? ShipDesign.CODEC.parse(NbtOps.INSTANCE, tag.get("design")).result().orElse(ShipDesign.EMPTY) : ShipDesign.EMPTY;
+        craft = tag.contains("craft") ? CraftDesign.CODEC.parse(NbtOps.INSTANCE, tag.get("craft")).result().orElse(CraftDesign.EMPTY) : CraftDesign.EMPTY;
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, design).result().ifPresent(t -> tag.put("design", t));
+        if (!craft.parts().isEmpty()) {
+            CraftDesign.CODEC.encodeStart(NbtOps.INSTANCE, craft).result().ifPresent(t -> tag.put("craft", t));
+        }
     }
 
     @Override

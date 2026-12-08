@@ -56,7 +56,8 @@ public final class ShipModuleRenderer {
 
         @Override
         public ResourceLocation getTextureResource(Part part) {
-            return Spacebreaker.id("textures/ship/ship_" + part.module.id() + ".png");
+            // the craft's paint while one is being drawn, else the module's own texture
+            return painted != null ? painted : ShipPaintTextures.base(part.module);
         }
 
         @Override
@@ -112,7 +113,16 @@ public final class ShipModuleRenderer {
             }
             super.render(pose, part, model, renderType, buffers, buffer, partialTick, light, overlay);
         }
+
+        /** The lights are the module's own whatever the paint: the glow mask belongs to its own texture. */
+        @Override
+        protected net.minecraft.client.renderer.RenderType getRenderType(Part part, MultiBufferSource buffers) {
+            return software.bernie.geckolib.cache.texture.AutoGlowingTexture.getRenderType(ShipPaintTextures.base(part.module));
+        }
     }
+
+    /** The painted texture of the module being drawn (render thread only); null for the module's own. */
+    private static ResourceLocation painted;
 
     private record Entry(Part part, GeoObjectRenderer<Part> renderer) {
     }
@@ -143,11 +153,31 @@ public final class ShipModuleRenderer {
 
     /** A laid-out craft in the craft's frame. */
     public static void render(ShipAssembler.Layout layout, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
-        for (ShipAssembler.Placed p : layout.parts()) {
-            pose.pushPose();
-            pose.translate(0, p.axisY(), p.z());
-            renderModule(p.module(), pose, buffers, light, partialTick);
-            pose.popPose();
+        render(layout, null, pose, buffers, light, partialTick);
+    }
+
+    /** A laid-out craft in a paint job (null: the modules' own colours). */
+    public static void render(ShipAssembler.Layout layout, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint, PoseStack pose,
+                              MultiBufferSource buffers, int light, float partialTick) {
+        float len = Math.max(0.001F, layout.length());
+        // the emblem goes on the nose's flanks, or where the nose has little paint there, on the body behind it
+        ShipModule nose = layout.parts().stream().map(ShipAssembler.Placed::module).filter(m -> m.slot() == ShipModule.Slot.NOSE).findFirst().orElse(null);
+        ShipModule body = layout.parts().stream().map(ShipAssembler.Placed::module)
+                .filter(m -> m.slot() == ShipModule.Slot.TANK || m.slot() == ShipModule.Slot.CARGO || m.slot() == ShipModule.Slot.HAB)
+                .reduce((a, b) -> b).orElse(null);
+        ShipModule emblemOn = paint == null || paint.emblem() == 0 ? null
+                : nose != null && (body == null || ShipPaintTextures.flank(nose) >= 1500) ? nose : body;
+        try {
+            for (ShipAssembler.Placed p : layout.parts()) {
+                painted = paint == null ? null
+                        : ShipPaintTextures.get(p.module(), paint, (p.z() + len / 2) / len, p.module().length() / len, p.module() == emblemOn);
+                pose.pushPose();
+                pose.translate(0, p.axisY(), p.z());
+                renderModule(p.module(), pose, buffers, light, partialTick);
+                pose.popPose();
+            }
+        } finally {
+            painted = null;
         }
     }
 

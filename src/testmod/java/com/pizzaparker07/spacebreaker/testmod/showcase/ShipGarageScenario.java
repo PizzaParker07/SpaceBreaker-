@@ -1,7 +1,9 @@
 package com.pizzaparker07.spacebreaker.testmod.showcase;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
+import com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign;
 import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule;
+import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint;
 import com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity;
 import com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule;
 import net.minecraft.client.CameraType;
@@ -100,6 +102,51 @@ final class ShipGarageScenario implements ShowcaseScenario {
                 s.add(view(String.format(Locale.ROOT, "ship_turntable_%d_%02d", c + 1, k), CRAFTS.get(c), k * 30, 16, 4));
             }
         }
+        // the garage screen itself (in Turkish, as the owner plays it)
+        s.add(garage("garage_1_slots", FIGHTER, "MILITARY", null, null, -32, 16, 1));
+        s.add(garage("garage_2_engine_preview", FIGHTER, "MILITARY", CraftDesign.GarageSlot.ENGINE,
+                FIGHTER.with(CraftDesign.GarageSlot.ENGINE, java.util.Optional.of(ShipModule.ENGINE_QUAD_BOX)), -150, 14, 1));
+        s.add(garage("garage_3_civil", SHUTTLE, "CIVIL", CraftDesign.GarageSlot.BODY_2,
+                SHUTTLE.with(CraftDesign.GarageSlot.BODY_2, java.util.Optional.of(ShipModule.TANK_CONFORMAL)), -40, 18, 1));
+        s.add(garage("garage_4_paint", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null, -28, 22, 1.1F));
+        s.add(garage("garage_5_paint_camo", EXPLORER.withPaint(new ShipPaint(5, 6, 4, 5, 2, 2)), "PAINT", null, null, 35, 14, 1));
+        s.add(garage("garage_6_paint_stripes", HYBRID.withPaint(new ShipPaint(7, 0, 12, 2, 3, 0)), "PAINT", null, null, -55, 20, 1));
+        s.add(garage("garage_7_emblem_close", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null, -90, 4, 2.4F));
+        s.add(garage("garage_8_emblem_hybrid", HYBRID.withPaint(new ShipPaint(7, 0, 12, 2, 3, 0)), "PAINT", null, null, -75, 10, 1.3F));
+        for (int k = 0; k < 8; k++) {
+            s.add(garage(String.format(Locale.ROOT, "garage_spin_%02d", k), FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null,
+                    -28 + k * 45, 18, 1.1F));
+        }
         return s;
+    }
+
+    private static final CraftDesign FIGHTER = new CraftDesign(List.of("nose_fighter", "body_fighter", "engine_twin_box", "wings_delta", "rcs_quads",
+            "sensor_dome", "legs_hydraulic", "hardpoints"), ShipPaint.DEFAULT);
+    private static final CraftDesign EXPLORER = new CraftDesign(List.of("nose_sensor", "body_explorer", "engine_single_box", "wings_forward", "rcs_pods",
+            "sensor_dish", "legs_skids"), ShipPaint.DEFAULT);
+    private static final CraftDesign SHUTTLE = new CraftDesign(List.of("nose_capsule", "tank_cylinder", "engine_quad", "rcs_pods", "sensor_dish"),
+            new ShipPaint(0, 2, 8, 4, 1, 0));
+    private static final CraftDesign HYBRID = new CraftDesign(List.of("nose_fighter", "tank_sphere", "engine_quad_box", "rcs_quads"), ShipPaint.DEFAULT);
+
+    /** The garage screen open on a design: a tab, a slot's list (null: the slots), a pointed-at preview, the camera. */
+    private static ShowcaseDriver.Shot garage(String name, CraftDesign design, String tab, CraftDesign.GarageSlot slot, CraftDesign preview,
+                                              float yaw, float pitch, float zoom) {
+        // long enough to wait out the switch to Turkish (a resource reload) whichever shot comes first
+        int wait = name.startsWith("garage_spin") ? 40 : 300;
+        return new ShowcaseDriver.Shot(name, 6000, SHIP.x, SHIP.y + 40, SHIP.z, 0F, 0F, false, CameraType.FIRST_PERSON, wait, p -> {
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(SHIP, SHIP).inflate(64))) {
+                old.discard();
+            }
+        }, () -> {
+            RocketryShowcaseClient.turkish();
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var screen = new com.pizzaparker07.spacebreaker.client.rocketry.GarageScreen(net.minecraft.core.BlockPos.ZERO, design);
+            screen.show(tab, slot);
+            screen.forcePreview(preview);
+            screen.camera(yaw, pitch, zoom);
+            mc.setScreen(screen);
+            mc.getToasts().clear();
+        });
     }
 }
