@@ -33,6 +33,12 @@ public final class RocketryClient {
     }
 
     @SubscribeEvent
+    static void reloads(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
+        // painted ship textures are made from the module textures: drop them when those reload
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) rm -> ShipPaintTextures.clear());
+    }
+
+    @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(RocketryModule.ROCKET_ENTITY.get(), RocketRenderer::new);
         event.registerEntityRenderer(RocketryModule.SPENT_STAGE.get(), SpentStageRenderer::new);
@@ -60,10 +66,17 @@ public final class RocketryClient {
 
     @SubscribeEvent
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        // crafts built at a shipyard: their modules as GeckoLib models (older layouts of whole sections as before)
+        com.pizzaparker07.spacebreaker.client.spaceflight.ShipRenderer.setHullRenderer((ship, parts, pose, buffers, light, partialTick) -> {
+            if (!ShipModuleRenderer.render(parts, pose, buffers, light, partialTick)) {
+                ShipHullRenderer.render(parts, pose, buffers, light);
+            }
+        });
         com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlock.openScreen = pos -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.level != null && mc.level.getBlockEntity(pos) instanceof com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity be) {
-                mc.setScreen(new ShipyardScreen(pos, be.design()));
+                // the garage (a console saved before it opens its older design converted to modules)
+                mc.setScreen(new GarageScreen(pos, be.garageDesign()));
             }
         };
         com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload.onClient = RocketToast::show;

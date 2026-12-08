@@ -31,8 +31,23 @@ public final class ShipBuild {
 
     /** Tries to build; tells the player how it went. */
     public static Result build(ServerPlayer player, BlockPos console, ShipDesign design) {
+        return build(player, console, design.problems().isEmpty(), ShipCost.of(design), ship ->
+                ship.setSpec(design.dryMassKg(), design.propellantKg(), design.thrustKn() * 1000.0, design.isp()));
+    }
+
+    /** Tries to build a garage design: its modules make the craft's shape, its stats the craft's figures. */
+    public static Result build(ServerPlayer player, BlockPos console, CraftDesign design) {
+        ShipStats stats = design.stats();
+        return build(player, console, design.problems().isEmpty(), ShipCost.of(design), ship -> {
+            ship.setSpec(stats.dryKg(), stats.propKg(), stats.thrustKn() * 1000.0, stats.isp());
+            ship.setLayout(design.layout());
+        });
+    }
+
+    private static Result build(ServerPlayer player, BlockPos console, boolean valid, List<ShipCost.Line> bill,
+                                java.util.function.Consumer<ShipEntity> spec) {
         ServerLevel level = player.serverLevel();
-        if (!design.problems().isEmpty()) {
+        if (!valid) {
             tell(player, Component.translatable("ship.spacebreaker.build.invalid"));
             return Result.INVALID;
         }
@@ -45,7 +60,6 @@ public final class ShipBuild {
             tell(player, Component.translatable("ship.spacebreaker.build.occupied"));
             return Result.OCCUPIED;
         }
-        List<ShipCost.Line> bill = ShipCost.of(design);
         if (!player.getAbilities().instabuild) {
             List<Component> short_ = new ArrayList<>();
             for (ShipCost.Line line : bill) {
@@ -70,7 +84,7 @@ public final class ShipBuild {
         if (ship == null) {
             return Result.INVALID;
         }
-        ship.setSpec(design.dryMassKg(), design.propellantKg(), design.thrustKn() * 1000.0, design.isp());
+        spec.accept(ship);
         Berths.dock(ship, berth);
         level.addFreshEntity(ship);
         level.playSound(null, console, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8F, 0.7F);

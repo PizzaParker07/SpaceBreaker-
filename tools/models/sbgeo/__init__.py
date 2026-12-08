@@ -74,6 +74,19 @@ class Face:
         """Model pixels to texels on this face."""
         return int(round(v * self.d))
 
+    def point(self, tx, ty):
+        """The model point (x, y, z in model px) at the centre of texel (tx, ty), with the cube's rotation about z
+        applied: two faces that lie in the same plane get the same point for the same spot, so a painter that colours
+        by point paints overlapping coplanar faces alike (no visible z-fighting)."""
+        x, y, z = _face_point(self.cube, self.face, (tx + 0.5) / self.w, (ty + 0.5) / self.h)
+        rot = self.cube.rotation
+        if rot and rot[2]:
+            piv = self.cube.pivot or [(self.cube.fr[i] + self.cube.to[i]) / 2 for i in range(3)]
+            a = -math.radians(rot[2])    # a positive z turn renders clockwise seen from +z
+            dx, dy = x - piv[0], y - piv[1]
+            x, y = piv[0] + dx * math.cos(a) - dy * math.sin(a), piv[1] + dx * math.sin(a) + dy * math.cos(a)
+        return x, y, z
+
 
 class Material:
     """A painter plus its default LabPBR values: smoothness, f0 (or metal id >= 230), porosity."""
@@ -90,6 +103,24 @@ def face_size(fr, to, face):
     sx, sy, sz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
     return {'north': (sx, sy), 'south': (sx, sy), 'east': (sz, sy), 'west': (sz, sy),
             'up': (sx, sz), 'down': (sx, sz)}[face]
+
+
+def _face_point(c, face, u, v):
+    """Model point of a face texel (u right, v down as the viewer facing the face sees it), ignoring the cube's
+    rotation (close enough for laying paint patterns)."""
+    (x0, y0, z0), (x1, y1, z1) = c.fr, c.to
+    ly = y1 - v * (y1 - y0)
+    if face == 'north':
+        return (x1 - u * (x1 - x0), ly, z0)
+    if face == 'south':
+        return (x0 + u * (x1 - x0), ly, z1)
+    if face == 'east':
+        return (x0, ly, z0 + u * (z1 - z0))
+    if face == 'west':
+        return (x1, ly, z1 - u * (z1 - z0))
+    if face == 'up':
+        return (x1 - u * (x1 - x0), y1, z0 + v * (z1 - z0))
+    return (x1 - u * (x1 - x0), y0, z1 - v * (z1 - z0))
 
 
 class Cube:
@@ -126,8 +157,11 @@ class Bone:
 
 class Model:
     def __init__(self, name, density=2, atlas_width=256, kind='block'):
-        """kind: 'block' or 'item' (block-model frame, files under .../block or .../item) or 'armor' (player frame)."""
-        assert kind in ('block', 'item', 'armor')
+        """kind: 'block' or 'item' (block-model frame, files under .../block or .../item), 'armor' (player frame) or
+        'ship' (a spacecraft module: x and y centred on the craft's long axis, z from the module's rear ring forward;
+        files under .../ship)."""
+        assert kind in ('block', 'item', 'armor', 'ship')
+        self.mask_materials = {}
         self.kind = kind
         self.name = name
         self.d = density
@@ -208,8 +242,13 @@ class Model:
         bones = []
         armor = self.kind == 'armor'
 
+        ship = self.kind == 'ship'
+
         def point(p):
-            # the player frame is Bedrock's own; the block frame mirrors x and centres the block
+            # the player frame is Bedrock's own; the block frame mirrors x and centres the block; a ship module is
+            # already centred on its axis and only mirrors x
+            if ship:
+                return [-p[0], p[1], p[2]]
             return list(p) if armor else [8 - p[0], p[1], p[2] - 8]
         for b in self.bones:
             out = {'name': b.name, 'pivot': point(b.pivot)}
@@ -218,7 +257,8 @@ class Model:
             cubes = []
             for c in b.cubes:
                 size = [c.to[i] - c.fr[i] for i in range(3)]
-                cube = {'origin': list(c.fr) if armor else [8 - c.to[0], c.fr[1], c.fr[2] - 8], 'size': size, 'uv': {}}
+                origin = [-c.to[0], c.fr[1], c.fr[2]] if ship else list(c.fr) if armor else [8 - c.to[0], c.fr[1], c.fr[2] - 8]
+                cube = {'origin': origin, 'size': size, 'uv': {}}
                 if c.inflate:
                     cube['inflate'] = c.inflate
                 if c.rotation:
@@ -238,15 +278,44 @@ class Model:
                 out['cubes'] = cubes
             bones.append(out)
         # visible bounds from the model's extent (blocks), so large models are not culled while on screen
-        xs = [v for b in self.bones for c in b.cubes for v in (c.fr[0] - 8, c.to[0] - 8, c.fr[2] - 8, c.to[2] - 8)] or [8]
+        off = 0 if ship else 8
+        xs = [v for b in self.bones for c in b.cubes for v in (c.fr[0] - off, c.to[0] - off, c.fr[2] - off, c.to[2] - off)] or [8]
         ys = [v for b in self.bones for c in b.cubes for v in (c.fr[1], c.to[1])] or [16]
         vw = max(3, int(2 * max(abs(v) for v in xs) / 16) + 2)
-        vh = max(3, int(max(ys) / 16) + 2)
+        vh = max(3, int(max(abs(v) for v in ys) / 16) + 2) * (2 if ship else 1)
         return {'format_version': '1.12.0', 'minecraft:geometry': [{
             'description': {'identifier': f'geometry.{self.name}', 'texture_width': W, 'texture_height': H,
                             'visible_bounds_width': vw, 'visible_bounds_height': vh,
                             'visible_bounds_offset': [0, vh / 2, 0]},
             'bones': bones}]}
+
+    def paint_mask(self, materials):
+        """Faces of these materials take the owner's paint: ``write`` adds ``<name>_paint.png``, whose red channel is
+        the paint zone (``materials`` maps a material to a zone: 1 main colour, 2 trim colour, 3 stripe), green the
+        texel's place along the model's z (0..255 over its length) and blue its angle round the z axis (0..255), so a
+        pattern (split, stripes, chevrons) can be laid over the model at run time. Other texels are clear."""
+        self.mask_materials = dict(materials)
+
+    def _paint_mask(self, W, H):
+        img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        px = img.load()
+        zs = [v for b in self.bones for c in b.cubes for v in (c.fr[2], c.to[2])] or [0, 1]
+        z0, z1 = min(zs), max(zs)
+        span = max(1e-6, z1 - z0)
+        for b in self.bones:
+            for c in b.cubes:
+                for f, (x, y, w, h, w_px, h_px) in c.uv.items():
+                    zone = self.mask_materials.get(c.mats[f])
+                    if not zone:
+                        continue
+                    for ty in range(h):
+                        for tx in range(w):
+                            u, v = (tx + 0.5) / w, (ty + 0.5) / h
+                            p = _face_point(c, f, u, v)
+                            along = int(255 * (p[2] - z0) / span)
+                            around = int(255 * ((math.atan2(p[1], p[0]) / (2 * math.pi)) % 1.0))
+                            px[x + tx, y + ty] = (zone, max(0, min(255, along)), around, 255)
+        return img
 
     def animation(self, name, length, loop=True, bones=None):
         """bones: {bone: {'rotation'|'position'|'scale': {time_s: [x, y, z]}}}. loop: True, False or
@@ -297,6 +366,8 @@ class Model:
                     os.remove(glow_path)
                 print(f'  sbgeo: {base} has no emissive texels: no glow mask written, '
                       f'do not add AutoGlowingGeoLayer to its renderer')
+            if self.mask_materials:
+                self._paint_mask(W, H).save(os.path.join(tex, f'{base}_paint.png'))
             spec.save(os.path.join(tex, f'{base}_s.png'))
             normal.save(os.path.join(tex, f'{base}_n.png'))
         for rel, obj in ((f'geo/{folder}/{self.name}.geo.json', self._geo(W, H)),

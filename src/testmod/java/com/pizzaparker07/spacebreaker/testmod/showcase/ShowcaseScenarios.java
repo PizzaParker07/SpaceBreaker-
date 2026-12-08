@@ -65,6 +65,7 @@ public final class ShowcaseScenarios {
         ALL.put("space_scene", new SpaceSceneScenario());
         ALL.put("spaceflight", new SpaceflightScenario());
         ALL.put("spacecraft_model", new SpacecraftModelScenario());
+        ALL.put("ship_garage", new ShipGarageScenario());
         ALL.put("jei", new JeiScenario(true));
         ALL.put("emi", new JeiScenario(false));
         ALL.put("info", new InfoOverlayScenario());

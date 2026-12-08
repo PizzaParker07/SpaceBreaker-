@@ -1,0 +1,189 @@
+package com.pizzaparker07.spacebreaker.testmod.showcase;
+
+import com.pizzaparker07.spacebreaker.Spacebreaker;
+import com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign;
+import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule;
+import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint;
+import com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity;
+import com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Shipyard modules, parked in the Earth-orbit pocket: each module alone, a few crafts put together from them from
+ * three sides, and one craft turned all the way round (turntable frames).
+ */
+final class ShipGarageScenario implements ShowcaseScenario {
+    private static final ResourceKey<Level> ORBIT = ResourceKey.create(Registries.DIMENSION, Spacebreaker.id("earth_orbit"));
+    private static final Vec3 SHIP = new Vec3(0.5, 160, 0.5);
+
+    /** Crafts to show, nose first. */
+    private static final List<List<ShipModule>> CRAFTS = List.of(
+            // fighter, explorer, freighter, shuttle
+            List.of(ShipModule.NOSE_FIGHTER, ShipModule.BODY_FIGHTER, ShipModule.ENGINE_TWIN_BOX, ShipModule.WINGS_DELTA,
+                    ShipModule.RCS_QUADS, ShipModule.SENSOR_DOME, ShipModule.LEGS_HYDRAULIC, ShipModule.HARDPOINTS),
+            List.of(ShipModule.NOSE_SENSOR, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_SINGLE_BOX, ShipModule.WINGS_FORWARD,
+                    ShipModule.RCS_PODS, ShipModule.SENSOR_DISH, ShipModule.LEGS_SKIDS),
+            List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_CARGO, ShipModule.BODY_CARGO, ShipModule.ENGINE_QUAD_BOX,
+                    ShipModule.RCS_QUADS, ShipModule.SENSOR_MAST, ShipModule.LEGS_HYDRAULIC),
+            List.of(ShipModule.NOSE_COMMAND, ShipModule.BODY_EXPLORER, ShipModule.ENGINE_BELL_SHROUD, ShipModule.WINGS_DELTA),
+            // a hybrid: a military nose and drive on a civil tank, joined by collars
+            List.of(ShipModule.NOSE_FIGHTER, ShipModule.TANK_SPHERE, ShipModule.ENGINE_QUAD_BOX));
+
+    @Override
+    public ResourceKey<Level> dimension() {
+        return ORBIT;
+    }
+
+    @Override
+    public void build(ServerLevel level) {
+    }
+
+    private static void park(ServerPlayer p, List<ShipModule> modules) {
+        ServerLevel level = p.server.getLevel(ORBIT);
+        for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(SHIP, SHIP).inflate(64))) {
+            old.discard();
+        }
+        ShipEntity ship = SpaceflightModule.SPACECRAFT.get().create(level);
+        ship.moveTo(SHIP.x, SHIP.y, SHIP.z, 0F, 0F);
+        ship.setLayout(modules.stream().map(ShipModule::layoutId).toList());
+        level.addFreshEntity(ship);
+    }
+
+    /** A camera {@code dist} blocks from the craft's middle, at {@code angle} degrees round it from the nose, looking at it. */
+    private static ShowcaseDriver.Shot view(String name, List<ShipModule> modules, double angle, double dist, double up) {
+        return view(name, modules, angle, dist, up, 0);
+    }
+
+    /** As above, looking at a point {@code along} blocks forward of the craft's middle (negative: toward the tail). */
+    private static ShowcaseDriver.Shot view(String name, List<ShipModule> modules, double angle, double dist, double up, double along) {
+        Vec3 centre = SHIP.add(0, 2.6, along);
+        double a = Math.toRadians(angle);
+        Vec3 eye = centre.add(Math.sin(a) * dist, up, Math.cos(a) * dist);
+        Vec3 d = centre.subtract(eye).normalize();
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) Math.toDegrees(Math.asin(-d.y));
+        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y - 1.62, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 40,
+                p -> park(p, modules), null);
+    }
+
+    @Override
+    public List<ShowcaseDriver.Shot> shots() {
+        List<ShowcaseDriver.Shot> s = new ArrayList<>();
+        for (ShipModule m : ShipModule.all()) {
+            s.add(m.slot() == ShipModule.Slot.WINGS ? view("ship_module_" + m.id(), List.of(m), 25, 7.5, 4)
+                    : view("ship_module_" + m.id(), List.of(m), 70, 6.5, 2));
+        }
+        for (int i = 0; i < CRAFTS.size(); i++) {
+            List<ShipModule> c = CRAFTS.get(i);
+            double d = 0.5 * com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(c).length() + 1.5;
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_front", i + 1), c, 35, d, 0.25 * d));
+            // from the side the near wing tip is the closest part: stand off at least half the span and a margin
+            double halfSpan = c.stream().anyMatch(m -> m.slot() == ShipModule.Slot.WINGS) ? 5.6 : 3.5;
+            double side = Math.max(d, halfSpan + 4.5);
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_side", i + 1), c, 95, side, 0.12 * side));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_rear", i + 1), c, 150, d, 0.3 * d));
+            s.add(view(String.format(Locale.ROOT, "ship_craft_%d_top", i + 1), c, 0.1, 0.2, 1.05 * d));
+        }
+        s.add(view("ship_closeup_nose", CRAFTS.get(0), 40, 7, 3, 3));
+        s.add(view("ship_closeup_engines", CRAFTS.get(0), 150, 7, 2, -3.5));
+        for (int c = 0; c < 3; c++) {
+            for (int k = 0; k < 12; k++) {
+                s.add(view(String.format(Locale.ROOT, "ship_turntable_%d_%02d", c + 1, k), CRAFTS.get(c), k * 30, 16, 4));
+            }
+        }
+        // the garage screen itself (in Turkish, as the owner plays it)
+        s.add(garage("garage_1_slots", FIGHTER, "MILITARY", null, null, -32, 16, 1));
+        s.add(garage("garage_2_engine_preview", FIGHTER, "MILITARY", CraftDesign.GarageSlot.ENGINE,
+                FIGHTER.with(CraftDesign.GarageSlot.ENGINE, java.util.Optional.of(ShipModule.ENGINE_QUAD_BOX)), -150, 14, 1));
+        s.add(garage("garage_3_civil", SHUTTLE, "CIVIL", CraftDesign.GarageSlot.BODY_2,
+                SHUTTLE.with(CraftDesign.GarageSlot.BODY_2, java.util.Optional.of(ShipModule.TANK_CONFORMAL)), -40, 18, 1));
+        s.add(garage("garage_4_paint", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null, -28, 22, 1.1F));
+        s.add(garage("garage_5_paint_camo", EXPLORER.withPaint(new ShipPaint(5, 6, 4, 5, 2, 2)), "PAINT", null, null, 35, 14, 1));
+        s.add(garage("garage_6_paint_stripes", HYBRID.withPaint(new ShipPaint(7, 0, 12, 2, 3, 0)), "PAINT", null, null, -55, 20, 1));
+        s.add(garage("garage_7_emblem_close", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null, -90, 4, 2.4F));
+        s.add(garage("garage_8_emblem_hybrid", HYBRID.withPaint(new ShipPaint(7, 0, 12, 2, 3, 0)), "PAINT", null, null, -75, 10, 1.3F));
+        // proof that a garage design builds: the fighter put in a shipyard berth by the real build step
+        s.add(built("garage_build_berth", 12, 6, 17));
+        s.add(built("garage_build_berth_close", 3, 3, 9));
+        for (int k = 0; k < 8; k++) {
+            s.add(garage(String.format(Locale.ROOT, "garage_spin_%02d", k), FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null,
+                    -28 + k * 45, 18, 1.1F));
+        }
+        return s;
+    }
+
+    /** A station with a shipyard, far from the parked crafts; the berth runs east from the core's mouth. */
+    private static final net.minecraft.core.BlockPos YARD = new net.minecraft.core.BlockPos(400, 150, 0);
+
+    /**
+     * The fighter built at the yard's console by {@link com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild}
+     * (creative: no bill), seen from {@code dx, dy, dz} off the berth's middle.
+     */
+    private static ShowcaseDriver.Shot built(String name, double dx, double dy, double dz) {
+        net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST;
+        net.minecraft.core.BlockPos mouth = YARD.relative(east, 3).above(2);
+        Vec3 berth = Vec3.atCenterOf(mouth).add(9, -1, 0);   // the craft docks nose-first at the port in the mouth
+        Vec3 eye = berth.add(dx, dy, dz);
+        Vec3 d = berth.subtract(eye).normalize();
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) Math.toDegrees(Math.asin(-d.y));
+        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 300, p -> {
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(Vec3.atCenterOf(YARD), Vec3.atCenterOf(YARD)).inflate(80))) {
+                old.discard();
+            }
+            com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, YARD, east, "PizzaParker07");
+            com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "PizzaParker07");
+            net.minecraft.core.BlockPos console = mouth.relative(east).below().relative(east.getClockWise(), -2);
+            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var result = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(p, console, FIGHTER);
+            ShowcaseDriver.log("garage build: " + result);
+            var yard = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+            for (ShipEntity ship : level.getEntitiesOfClass(ShipEntity.class, yard.bounds().inflate(4))) {
+                ShowcaseDriver.log("garage build: craft at " + ship.position() + " yaw " + ship.getYRot() + ", port " + yard.portPos()
+                        + " facing " + yard.portFacing() + ", berth " + yard.bounds());
+            }
+        }, () -> net.minecraft.client.Minecraft.getInstance().setScreen(null));
+    }
+
+    private static final CraftDesign FIGHTER = new CraftDesign(List.of("nose_fighter", "body_fighter", "engine_twin_box", "wings_delta", "rcs_quads",
+            "sensor_dome", "legs_hydraulic", "hardpoints"), ShipPaint.DEFAULT);
+    private static final CraftDesign EXPLORER = new CraftDesign(List.of("nose_sensor", "body_explorer", "engine_single_box", "wings_forward", "rcs_pods",
+            "sensor_dish", "legs_skids"), ShipPaint.DEFAULT);
+    private static final CraftDesign SHUTTLE = new CraftDesign(List.of("nose_capsule", "tank_cylinder", "engine_quad", "rcs_pods", "sensor_dish"),
+            new ShipPaint(0, 2, 8, 4, 1, 0));
+    private static final CraftDesign HYBRID = new CraftDesign(List.of("nose_fighter", "tank_sphere", "engine_quad_box", "rcs_quads"), ShipPaint.DEFAULT);
+
+    /** The garage screen open on a design: a tab, a slot's list (null: the slots), a pointed-at preview, the camera. */
+    private static ShowcaseDriver.Shot garage(String name, CraftDesign design, String tab, CraftDesign.GarageSlot slot, CraftDesign preview,
+                                              float yaw, float pitch, float zoom) {
+        // long enough to wait out the switch to Turkish (a resource reload) whichever shot comes first
+        int wait = name.startsWith("garage_spin") ? 40 : 300;
+        return new ShowcaseDriver.Shot(name, 6000, SHIP.x, SHIP.y + 40, SHIP.z, 0F, 0F, false, CameraType.FIRST_PERSON, wait, p -> {
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(SHIP, SHIP).inflate(64))) {
+                old.discard();
+            }
+        }, () -> {
+            RocketryShowcaseClient.turkish();
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var screen = new com.pizzaparker07.spacebreaker.client.rocketry.GarageScreen(net.minecraft.core.BlockPos.ZERO, design);
+            screen.show(tab, slot);
+            screen.forcePreview(preview);
+            screen.camera(yaw, pitch, zoom);
+            mc.setScreen(screen);
+            mc.getToasts().clear();
+        });
+    }
+}
