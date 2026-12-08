@@ -39,9 +39,6 @@ public final class DhCompat {
     private static Method singlePlayerLevel;
     private static Method levelsNamed;
     private static Method columnData;
-    private static Method createSoftCache;
-    /** DH 3.3 refuses column queries without a cache ("Missing [IDhApiTerrainDataCache]"): one soft cache, per world. */
-    private static Object columnCache;
     private static boolean warned;
 
     private static long cachedTick = Long.MIN_VALUE;
@@ -138,11 +135,6 @@ public final class DhCompat {
             Class<?> level = find("com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper");
             Class<?> cache = find("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache");
             columnData = repo.getMethod("getColumnDataAtBlockPos", level, int.class, int.class, cache);
-            try {
-                createSoftCache = repo.getMethod("createSoftCache");
-            } catch (NoSuchMethodException e) {
-                createSoftCache = null; // a DH without caches: queries go without one
-            }
         } catch (ReflectiveOperationException | LinkageError e) {
             columnData = null;
             Spacebreaker.LOGGER.warn("Distant Horizons' terrain data API could not be reached", e);
@@ -184,9 +176,6 @@ public final class DhCompat {
         if (now - columnAt < 1_000_000_000L && mc.level == columnLevel
                 && Math.abs(bx - columnX) < 16 && Math.abs(bz - columnZ) < 16) {
             return columnFound;
-        }
-        if (mc.level != columnLevel) {
-            dropColumnCache(); // the cached LOD data belongs to the world just left
         }
         columnAt = now;
         columnLevel = mc.level;
@@ -231,7 +220,7 @@ public final class DhCompat {
             }
             for (int i = 0; i < levels.size(); i++) {
                 Object level = levels.get(i);
-                Object result = columnData.invoke(repo, level, bx, bz, cache(repo));
+                Object result = columnData.invoke(repo, level, bx, bz, null);
                 boolean ok = result.getClass().getField("success").getBoolean(result);
                 Object points = result.getClass().getField("payload").get(result);
                 int n = points instanceof Object[] array ? array.length : -1;
@@ -332,25 +321,6 @@ public final class DhCompat {
         }
     }
 
-    private static Object cache(Object repo) throws ReflectiveOperationException {
-        if (columnCache == null && createSoftCache != null) {
-            columnCache = createSoftCache.invoke(repo);
-        }
-        return columnCache;
-    }
-
-    private static void dropColumnCache() {
-        Object c = columnCache;
-        columnCache = null;
-        if (c instanceof AutoCloseable closeable) {
-            try {
-                closeable.close();
-            } catch (Exception e) {
-                warn(e);
-            }
-        }
-    }
-
     /** Once a client tick: keeps the automatic parts (fog in airless worlds) up to date while nothing else asks. */
     public static void tick() {
         if (loader != null || !resolved) {
@@ -361,8 +331,6 @@ public final class DhCompat {
     /** Lifts every override (on logout): an override must not outlive the world. */
     public static void reset() {
         hideLods(false);
-        dropColumnCache();
-        columnLevel = null;
         if (loader != null) {
             DhFogGate.fade = 0F; // DH's classes are there (the gate class extends one of them)
         }
