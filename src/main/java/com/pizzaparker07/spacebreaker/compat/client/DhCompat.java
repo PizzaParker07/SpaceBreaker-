@@ -288,9 +288,44 @@ public final class DhCompat {
     /** Lifts every override (on logout): an override must not outlive the world. */
     public static void reset() {
         hideLods(false);
+        if (loader != null) {
+            DhFogGate.fade = 0F; // DH's classes are there (the gate class extends one of them)
+        }
         fogRequested = false;
         fogAuto = false;
         applyFog();
+    }
+
+    /**
+     * Fades DH's LOD terrain out gradually ({@code amount} 0..1) by pulling DH's far fog in and thickening it to opaque
+     * in {@code rgb}, per frame through DH's before-fog event (no setting is touched). For a hand-over that should not
+     * be a cut: ramp this up to 1 and then {@link #hideLods}. Works where DH draws its own fog: not while {@link #hideFog}
+     * holds it back (an airless world, or asked for), not with DH's fog switched off by the player, and not under a
+     * shader pack (DH leaves the fog of its LOD terrain to the pack there); in those cases only the hide/show switch
+     * is left. Cheap to call every frame.
+     */
+    public static void fadeLods(float amount, int rgb) {
+        resolve();
+        if (loader == null || configs == null) {
+            return;
+        }
+        try {
+            if (amount > 0F) {
+                DhFogGate.install();
+            }
+            DhFogGate.fadeColor = rgb;
+            DhFogGate.fade = Math.max(0F, Math.min(1F, amount));
+        } catch (RuntimeException | LinkageError e) {
+            if (!fogWarned) {
+                fogWarned = true;
+                Spacebreaker.LOGGER.warn("Could not register with Distant Horizons' fog event; LODs cannot fade", e);
+            }
+        }
+    }
+
+    /** Whether {@link #fadeLods} can have an effect right now (DH's own fog pass runs: no shader pack, fog not held back). */
+    public static boolean canFadeLods() {
+        return active() && !hidingFog && !ShaderState.shaderPackInUse();
     }
 
     /** Whether DH's fog is held back right now (asked for with {@link #hideFog}, or in an airless world). */
