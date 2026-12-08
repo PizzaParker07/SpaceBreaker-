@@ -504,6 +504,12 @@ environment; the plugins compile against both APIs and the line itself is covere
   emission (block light level) or full-bright faces as well as `_s` emission. Earlier notes here that "the `_s` maps
   give the metal shine" under Complementary were wrong: that shine was the pack's own integrated PBR.
 
+- **New space dimensions must be classified (`SpaceWorlds.classify`):** a dimension our sky draws but `classify`
+  does not know counts as `VANILLA`, so under a pack the pack's own day sky, clouds and fog fill it. The Earth–Moon
+  travel scene (`spacebreaker:space_earth_moon`, spaceflight stage b) showed exactly that with Complementary: a pale
+  blue day sky with clouds around the spacecraft. It is now `ORBIT` (`CompatGameTests` checks it). Any new space or
+  orbit dimension needs a line there (or a celestial body whose `orbitDimension` names it).
+
 ## 8. Notes for 1.1, dynamic lights
 
 - **HUD layers vs. Jade / WTHIT:** vanilla stacks GUI layers 200 units apart in depth (`LayeredDraw.Z_SEPARATION`) and
