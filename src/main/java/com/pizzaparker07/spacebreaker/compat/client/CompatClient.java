@@ -45,6 +45,8 @@ public final class CompatClient {
                     HazePass::setShader);
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Spacebreaker.id("compat_sky_composite"), DefaultVertexFormat.POSITION),
                     ShaderSkyPass::setCompositeShader);
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Spacebreaker.id("compat_lod_probe"), DefaultVertexFormat.POSITION),
+                    LodDepth::setProbeShader);
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Spacebreaker.id("compat_sky_glass"), DefaultVertexFormat.POSITION),
                     ShaderSkyPass::setGlassShader);
         }
