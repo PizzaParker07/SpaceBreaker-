@@ -1698,7 +1698,7 @@ def service_tower():
     return cv
 
 
-def service_tower_top():
+def service_tower_paint():
     """Painted steel plate (mounting plates of the arm and umbilical)."""
     cv = block_noise(207, TOWER, 2, 4, grain=0.15)
     for i in range(16):
@@ -2885,7 +2885,7 @@ def landing_beacon_side():
     return cv
 
 
-AMBER = ramp('#5a2a04', '#8a4508', '#c06a0e', '#e8901a', '#ffb830', '#ffd870', '#fff2c0')
+AMBER = ramp('#5a2a04', '#6e3604', '#804b0a', '#d0820e', '#ff9614', '#ffdc8c', '#fff2c0')
 
 
 def warning_light_base():
@@ -2915,15 +2915,17 @@ def warning_light_lens(phase=None):
             else:
                 # the mirror's beam: brightest at its centre column, wrapping round the dome
                 d = min((x - phase * 2) % 16, (phase * 2 - x) % 16)
-                c = AMBER[6] if d == 0 else AMBER[5] if d <= 2 else AMBER[4]
-                if rib and d > 2:
+                c = AMBER[5] if d <= 1 else AMBER[4]
+                if rib and d > 1:
                     c = AMBER[3]
+                if y in (0, 15):
+                    c = AMBER[2]
             cv[x, y] = c
     return cv
 
 
-GREEN_LENS = ramp('#082a10', '#0d4219', '#166628', '#21923a', '#3cc458', '#86eb94', '#d4fbd8')
-RED_LENS = ramp('#3a0806', '#5e0d0a', '#8c1610', '#c4231a', '#ee3b2c', '#ff7a66', '#ffd0c4')
+GREEN_LENS = ramp('#082a10', '#0d4219', '#0f6928', '#1aa641', '#1ed250', '#aaffbe', '#d4fbd8')
+RED_LENS = ramp('#3a0806', '#5e0d0a', '#73120c', '#c01d14', '#e62319', '#ff9682', '#ffd0c4')
 
 
 def warning_light_lens_red(on=None, lens=None):
@@ -2937,7 +2939,11 @@ def warning_light_lens_red(on=None, lens=None):
             if on is None:
                 c = RED_LENS[0] if rib else RED_LENS[1]
             elif on:
-                c = RED_LENS[4] if rib else (RED_LENS[6] if 5 <= x <= 7 and 4 <= y <= 9 else RED_LENS[5])
+                # saturated glass (pastel would wash out to white under a shader pack's tone mapping), a warm hot
+                # spot in the middle, a darker ring at the rims to part the lens from its housing
+                c = RED_LENS[3] if rib else (RED_LENS[5] if 5 <= x <= 7 and 5 <= y <= 9 else RED_LENS[4])
+                if y in (0, 15):
+                    c = RED_LENS[2]
             else:
                 c = RED_LENS[1] if rib else RED_LENS[2]
             cv[x, y] = c
@@ -3285,7 +3291,7 @@ def export_facility(save):
     save(flame_trench_top(), 'block', 'flame_trench_top', (140, 230, 0, None))
     save(flame_trench_side(), 'block', 'flame_trench_side', (140, 230, 0, None))
     save(service_tower(), 'block', 'service_tower', (90, 30, 0, None), wrap=False)
-    save(service_tower_top(), 'block', 'service_tower_top', (90, 30, 0, None))
+    save(service_tower_paint(), 'block', 'service_tower_paint', (90, 30, 0, None))
     save(tower_steel(), 'block', 'tower_steel', (140, 230, 0, None))
     save(crew_arm_panel(), 'block', 'crew_arm_panel', (150, 30, 0, None))
     save(tower_beam(), 'block', 'tower_beam', (120, 230, 0, None))
