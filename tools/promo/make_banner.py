@@ -106,6 +106,17 @@ def cover(frame, w, h):
     return frame.crop((left, top, left + w, top + h))
 
 
+def place_right(frame, w, h, inset):
+    """For screens (UI): the frame fits inside the right part of the banner, on the panel colour."""
+    box_w, box_h = int(w * 0.60) - inset, h - 2 * inset
+    fw, fh = frame.size
+    s = min(box_w / fw, box_h / fh)
+    frame = frame.resize((round(fw * s), round(fh * s)), Image.LANCZOS)
+    out = Image.new('RGB', (w, h), PANEL)
+    out.paste(frame, (w - inset - frame.size[0], (h - frame.size[1]) // 2))
+    return out
+
+
 def card(w, h, title, subtitle):
     """The overlay: a left panel fading out to the right, the wordmark, an accent bar, the title and the subtitle."""
     overlay = Image.new('RGBA', (w, h), (0, 0, 0, 0))
@@ -123,11 +134,12 @@ def card(w, h, title, subtitle):
     # wrap the title to fit the panel: one or two lines
     max_w = int(w * 0.40) - 2 * margin
     lines = wrap(title, title_scale, max_w)
-    while max(text_width(l, title_scale) for l in lines) > max_w and title_scale > unit:
+    while (len(lines) > 2 or max(text_width(l, title_scale) for l in lines) > max_w) and title_scale > unit:
         title_scale -= 1
+        lines = wrap(title, title_scale, max_w)
     line_h = 9 * title_scale
     sub_scale = max(1, unit)
-    sub_lines = wrap(subtitle, sub_scale, max_w + 2 * margin - 3 * unit) if subtitle else []
+    sub_lines = wrap(subtitle, sub_scale, max_w) if subtitle else []
     block_h = 7 * unit + 4 * unit + len(lines) * line_h + 3 * unit + len(sub_lines) * 9 * sub_scale
     top = (h - block_h) // 2
     draw_text(overlay, margin + 3 * unit, top, 'SPACEBREAKER', unit, ACCENT, shadow=False)
@@ -171,6 +183,10 @@ def main():
     ap.add_argument('--select', default='', help='python slice start:end:step over the sorted frames')
     ap.add_argument('--pingpong', action='store_true', help='play forward then back (seamless loop for camera drifts)')
     ap.add_argument('--crossfade', type=int, default=0, help='blend the last N frames into the first ones to loop')
+    ap.add_argument('--place', choices=('cover', 'right'), default='cover',
+                    help='cover: the frame fills the banner; right: it sits in the right part (screens, UI)')
+    ap.add_argument('--hold', type=int, default=1, help='show each source frame this many times (slideshows)')
+    ap.add_argument('--fade', type=int, default=0, help='frames of cross-fade between held frames (slideshows)')
     ap.add_argument('--title', required=True)
     ap.add_argument('--subtitle', default='')
     ap.add_argument('--out', required=True, help='output path without extension')
@@ -184,7 +200,17 @@ def main():
     if len(files) < 2:
         sys.exit('need at least two frames, found %d for %s' % (len(files), args.frames))
     w, h = (int(v) for v in args.size.split('x'))
-    frames = [cover(Image.open(f).convert('RGB'), w, h) for f in files]
+    if args.place == 'right':
+        frames = [place_right(Image.open(f).convert('RGB'), w, h, round(h * 0.06)) for f in files]
+    else:
+        frames = [cover(Image.open(f).convert('RGB'), w, h) for f in files]
+    if args.hold > 1 or args.fade > 0:
+        shown = []
+        for i, f in enumerate(frames):
+            shown += [f] * max(1, args.hold)
+            nxt = frames[(i + 1) % len(frames)]
+            shown += [Image.blend(f, nxt, (k + 1) / (args.fade + 1)) for k in range(args.fade)]
+        frames = shown
     if args.crossfade > 0 and len(frames) > 2 * args.crossfade:
         n = args.crossfade
         head, tail = frames[:n], frames[-n:]
