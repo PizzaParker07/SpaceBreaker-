@@ -65,6 +65,12 @@ public final class ShowcaseDriver {
      */
     public static volatile boolean burst;
     /**
+     * A shot's own wait condition: while this answers false the shot is not taken (up to {@link #holdLimitTicks} after
+     * its minTicks), e.g. until an LOD mod has built the far terrain. Set and cleared by a scenario's shot setup.
+     */
+    public static volatile java.util.function.BooleanSupplier hold;
+    public static volatile int holdLimitTicks = 12000;
+    /**
      * Promo clips: -PpromoFrames=N turns every matching (non-"stay") shot into N frames, one per rendered frame, saved as
      * {@code <name>_p000.png}..., while the camera drifts from the shot's spot by -PpromoMove="forward,right,up,yaw,pitch"
      * (blocks and degrees over the whole clip, relative to the shot's view), eased at both ends so the clip loops when
@@ -288,6 +294,10 @@ public final class ShowcaseDriver {
                 shotApplied = false;
             }
             return;
+        }
+        java.util.function.BooleanSupplier h = hold;
+        if (h != null && ticks < shot.minTicks() + holdLimitTicks && !h.getAsBoolean()) {
+            return; // the scenario's own condition is not met yet
         }
         boolean ready = burst && shot.stays() ? ticks >= shot.minTicks()
                 : ticks >= shot.minTicks() && mc.levelRenderer.hasRenderedAllSections() && terrainLoaded(mc);
