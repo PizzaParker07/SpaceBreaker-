@@ -69,7 +69,13 @@ final class FlagshipScenario implements ShowcaseScenario {
         }
         level.setBlock(arcFurnace(), MachinesModule.ARC_FURNACE.block().get().defaultBlockState()
                 .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+        level.setBlock(press(), MachinesModule.PRESS.block().get().defaultBlockState()
+                .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
         stage(level);
+    }
+
+    private BlockPos press() {
+        return new BlockPos(X0 + 13, gy, Z0 + 6);
     }
 
     private BlockPos arcFurnace() {
@@ -117,6 +123,14 @@ final class FlagshipScenario implements ShowcaseScenario {
             be.items().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32));
             be.items().setStackInSlot(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 12));
             be.energy().setStored(55_000);
+            be.setChanged();
+        }
+        if (level.getBlockEntity(press()) instanceof MachineBlockEntity be) {
+            var reg = net.minecraft.core.registries.BuiltInRegistries.ITEM;
+            be.items().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 24));
+            be.items().setStackInSlot(1, new net.minecraft.world.item.ItemStack(reg.get(com.pizzaparker07.spacebreaker.Spacebreaker.id("plate_press_die"))));
+            be.items().setStackInSlot(2, new net.minecraft.world.item.ItemStack(reg.get(com.pizzaparker07.spacebreaker.Spacebreaker.id("iron_plate")), 9));
+            be.energy().setStored(18_000);
             be.setChanged();
         }
     }
@@ -200,6 +214,24 @@ final class FlagshipScenario implements ShowcaseScenario {
             stage(p.serverLevel());
             if (p.level().getBlockEntity(arcFurnace()) instanceof MachineBlockEntity be) {
                 p.openMenu(be, buf -> buf.writeBlockPos(arcFurnace()));
+            }
+        }, null));
+        // the hydraulic press (x 13, z 6, facing south)
+        double qx = X0 + 13.5, qz = Z0 + 6.5;
+        s.add(new ShowcaseDriver.Shot("flagship_50_press_three_quarter", 6000, qx + 1.2, gy + 1.9, qz + 1.9,
+                MoonScenario.yaw(-1.2, -1.9), 24F, true, fp, 100, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_51_press_front_2m", 6000, qx, gy + 1.3, qz + 2.2, 180F, 8F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_52_press_close_screen", 6000, qx, gy + 1.0, qz + 1.0, 180F, 0F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_53_press_bed", 6000, qx + 0.6, gy + 0.65, qz + 1.1,
+                MoonScenario.yaw(-0.6, -1.1), 4F, true, fp, 40, restage(), null));
+        for (int f = 0; f < 10; f++) {
+            s.add(new ShowcaseDriver.Shot(String.format("flagship_press_anim_%02d", f), 6000, qx + 1.1, gy + 1.5, qz + 1.7,
+                    MoonScenario.yaw(-1.1, -1.7), 16F, true, fp, f == 0 ? 60 : 3, f == 0 ? restage() : null, null));
+        }
+        s.add(new ShowcaseDriver.Shot("flagship_54_press_gui", 6000, qx, gy + 1.62, qz + 2.5, 180F, 20F, false, fp, 50, p -> {
+            stage(p.serverLevel());
+            if (p.level().getBlockEntity(press()) instanceof MachineBlockEntity be) {
+                p.openMenu(be, buf -> buf.writeBlockPos(press()));
             }
         }, null));
         // the screen in its new style, opened on the running unit

@@ -57,12 +57,16 @@ public class FlagshipCanvas implements BlockEntityRenderer<ProcessingMachineBloc
     /** The arc furnace (geo_arc_furnace.py): the screen in the front cabinet, the name on the cabinet's sides. */
     public static final Layout ARC_FURNACE = new Layout("SB-04", "SB-04  ARC FURNACE", 3F, 13F, 3F, 8F, 0.96F, 0.83F,
             14.02F, 1.98F, 2.75F, 7.2F, 0.1F, 0F, 0F, null, null, Screen.ITEMS);
+    /** The hydraulic press (geo_press.py): the screen in the crown's front, the name on the crown's sides. */
+    public static final Layout PRESS = new Layout("SB-05", "SB-05  HYDRAULIC PRESS", 2F, 14F, 14F, 19F, 0.96F, 0.83F,
+            15.02F, 0.98F, 8F, 18.6F, 0.2F, 0F, 0F, null, null, Screen.ITEMS);
     /** The unit code painted on a flagship machine and shown in its screen's title. */
     public static String code(String model) {
         return switch (model) {
             case "electrolysis_plant" -> PLANT.name();
             case "crusher" -> CRUSHER.name();
             case "arc_furnace" -> ARC_FURNACE.name();
+            case "press" -> PRESS.name();
             default -> ELECTROLYZER.name();
         };
     }
