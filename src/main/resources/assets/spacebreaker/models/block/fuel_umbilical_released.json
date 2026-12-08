@@ -4,7 +4,7 @@
     "steel": "spacebreaker:block/tower_steel",
     "front": "spacebreaker:block/fuel_umbilical_front",
     "hose": "spacebreaker:block/fuel_umbilical_hose",
-    "orange": "spacebreaker:block/service_tower_top",
+    "orange": "spacebreaker:block/service_tower_paint",
     "particle": "spacebreaker:block/tower_steel"
   },
   "elements": [

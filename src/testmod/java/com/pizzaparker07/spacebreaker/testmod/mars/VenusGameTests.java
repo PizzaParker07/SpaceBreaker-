@@ -175,7 +175,8 @@ public final class VenusGameTests {
             helper.assertTrue(opening == 1, "exactly one valve opens the door, got " + opening);
             built.set(true);
         });
-        var area = net.minecraft.world.phys.AABB.of(bb).inflate(48);
+        // wide enough that a guard drifting about on its own wings is still counted
+        var area = net.minecraft.world.phys.AABB.of(bb).inflate(160);
         helper.succeedWhen(() -> {
             helper.assertTrue(built.get(), "aerostat not built yet");
             var rays = level.getEntitiesOfClass(AcidRay.class, area);

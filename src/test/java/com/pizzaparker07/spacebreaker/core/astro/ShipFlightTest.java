@@ -174,6 +174,18 @@ class ShipFlightTest {
     }
 
     @Test
+    void warpIsHeldDownWhereThePictureMovesFast() {
+        StateVector leo = ShipRules.circular(EARTH, new Vec3(1, 0, 0), new Vec3(0, 1, 0), EARTH.radius() + 400e3);
+        int nearEarth = FLIGHT.warpLimit(leo, T0);
+        assertTrue(nearEarth >= 10 && nearEarth <= 1000, "low Earth orbit: up to ×" + nearEarth);
+        assertTrue(nearEarth * 0.05 * FLIGHT.drawnSpeed(leo, T0) <= ShipFlight.MAX_DRAWN_STEP);
+        // half way to the Moon, coasting at 1 km/s, the full warp is allowed
+        StateVector moon = FLIGHT.bodyState(MOON, T0);
+        StateVector coast = new StateVector(moon.position().scale(0.5), moon.position().normalize().scale(1_000));
+        assertEquals(10_000, FLIGHT.warpLimit(coast, T0));
+    }
+
+    @Test
     void dominantBody() {
         StateVector moon = FLIGHT.bodyState(MOON, T0);
         StateVector near = new StateVector(moon.position().add(new Vec3(MOON.radius() + 100e3, 0, 0)), moon.velocity());

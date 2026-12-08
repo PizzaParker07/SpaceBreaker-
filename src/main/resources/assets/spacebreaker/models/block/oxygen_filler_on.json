@@ -7,7 +7,8 @@
     "steel": "spacebreaker:block/life_support_top",
     "ring": "spacebreaker:block/life_support_ring",
     "front": "spacebreaker:block/oxygen_filler_front_on",
-    "particle": "spacebreaker:block/life_support_casing"
+    "particle": "spacebreaker:block/life_support_casing",
+    "glow": "spacebreaker:block/oxygen_filler_front_glow"
   },
   "elements": [
     {
@@ -485,6 +486,34 @@
           ]
         }
       }
+    },
+    {
+      "from": [
+        2,
+        2,
+        5.99
+      ],
+      "to": [
+        14,
+        11,
+        5.99
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glow",
+          "uv": [
+            2,
+            5,
+            14,
+            14
+          ]
+        }
+      },
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false
     }
   ]
 }

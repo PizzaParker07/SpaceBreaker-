@@ -63,8 +63,9 @@ public final class SpaceflightNet {
     }
 
     /**
-     * What the pilot's cockpit needs, sent a few times a second: the craft's state relative to the scene's central body
-     * (ecliptic, m and m/s), the scene time, Δv and mode.
+     * What the pilot's cockpit needs, sent every tick: in the scene, the craft's state relative to the scene's central
+     * body (ecliptic, m and m/s); on a surface or in a pocket, its world position (blocks) and velocity (m/s) in
+     * Minecraft's frame. Plus the time, Δv and mode.
      */
     public record StatePayload(int entityId, int mode, double px, double py, double pz, double vx, double vy, double vz, double time,
                                float dv, float dvMax, boolean assist, int warp, float speed, float altitude, String body)

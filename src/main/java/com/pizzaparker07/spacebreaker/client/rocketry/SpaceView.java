@@ -36,7 +36,7 @@ public final class SpaceView {
     /** Height where the air starts to thin for a camera that is not in a rocket (overworld). */
     private static final double THIN_FROM = 260, THIN_SPAN = 640;
     /** Ascent progress at which the view starts to leave the ground, and where it is the orbit view. */
-    static final float ASCENT_FROM = 0.25F, ASCENT_FULL = 0.97F;
+    static final float ASCENT_FROM = 0.15F, ASCENT_FULL = 0.97F;
 
     private static double arrivalTop = Double.NaN;
     @Nullable
@@ -104,10 +104,36 @@ public final class SpaceView {
             // the ground takes over once it is well inside the view distance (and the fog), never before it is drawn
             double low = ground(level, mc.gameRenderer.getMainCamera().getPosition()) + Math.min(here.atmosphere() ? 150 : 60, reach(mc));
             float k = (float) Mth.clamp((y - low) / Math.max(1, arrivalTop - low), 0, 1);
-            return Math.max(byHeight, smooth(k));
+            return Math.max(byHeight, descending(rocket, smooth(k)));
         }
         arrivalTop = Double.NaN;
+        descentK = Float.NaN;
         return byHeight;
+    }
+
+    private static float descentK = Float.NaN;
+    private static long descentAt;
+    private static int descentRocket = -1;
+
+    /** The shortest time the view takes from the orbit's to the ground's on the way down, seconds. */
+    static final float DESCENT_HANDOVER_SECONDS = 16F;
+
+    /**
+     * The space factor coming down, never falling faster than over {@link #DESCENT_HANDOVER_SECONDS}: however late the
+     * client learns where the descent started, or however fast the capsule falls, the planet turns into its ground
+     * slowly.
+     */
+    private static float descending(RocketEntity rocket, float target) {
+        long now = System.nanoTime();
+        if (Float.isNaN(descentK) || descentRocket != rocket.getId() || now - descentAt > 1_000_000_000L) {
+            descentK = descentRocket == rocket.getId() && !Float.isNaN(descentK) ? Math.min(descentK, 1F) : 1F;
+            descentRocket = rocket.getId();
+        } else {
+            float step = (now - descentAt) / (DESCENT_HANDOVER_SECONDS * 1e9F);
+            descentK = Math.max(target, descentK - step);
+        }
+        descentAt = now;
+        return Math.min(descentK, 1F);
     }
 
     /**
@@ -116,7 +142,30 @@ public final class SpaceView {
      * as one smooth body. Below that the ball stays behind the terrain (see {@link #ball}).
      */
     static float hide(float k) {
+        if (lodFlight) {
+            // an LOD mod's flat far terrain reaches out thousands of blocks: the ball takes over from it earlier and
+            // over a longer stretch, so the flat land fades into the round world instead of both being seen at once
+            return smooth((k - LOD_HANDOVER_FROM) / LOD_HANDOVER_SPAN);
+        }
         return smooth((k - 0.75F) / 0.2F);
+    }
+
+    /** With LOD terrain under the flight: where the ball starts to cover it, and over how much of the climb. */
+    static final float LOD_HANDOVER_FROM = 0.4F, LOD_HANDOVER_SPAN = 0.35F;
+
+    /**
+     * Whether this flight has an LOD mod's terrain under it (latched for the flight: once its LODs are held back the
+     * mod may report itself off).
+     */
+    private static boolean lodFlight;
+
+    /**
+     * How much the space view replaces a shader pack's own sky (0..1): it comes in gradually over a long part of the
+     * climb (and goes out the same way coming down), never in one frame.
+     */
+    public static float packSkyAmount() {
+        float k = factor();
+        return smooth((k - 0.12F) / 0.55F);
     }
 
     /**
@@ -202,26 +251,48 @@ public final class SpaceView {
             dhLogTicks = 100;
             float k = factor();
             com.pizzaparker07.spacebreaker.Spacebreaker.LOGGER.info(
-                    "Space view with Distant Horizons: active {}, LOD reach {}, curvature {}, LODs hidden {}, k {}, hide {}, ball {}, altitude {}",
+                    "Space view with Distant Horizons: active {}, LOD reach {}, curvature {}, LODs hidden {}, LOD flight {}, k {}, hide {}, ball {}, pack sky {}, altitude {}",
                     com.pizzaparker07.spacebreaker.compat.client.DhCompat.active(),
                     com.pizzaparker07.spacebreaker.compat.client.DhCompat.lodReachBlocks(),
                     com.pizzaparker07.spacebreaker.compat.client.DhCompat.curvatureRatio(),
-                    com.pizzaparker07.spacebreaker.compat.client.DhCompat.hidingLods(),
+                    com.pizzaparker07.spacebreaker.compat.client.DhCompat.hidingLods(), lodFlight,
                     String.format(java.util.Locale.ROOT, "%.2f", k), String.format(java.util.Locale.ROOT, "%.2f", hide(k)),
-                    String.format(java.util.Locale.ROOT, "%.2f", ball(k)), (int) altitude());
+                    String.format(java.util.Locale.ROOT, "%.2f", ball(k)),
+                    String.format(java.util.Locale.ROOT, "%.2f", packSkyAmount()), (int) altitude());
+        }
+        RocketEntity rider = RocketHud.ridden();
+        if (rider == null) {
+            lodFlight = false;
+        } else if (!lodFlight && com.pizzaparker07.spacebreaker.compat.client.DhCompat.active()) {
+            var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            lodFlight = com.pizzaparker07.spacebreaker.compat.client.DhCompat.lodUnder(cam.x, cam.z);
         }
         // (once hidden, DH may report itself off: keep going so the LODs are always given back)
         if (!lodsHidden && !com.pizzaparker07.spacebreaker.compat.client.DhCompat.active()) {
             return;
         }
-        boolean want = RocketHud.ridden() != null && hide(factor()) > 0.5F;
+        // the LODs go only once the ball over the ground is fully opaque, so nothing is seen to vanish
+        boolean want = rider != null && hide(factor()) > (lodFlight ? 0.97F : 0.5F);
         if (want != lodsHidden) {
             lodsHidden = want;
             com.pizzaparker07.spacebreaker.compat.client.DhCompat.hideLods(want);
         }
         // DH's own fog is tuned for standing on the ground: from the first rise of the space view it would wash the
         // LOD terrain and the sky behind it, so it stays off for the climb, the orbit and the descent
-        boolean noFog = RocketHud.ridden() != null && factor() > 0.02F;
+        // (over LOD terrain it stays until the ball starts to take over: without it the flat land would end in a hard
+        // edge against the sky. Without a shader pack it stays on through the hand-over, and the LODs fade out in it
+        // as the ball covers them)
+        float k = factor();
+        boolean fade = rider != null && lodFlight && !com.pizzaparker07.spacebreaker.compat.client.ShaderState.shaderPackInUse();
+        boolean noFog = rider != null && (fade ? lodsHidden : lodFlight ? k > LOD_HANDOVER_FROM : k > 0.02F);
+        float fadeAmount = fade && !lodsHidden ? hide(k) : 0F;
+        if (fadeAmount != lodFade) {
+            lodFade = fadeAmount;
+            // into the colour of the high sky (deep blue going black)
+            float night = Mth.clamp((k - 0.3F) / 0.6F, 0, 1);
+            int rgb = (int) Mth.lerp(night, 8, 0) << 16 | (int) Mth.lerp(night, 16, 0) << 8 | (int) Mth.lerp(night, 52, 0);
+            com.pizzaparker07.spacebreaker.compat.client.DhCompat.fadeLods(fadeAmount, rgb);
+        }
         if (noFog != dhFogHidden) {
             dhFogHidden = noFog;
             com.pizzaparker07.spacebreaker.compat.client.DhCompat.hideFog(noFog);
@@ -229,6 +300,7 @@ public final class SpaceView {
     }
 
     private static boolean dhFogHidden;
+    private static float lodFade;
 
     /** The widest the ball below is drawn (angular radius, degrees). */
     static final float MAX_BALL_ANGLE = 76F;
@@ -316,16 +388,18 @@ public final class SpaceView {
         Location here = surface(level);
         float k = factor();
         float planet = here == null ? 0F : ball(k);
-        if (planet > 0 && !(k > 0.6F || planet > 0.5F) && com.pizzaparker07.spacebreaker.compat.client.ShaderState.shaderPackInUse()) {
-            // under a shader pack the ball only comes with the hand-over to this sky (see RocketryClient): before it,
-            // the pack's haze would wash it into pale overlapping plates
+        if (planet > 0 && com.pizzaparker07.spacebreaker.compat.client.ShaderState.shaderPackInUse()
+                && !com.pizzaparker07.spacebreaker.compat.client.ShaderSkyPass.replayingAfterSky()) {
+            // under a shader pack the ball is only drawn in the space sky laid over the pack's picture (which fades in
+            // with the climb, see packSkyAmount): in the pack's own sky pass its haze would wash it into pale plates
             planet = 0F;
         }
         if (here == null || k <= 0 && planet <= 0.003F) {
             return;
         }
-        // deep blue overhead first, then black; the horizon stays a thin band of light blue the longest
-        float top = Mth.clamp(k * 3F, 0, 1);
+        // deep blue overhead first, then black; the horizon stays a thin band of light blue the longest (spread over
+        // most of the climb)
+        float top = smooth(k / 0.7F);
         // without air the sky is black from the ground up: only the stars and the ball change
         float night = here.atmosphere() ? Mth.clamp((k - 0.3F) / 0.6F, 0, 1) : 1F;
         int r = (int) Mth.lerp(night, 8, 0), g = (int) Mth.lerp(night, 16, 0), b = (int) Mth.lerp(night, 52, 0);

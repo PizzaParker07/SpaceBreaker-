@@ -1152,6 +1152,63 @@ public final class RocketryGameTests {
         });
     }
 
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "rocketry_station_shipyard_build")
+    public static void shipyardBuildsACraft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = helper.absolutePos(new BlockPos(4, 110, 4));
+        clearAbove(level, centre, 12, 40);
+        Direction forward = Direction.SOUTH;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, centre, forward, "tester"), "the core unfolds");
+        BlockPos mouth = centre.relative(forward, 3).above(2);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "tester"), "the shipyard attaches");
+        BlockPos console = mouth.relative(forward).below().relative(forward.getClockWise(), -2);
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_SMALL)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_CHEMICAL).withRcs(2);
+        helper.assertTrue(design.problems().isEmpty(), "a valid design: " + design.problems());
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        // an unfinished design and an empty inventory are refused
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.INVALID, "no build without a valid design");
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.MISSING, "no build without the materials");
+        // with the bill in the inventory it builds, takes the materials and docks the craft at the berth's port
+        var bill = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.of(design);
+        for (var line : bill) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(line.item());
+            int left = line.count();
+            while (left > 0) {
+                int n = Math.min(left, item.getDefaultMaxStackSize());
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(item, n));
+                left -= n;
+            }
+        }
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "it builds");
+        for (var line : bill) {
+            helper.assertTrue(player.getInventory().countItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(line.item())) == 0,
+                    "the bill is paid: " + line.item());
+        }
+        var berth = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+        var ships = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds());
+        helper.assertTrue(ships.size() == 1, "one craft in the berth");
+        var ship = ships.get(0);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(ship), "docked at the port");
+        helper.assertTrue(Math.abs(ship.mass() - design.wetMassKg()) < 1 && Math.abs(ship.propellant() - design.propellantKg()) < 1,
+                "the design's masses, tanks full: " + ship.mass());
+        helper.assertTrue(Math.abs(ship.deltaV() - design.deltaV()) < design.deltaV() * 0.02, "the design's delta-v: " + ship.deltaV() + " vs " + design.deltaV());
+        // the berth is taken now
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.OCCUPIED, "one craft per berth");
+        ship.discard();
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "rocketry_station_shipyard")
     public static void shipyardBerthDocksACraft(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -1668,6 +1725,24 @@ public final class RocketryGameTests {
                 });
             });
         });
+    }
+
+    @GameTest(template = EMPTY)
+    public static void slowClimbAndEntry(GameTestHelper helper) {
+        // the climb through air is shown for over a minute, and the fall from entry to the chutes takes about half one,
+        // so the sky and the planet below change slowly both ways
+        helper.assertTrue(RocketEntity.ATMOSPHERE_ASCENT_SECONDS >= 60, "the climb to orbit through air is shown for at least a minute");
+        helper.assertTrue(RocketEntity.ASCENT_CEILING + 100 < 2047, "the climb stays well below y 2047, where packed block positions end");
+        double y = RocketEntity.entryHeight(helper.getLevel());
+        helper.assertTrue(y >= 1000 && y > helper.getLevel().getMaxBuildHeight() + 600, "capsules come in high above the world: " + y);
+        double chutes = helper.getLevel().getSeaLevel() + 140;
+        int t = 0;
+        while (y > chutes && t < 10000) {
+            t++;
+            y += RocketEntity.reentrySpeed(t);
+        }
+        helper.assertTrue(t >= 20 * 20 && t <= 45 * 20, "entry to the chutes takes 20 to 45 seconds: " + t / 20 + " s");
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY, timeoutTicks = 100)

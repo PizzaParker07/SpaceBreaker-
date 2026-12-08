@@ -412,6 +412,10 @@ public class AerostatPiece extends StructurePiece {
             if (!box.isInside(pos)) {
                 continue;
             }
+            // fliers: never start inside the hull (they would suffocate); rise to the first two blocks of open air
+            for (int up = 0; up < 24 && !(level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above())); up++) {
+                pos = pos.above();
+            }
             AcidRay ray = VenusEntities.ACID_RAY.get().create(level.getLevel());
             if (ray != null) {
                 ray.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0F, 0F);

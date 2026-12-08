@@ -86,16 +86,22 @@ public final class ShaderSkyPass {
     /**
      * Set by features that turn the sky of a world that normally keeps the pack's sky (the Overworld) into space for a
      * while, such as rocketry's seamless ascent and descent: while it answers true, the pack's sky and clouds are
-     * replaced there too, so the view climbs into the same space sky the orbit shows. Called once a frame.
+     * replaced there too, so the view climbs into the same space sky the orbit shows. It answers how much (0 = the
+     * pack's own sky, 1 = all ours): in between ours is laid over the pack's at that strength, so the hand-over is a
+     * fade and never a cut. Called once a frame.
      */
-    public static volatile java.util.function.BooleanSupplier spaceView = () -> false;
+    public static volatile java.util.function.DoubleSupplier spaceView = () -> 0;
+
+    private static float spaceViewAmount() {
+        try {
+            return (float) net.minecraft.util.Mth.clamp(spaceView.getAsDouble(), 0, 1);
+        } catch (RuntimeException e) {
+            return 0F;
+        }
+    }
 
     private static boolean spaceViewNow() {
-        try {
-            return spaceView.getAsBoolean();
-        } catch (RuntimeException e) {
-            return false;
-        }
+        return spaceViewAmount() > 0.002F;
     }
 
     /** Whether the pack's sky must be replaced in the current world right now. */
@@ -198,7 +204,16 @@ public final class ShaderSkyPass {
         RenderSystem.disableCull();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         GL11.glDepthRange(1.0, 1.0);
-        int lod = LodDepth.texture();
+        // a world that turns into space for a while: ours over the pack's at the strength of the hand-over
+        float amount = SpaceSky.kind(level).ownSky() ? 1F : spaceViewAmount();
+        if (amount < 0.999F) {
+            RenderSystem.enableBlend();
+            org.lwjgl.opengl.GL14.glBlendColor(0F, 0F, 0F, amount);
+            RenderSystem.blendFunc(org.lwjgl.opengl.GL14.GL_CONSTANT_ALPHA, org.lwjgl.opengl.GL14.GL_ONE_MINUS_CONSTANT_ALPHA);
+        }
+        // (while DH's LODs are held back it does not redraw them, and its depth buffer still holds the last ones drawn:
+        // keeping the pack's picture there would leave a pale square of it over the ball)
+        int lod = DhCompat.hidingLods() ? 0 : LodDepth.texture();
         if (lod > 0 && composite != null) {
             // Distant Horizons: LOD terrain is only in DH's depth buffer, so the shader keeps it
             RenderSystem.setShader(() -> composite);
@@ -221,7 +236,13 @@ public final class ShaderSkyPass {
             b.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
             BufferUploader.drawWithShader(b.buildOrThrow());
         }
-        int opaqueDepth = glass == null || !blocksDepthCaptured ? 0 : ShaderState.opaqueDepthTexture();
+        if (amount < 0.999F) {
+            org.lwjgl.opengl.GL14.glBlendColor(0F, 0F, 0F, 0F);
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+        }
+        // (behind glass only once ours is the whole sky)
+        int opaqueDepth = glass == null || !blocksDepthCaptured || amount < 0.999F ? 0 : ShaderState.opaqueDepthTexture();
         blocksDepthCaptured = false;
         if (opaqueDepth > 0) {
             // 3) behind translucent surfaces: where only glass/water covers the sky (Glass and water write depth;
@@ -293,6 +314,6 @@ public final class ShaderSkyPass {
     public static boolean hidePackClouds(DimensionSpecialEffects effects) {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && level.effects() == effects && CompatConfig.hidePackClouds()
-                && (SpaceSky.kind(level) != SpaceWorlds.Kind.VANILLA || spaceViewNow()) && ShaderState.shaderPackInUse();
+                && (SpaceSky.kind(level) != SpaceWorlds.Kind.VANILLA || spaceViewAmount() > 0.5F) && ShaderState.shaderPackInUse();
     }
 }

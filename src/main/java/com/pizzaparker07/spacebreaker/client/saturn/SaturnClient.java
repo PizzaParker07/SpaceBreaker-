@@ -21,6 +21,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
@@ -35,7 +36,19 @@ public final class SaturnClient {
     public static final ResourceLocation SATURN_DISC = Spacebreaker.id("textures/environment/saturn_disc.png");
     public static final ResourceLocation SATURN_RINGS = Spacebreaker.id("textures/environment/saturn_rings.png");
 
+    /** Titan's methane lakes seen from the shore: near-black brown, almost a mirror (tanks and pipes keep the pale tint). */
+    public static final int TITAN_LAKE_TINT = 0xF0201810;
+
     private SaturnClient() {
+    }
+
+    @SubscribeEvent
+    static void setup(FMLClientSetupEvent event) {
+        var methane = com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_METHANE;
+        methane.worldTint = (getter, pos) -> {
+            var level = Minecraft.getInstance().level;
+            return level != null && level.dimension() == SaturnModule.TITAN ? TITAN_LAKE_TINT : methane.tint;
+        };
     }
 
     @SubscribeEvent
