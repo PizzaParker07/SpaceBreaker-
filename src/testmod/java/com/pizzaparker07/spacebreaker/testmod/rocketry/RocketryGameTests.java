@@ -1777,6 +1777,58 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void oldShipyardSavesOpenInTheGarage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlockAndUpdate(pos, com.pizzaparker07.spacebreaker.content.rocketry.RocketryModule.SHIPYARD_CONSOLE.get().defaultBlockState());
+        var be = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) level.getBlockEntity(pos);
+        helper.assertTrue(be != null, "a console block entity");
+        var reg = level.registryAccess();
+        // a console saved before the garage: only the section design, as the first shipyard screen stored it
+        var old = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.CABIN)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.CARGO_BAY)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_SMALL)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_LARGE)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_CHEMICAL).withRcs(4).withWings(1);
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        saved.put("design", com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, old).getOrThrow());
+        be.loadWithComponents(saved, reg);
+        var opened = be.garageDesign();
+        helper.assertTrue(opened.parts().equals(List.of("nose_capsule", "body_cargo", "tank_cylinder", "tank_sphere", "engine_single", "wings_delta", "rcs_pods")),
+                "the old design opens as modules: " + opened.parts());
+        helper.assertTrue(opened.problems().isEmpty(), "and can be built: " + opened.problems());
+        helper.assertTrue(be.design().equals(old), "the old design itself is kept");
+        // once the garage saves, its design wins; it survives a save and load
+        var mine = opened.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 2, 1, 2));
+        be.setCraft(mine);
+        var again = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) net.minecraft.world.level.block.entity.BlockEntity
+                .loadStatic(pos, be.getBlockState(), be.saveWithFullMetadata(reg), reg);
+        helper.assertTrue(again != null && again.garageDesign().equals(mine), "the garage design is saved: " + (again == null ? null : again.garageDesign()));
+        // broken or foreign data loads as an empty console instead of failing
+        net.minecraft.nbt.CompoundTag broken = new net.minecraft.nbt.CompoundTag();
+        broken.putString("design", "not a design");
+        broken.putInt("craft", 7);
+        var fresh = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) level.getBlockEntity(pos);
+        fresh.loadWithComponents(broken, reg);
+        helper.assertTrue(fresh.garageDesign().parts().isEmpty(), "broken data opens an empty garage");
+        net.minecraft.nbt.CompoundTag unknown = new net.minecraft.nbt.CompoundTag();
+        net.minecraft.nbt.CompoundTag craft = new net.minecraft.nbt.CompoundTag();
+        net.minecraft.nbt.ListTag parts = new net.minecraft.nbt.ListTag();
+        for (String n : List.of("nose_fighter", "a_module_from_the_future", "engine_twin_box")) {
+            parts.add(net.minecraft.nbt.StringTag.valueOf(n));
+        }
+        craft.put("parts", parts);
+        unknown.put("craft", craft);
+        fresh.loadWithComponents(unknown, reg);
+        helper.assertTrue(fresh.garageDesign().parts().equals(List.of("nose_fighter", "engine_twin_box")),
+                "unknown modules are skipped: " + fresh.garageDesign().parts());
+        level.removeBlock(pos, false);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void garageDesignsKeepTheirRules(GameTestHelper helper) {
         com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
         // the starter is buildable, and its parts come back in canonical order whatever order they were given in

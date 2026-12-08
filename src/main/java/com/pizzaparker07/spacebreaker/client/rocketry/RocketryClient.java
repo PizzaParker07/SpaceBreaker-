@@ -75,10 +75,8 @@ public final class RocketryClient {
         com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlock.openScreen = pos -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.level != null && mc.level.getBlockEntity(pos) instanceof com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity be) {
-                // the garage; a console that only holds an older section design opens it converted to modules
-                var craft = be.craft().parts().isEmpty() && !be.design().stack().isEmpty()
-                        ? com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.from(be.design()) : be.craft();
-                mc.setScreen(new GarageScreen(pos, craft));
+                // the garage (a console saved before it opens its older design converted to modules)
+                mc.setScreen(new GarageScreen(pos, be.garageDesign()));
             }
         };
         com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload.onClient = RocketToast::show;

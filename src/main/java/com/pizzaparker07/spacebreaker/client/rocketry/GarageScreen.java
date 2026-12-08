@@ -42,7 +42,9 @@ import java.util.Optional;
 public class GarageScreen extends Screen {
     private static final int INK = 0xFFDDE4EC, DIM = 0xFF8A96A4, ACCENT = 0xFFF2A33A, CYAN = 0xFF5FD3E6, RED = 0xFFEF6A5A,
             GREEN = 0xFF8FD88A, PANEL = 0xD00B1018, EDGE = 0x5090B8E0, ROW_HOVER = 0x30A0C8FF, ROW_ON = 0x40F2A33A;
-    private static final int LW = 124, RW = 124, ROW = 13, SLOT_ROW = 21;
+    /** Closest the camera comes: the craft's widest part still fits the middle area at this zoom. */
+    private static final float MAX_ZOOM = 1.6F;
+    private static final int LW = 140, RW = 124, ROW = 13, SLOT_ROW = 21;
     /** Where the bars run out: a craft past these fills its bar. */
     private static final double TWR_FULL = 8, MASS_FULL = 60000, CARGO_FULL = 20, SEATS_FULL = 6;
 
@@ -161,7 +163,10 @@ public class GarageScreen extends Screen {
         if (forcedPreview != null) {
             preview = forcedPreview;
         }
+        // the craft stays inside the middle area, whatever the zoom
+        g.enableScissor(previewX(), 20, previewX() + previewW(), height - 6);
         drawCraft(g, shown(), partialTick);
+        g.disableScissor();
         if (build != null) {
             build.active = design.problems().isEmpty();
         }
@@ -276,18 +281,17 @@ public class GarageScreen extends Screen {
         int x = 6;
         g.fill(x, 20, x + LW, height - 6, PANEL);
         g.fill(x + LW - 1, 20, x + LW, height - 6, EDGE);
-        // tabs
-        int tw = LW / 3;
+        // tabs, each as wide as its name plus an equal share of what is left (separated by a gap)
         Tab[] tabs = Tab.values();
+        int[][] spans = tabSpans();
         for (int i = 0; i < tabs.length; i++) {
-            int tx = x + i * tw;
+            int tx = spans[i][0], tw = spans[i][1];
             boolean on = tabs[i] == tab, over = mouseX >= tx && mouseX < tx + tw && mouseY >= 20 && mouseY < 34;
             g.fill(tx, 20, tx + tw, 34, on ? 0x60F2A33A : over ? ROW_HOVER : 0x20000000);
             if (on) {
                 g.fill(tx, 32, tx + tw, 34, ACCENT);
             }
-            Component label = Component.translatable("ship.spacebreaker.garage.tab." + tabs[i].name().toLowerCase(java.util.Locale.ROOT));
-            g.drawCenteredString(font, label, tx + tw / 2, 24, on ? 0xFFFFFFFF : DIM);
+            g.drawCenteredString(font, tabLabel(tabs[i]), tx + tw / 2, 24, on ? 0xFFFFFFFF : DIM);
         }
         if (tab == Tab.PAINT) {
             drawPaint(g, mouseX, mouseY);
@@ -310,6 +314,30 @@ public class GarageScreen extends Screen {
                 g.drawString(font, clip(r.label, LW - 12), x + 5, r.y + 3, r.on ? 0xFFFFFFFF : over ? 0xFFFFFFFF : INK, false);
             }
         }
+    }
+
+    private static Component tabLabel(Tab t) {
+        return Component.translatable("ship.spacebreaker.garage.tab." + t.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Where each tab sits: {x, width}, side by side with a 2-pixel gap, sized by their names. */
+    private int[][] tabSpans() {
+        Tab[] tabs = Tab.values();
+        int gap = 2, text = 0;
+        int[] w = new int[tabs.length];
+        for (int i = 0; i < tabs.length; i++) {
+            w[i] = font.width(tabLabel(tabs[i]));
+            text += w[i];
+        }
+        int spare = Math.max(0, LW - gap * (tabs.length - 1) - text);
+        int[][] out = new int[tabs.length][];
+        int x = 6;
+        for (int i = 0; i < tabs.length; i++) {
+            int tw = w[i] + spare / tabs.length + (i == tabs.length - 1 ? spare % tabs.length : 0);
+            out[i] = new int[]{x, tw};
+            x += tw + gap;
+        }
+        return out;
     }
 
     private FormattedCharSequence clip(Component c, int w) {
@@ -439,7 +467,8 @@ public class GarageScreen extends Screen {
         }
         // the bill, on hover
         int by = height - 38;
-        Component bill = Component.translatable("ship.spacebreaker.garage.bill", Fmt.unit(ShipCost.kfe(shown()), 0, "k" + Fmt.NBSP + "FE"));
+        int pieces = ShipCost.of(shown()).stream().mapToInt(ShipCost.Line::count).sum();
+        Component bill = Component.translatable("ship.spacebreaker.garage.bill", pieces);
         boolean over = mouseX >= x && mouseX < x + w && mouseY >= by - 1 && mouseY < by + 10;
         g.drawString(font, clip(bill, w), x, by, over ? 0xFFFFFFFF : DIM, false);
         billBox = new int[]{x, by - 1, w, 11};
@@ -487,11 +516,14 @@ public class GarageScreen extends Screen {
         }
         if (mx >= billBox[0] && my >= billBox[1] && mx < billBox[0] + billBox[2] && my < billBox[1] + billBox[3]) {
             List<Component> out = new ArrayList<>();
-            out.add(Component.translatable("ship.spacebreaker.bill", Fmt.unit(ShipCost.kfe(design), 0, "k" + Fmt.NBSP + "FE")).withStyle(ChatFormatting.GRAY));
-            for (var line : ShipCost.of(design)) {
+            CraftDesign d = shown();
+            out.add(Component.translatable("ship.spacebreaker.garage.bill_title").withStyle(ChatFormatting.GRAY));
+            for (var line : ShipCost.of(d)) {
                 var item = BuiltInRegistries.ITEM.get(line.item());
                 out.add(Component.literal("  " + line.count() + "× ").append(item.getDescription()).withStyle(ChatFormatting.WHITE));
             }
+            out.add(Component.translatable("ship.spacebreaker.garage.bill_energy", Fmt.unit(ShipCost.kfe(d), 0, "k" + Fmt.NBSP + "FE"))
+                    .withStyle(ChatFormatting.DARK_GRAY));
             g.renderComponentTooltip(font, out, mx, my);
         }
     }
@@ -507,7 +539,13 @@ public class GarageScreen extends Screen {
             return false;
         }
         if (my >= 20 && my < 34 && mx >= 6 && mx < 6 + LW) {
-            Tab t = Tab.values()[Mth.clamp((int) ((mx - 6) / (LW / 3)), 0, 2)];
+            int[][] spans = tabSpans();
+            Tab t = tab;
+            for (int i = 0; i < spans.length; i++) {
+                if (mx >= spans[i][0] && mx < spans[i][0] + spans[i][1]) {
+                    t = Tab.values()[i];
+                }
+            }
             if (t != tab) {
                 tab = t;
                 if (open != null && open.optional() && t == Tab.PAINT) {
@@ -570,7 +608,7 @@ public class GarageScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (mx >= previewX() && mx < previewX() + previewW()) {
-            zoom = Mth.clamp(zoom * (float) Math.pow(1.12, sy), 0.5F, 3F);
+            zoom = Mth.clamp(zoom * (float) Math.pow(1.12, sy), 0.5F, MAX_ZOOM);
             return true;
         }
         return super.mouseScrolled(mx, my, sx, sy);
@@ -603,7 +641,7 @@ public class GarageScreen extends Screen {
     public void camera(float yaw, float pitch, float zoom) {
         this.yaw = yaw;
         this.pitch = pitch;
-        this.zoom = zoom;
+        this.zoom = Math.min(zoom, MAX_ZOOM);
         this.spin = 0;
         this.idleTicks = -1_000_000;
     }

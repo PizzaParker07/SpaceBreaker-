@@ -37,6 +37,17 @@ public class ShipyardConsoleBlockEntity extends BlockEntity {
         return craft;
     }
 
+    /**
+     * The design the garage opens with: the garage's own, or on a console saved before the garage (only an older
+     * section design on it) that design converted to modules, or nothing.
+     */
+    public CraftDesign garageDesign() {
+        if (!craft.parts().isEmpty()) {
+            return craft;
+        }
+        return design.stack().isEmpty() ? CraftDesign.EMPTY : CraftDesign.from(design);
+    }
+
     public void setCraft(CraftDesign craft) {
         this.craft = craft;
         setChanged();

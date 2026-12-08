@@ -159,7 +159,9 @@ final class RocketryLang {
         l.add("ship.spacebreaker.garage.tab.civil", "Civil/Sci", "Sivil/Bilim");
         l.add("ship.spacebreaker.garage.tab.paint", "Paint", "Boya");
         l.add("ship.spacebreaker.garage.save", "Save", "Kaydet");
-        l.add("ship.spacebreaker.garage.bill", "Materials ≈ %s", "Malzeme ≈ %s");
+        l.add("ship.spacebreaker.garage.bill", "Cost: %s items", "Maliyet: %s parça malzeme");
+        l.add("ship.spacebreaker.garage.bill_title", "Materials taken from your inventory when built:", "İnşa edilince envanterden alınacak malzeme:");
+        l.add("ship.spacebreaker.garage.bill_energy", "Making these took about %s of energy", "Bunların üretimi yaklaşık %s enerji ister");
         l.add("ship.spacebreaker.garage.none", "— None", "— Yok");
         l.add("ship.spacebreaker.slot.nose", "Nose", "Burun");
         l.add("ship.spacebreaker.slot.body_1", "Body", "Gövde");

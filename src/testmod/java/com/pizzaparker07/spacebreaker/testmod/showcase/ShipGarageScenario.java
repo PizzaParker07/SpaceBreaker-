@@ -113,11 +113,43 @@ final class ShipGarageScenario implements ShowcaseScenario {
         s.add(garage("garage_6_paint_stripes", HYBRID.withPaint(new ShipPaint(7, 0, 12, 2, 3, 0)), "PAINT", null, null, -55, 20, 1));
         s.add(garage("garage_7_emblem_close", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null, -90, 4, 2.4F));
         s.add(garage("garage_8_emblem_hybrid", HYBRID.withPaint(new ShipPaint(7, 0, 12, 2, 3, 0)), "PAINT", null, null, -75, 10, 1.3F));
+        // proof that a garage design builds: the fighter put in a shipyard berth by the real build step
+        s.add(built("garage_build_berth", 12, 6, 17));
+        s.add(built("garage_build_berth_close", 3, 3, 9));
         for (int k = 0; k < 8; k++) {
             s.add(garage(String.format(Locale.ROOT, "garage_spin_%02d", k), FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), "PAINT", null, null,
                     -28 + k * 45, 18, 1.1F));
         }
         return s;
+    }
+
+    /** A station with a shipyard, far from the parked crafts; the berth runs east from the core's mouth. */
+    private static final net.minecraft.core.BlockPos YARD = new net.minecraft.core.BlockPos(400, 150, 0);
+
+    /**
+     * The fighter built at the yard's console by {@link com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild}
+     * (creative: no bill), seen from {@code dx, dy, dz} off the berth's middle.
+     */
+    private static ShowcaseDriver.Shot built(String name, double dx, double dy, double dz) {
+        net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST;
+        net.minecraft.core.BlockPos mouth = YARD.relative(east, 3).above(2);
+        Vec3 berth = Vec3.atCenterOf(mouth).add(8, -1, 0);   // the craft docks nose-first at the port in the mouth
+        Vec3 eye = berth.add(dx, dy, dz);
+        Vec3 d = berth.subtract(eye).normalize();
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) Math.toDegrees(Math.asin(-d.y));
+        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 300, p -> {
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(Vec3.atCenterOf(YARD), Vec3.atCenterOf(YARD)).inflate(80))) {
+                old.discard();
+            }
+            com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, YARD, east, "PizzaParker07");
+            com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "PizzaParker07");
+            net.minecraft.core.BlockPos console = mouth.relative(east).below().relative(east.getClockWise(), -2);
+            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var result = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(p, console, FIGHTER);
+            ShowcaseDriver.log("garage build: " + result);
+        }, () -> net.minecraft.client.Minecraft.getInstance().setScreen(null));
     }
 
     private static final CraftDesign FIGHTER = new CraftDesign(List.of("nose_fighter", "body_fighter", "engine_twin_box", "wings_delta", "rcs_quads",
