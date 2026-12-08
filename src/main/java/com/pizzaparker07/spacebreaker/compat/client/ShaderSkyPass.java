@@ -86,33 +86,60 @@ public final class ShaderSkyPass {
     /**
      * Set by features that turn the sky of a world that normally keeps the pack's sky (the Overworld) into space for a
      * while, such as rocketry's seamless ascent and descent: while it answers true, the pack's sky and clouds are
-     * replaced there too, so the view climbs into the same space sky the orbit shows. It answers how much (0 = the
-     * pack's own sky, 1 = all ours): in between ours is laid over the pack's at that strength, so the hand-over is a
-     * fade and never a cut. Called once a frame.
+     * replaced there too, so the view climbs into the same space sky the orbit shows. Called once a frame.
      */
-    public static volatile java.util.function.DoubleSupplier spaceView = () -> 0;
+    public static volatile java.util.function.BooleanSupplier spaceView = () -> false;
 
-    private static float spaceViewAmount() {
+    /**
+     * The gradual form of {@link #spaceView}: how far (0..1) the pack's sky has given way to ours. Between 0 and 1 the
+     * pack draws its own sky and clouds as usual and ours is laid over them with that opacity, so a climb fades from the
+     * pack's day sky into space instead of switching in one frame; at 1 (or while {@link #spaceView} answers true) ours
+     * replaces the pack's sky outright, clouds included. Called once a frame.
+     */
+    public static volatile java.util.function.DoubleSupplier spaceViewBlend = () -> 0.0;
+
+    private static boolean spaceViewNow() {
+        return spaceViewAmount() >= 1.0;
+    }
+
+    /** How much of our sky to show over the pack's in a vanilla-sky world, 0..1 (1 = replace it). */
+    static double spaceViewAmount() {
         try {
-            return (float) net.minecraft.util.Mth.clamp(spaceView.getAsDouble(), 0, 1);
+            if (spaceView.getAsBoolean()) {
+                return 1.0;
+            }
+            double v = spaceViewBlend.getAsDouble();
+            return Double.isNaN(v) ? 0.0 : Math.max(0.0, Math.min(1.0, v));
         } catch (RuntimeException e) {
-            return 0F;
+            return 0.0;
         }
     }
 
-    private static boolean spaceViewNow() {
-        return spaceViewAmount() > 0.002F;
+    /**
+     * Whether our sky goes over the pack's this frame, fully or partly (see {@link #spaceViewBlend}). Things that only
+     * make sense once the pack's sky is gone (skipping the pack's sky draw, hiding its clouds) use {@link #active()}.
+     */
+    public static boolean drawing() {
+        if (active()) {
+            return true;
+        }
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && skyModeAllows() && spaceViewAmount() > 0.0 && ShaderState.shaderPackInUse();
     }
 
-    /** Whether the pack's sky must be replaced in the current world right now. */
-    public static boolean active() {
+    private static boolean skyModeAllows() {
         CompatConfig.SkyMode mode = CompatConfig.skyMode();
         if (mode == CompatConfig.SkyMode.OFF) {
             return false;
         }
-        if (mode == CompatConfig.SkyMode.AUTO && Compat.lodModInstalled()
-                && (Compat.isInstalled("voxy") || composite == null || !LodDepth.available())) {
-            return false; // LOD terrain we cannot see in a depth buffer would be painted over
+        return !(mode == CompatConfig.SkyMode.AUTO && Compat.lodModInstalled()
+                && (Compat.isInstalled("voxy") || composite == null || !LodDepth.available()));
+    }
+
+    /** Whether the pack's sky must be replaced in the current world right now. */
+    public static boolean active() {
+        if (!skyModeAllows()) {
+            return false; // off, or LOD terrain we cannot see in a depth buffer would be painted over
         }
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && (SpaceSky.kind(level).ownSky() || spaceViewNow()) && ShaderState.shaderPackInUse();
@@ -126,7 +153,7 @@ public final class ShaderSkyPass {
     public static void afterLevel(Matrix4f modelView, Matrix4f projection, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || !active()) {
+        if (level == null || !drawing()) {
             return;
         }
         Camera camera = mc.gameRenderer.getMainCamera();
@@ -194,23 +221,23 @@ public final class ShaderSkyPass {
         RenderSystem.depthMask(false);
         RenderSystem.disableDepthTest();
 
-        // 2) copy it onto the finished frame where nothing was drawn (depth still 1.0)
+        // 2) copy it onto the finished frame where nothing was drawn (depth still 1.0); partly, over the pack's own sky,
+        // while a vanilla-sky world is only fading into space
+        float opacity = SpaceSky.kind(level).ownSky() ? 1F : (float) spaceViewAmount();
         main.bindWrite(true);
         RenderSystem.setProjectionMatrix(new Matrix4f(), VertexSorting.ORTHOGRAPHIC_Z);
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(false);
-        RenderSystem.disableBlend();
-        RenderSystem.disableCull();
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        GL11.glDepthRange(1.0, 1.0);
-        // a world that turns into space for a while: ours over the pack's at the strength of the hand-over
-        float amount = SpaceSky.kind(level).ownSky() ? 1F : spaceViewAmount();
-        if (amount < 0.999F) {
+        if (opacity < 1F) {
             RenderSystem.enableBlend();
-            org.lwjgl.opengl.GL14.glBlendColor(0F, 0F, 0F, amount);
-            RenderSystem.blendFunc(org.lwjgl.opengl.GL14.GL_CONSTANT_ALPHA, org.lwjgl.opengl.GL14.GL_ONE_MINUS_CONSTANT_ALPHA);
+            RenderSystem.defaultBlendFunc();
+        } else {
+            RenderSystem.disableBlend();
         }
+        RenderSystem.disableCull();
+        RenderSystem.setShaderColor(1F, 1F, 1F, opacity);
+        GL11.glDepthRange(1.0, 1.0);
         int lod = LodDepth.texture();
         if (lod > 0 && composite != null) {
             // Distant Horizons: LOD terrain is only in DH's depth buffer, so the shader keeps it
@@ -234,13 +261,10 @@ public final class ShaderSkyPass {
             b.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
             BufferUploader.drawWithShader(b.buildOrThrow());
         }
-        if (amount < 0.999F) {
-            org.lwjgl.opengl.GL14.glBlendColor(0F, 0F, 0F, 0F);
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableBlend();
-        }
-        // (behind glass only once ours is the whole sky)
-        int opaqueDepth = glass == null || !blocksDepthCaptured || amount < 0.999F ? 0 : ShaderState.opaqueDepthTexture();
+        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        RenderSystem.disableBlend();
+        // behind glass only once ours has replaced the pack's sky (while fading, glass keeps showing the pack's)
+        int opaqueDepth = glass == null || !blocksDepthCaptured || opacity < 1F ? 0 : ShaderState.opaqueDepthTexture();
         blocksDepthCaptured = false;
         if (opaqueDepth > 0) {
             // 3) behind translucent surfaces: where only glass/water covers the sky (Glass and water write depth;
@@ -312,6 +336,6 @@ public final class ShaderSkyPass {
     public static boolean hidePackClouds(DimensionSpecialEffects effects) {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && level.effects() == effects && CompatConfig.hidePackClouds()
-                && (SpaceSky.kind(level) != SpaceWorlds.Kind.VANILLA || spaceViewAmount() > 0.5F) && ShaderState.shaderPackInUse();
+                && (SpaceSky.kind(level) != SpaceWorlds.Kind.VANILLA || spaceViewNow()) && ShaderState.shaderPackInUse();
     }
 }
