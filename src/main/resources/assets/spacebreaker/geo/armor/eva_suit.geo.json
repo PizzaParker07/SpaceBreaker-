@@ -6,11 +6,11 @@
     "identifier": "geometry.eva_suit",
     "texture_width": 512,
     "texture_height": 256,
-    "visible_bounds_width": 3,
-    "visible_bounds_height": 3,
+    "visible_bounds_width": 4,
+    "visible_bounds_height": 4,
     "visible_bounds_offset": [
      0,
-     1.5,
+     2.0,
      0
     ]
    },
