@@ -259,6 +259,7 @@ public final class DhCompat {
         try {
             if (hide) {
                 DhRenderGate.install();
+                DhDeferredRenderGate.install(); // translucent LODs (water) come in a pass of their own under packs
             }
             DhRenderGate.closed = hide;
             hiding = hide;
