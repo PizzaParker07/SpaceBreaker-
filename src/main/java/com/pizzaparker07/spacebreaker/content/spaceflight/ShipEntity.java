@@ -405,19 +405,32 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (warnCooldown > 0) {
             warnCooldown--;
         }
-        Player p = pilot();
-        if (p != null) {
-            setYRot(p.getYRot());
-            setXRot(p.getXRot());
-        }
         if (!(level() instanceof ServerLevel server)) {
             return;
+        }
+        // the hull turns with the pilot's view (the clients get it from the server), except while held at a berth
+        Player p = pilot();
+        if (p != null && !(mode() != SCENE && docked())) {
+            setYRot(p.getYRot());
+            setXRot(p.getXRot());
         }
         int should = modeFor(server);
         if (should != mode()) {
             setMode(should);
             rel = null;
             lastTime = Double.NaN;
+        }
+        if (mode() != SCENE && docked()) {
+            if (input().lengthSqr() == 0) {
+                // held by the berth's clamps
+                setDeltaMovement(Vec3.ZERO);
+                entityData.set(BURNING, false);
+                sendState(server);
+                return;
+            }
+            // the pilot fires the thrusters: the clamps let go
+            com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.undock(this);
+            warn(Component.translatable("message.spacebreaker.ship.undocked"));
         }
         boolean burn;
         switch (mode()) {
@@ -609,6 +622,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         setDeltaMovement(v.x, Math.min(v.y, 0), v.z);
         setPos(getX(), level.getMaxBuildHeight() + TAKEOFF_HEIGHT, getZ());
         warn(why);
+    }
+
+    /** Held at a shipyard or station berth (rocketry's Berths). */
+    public boolean docked() {
+        return com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(this);
     }
 
     private boolean tickPocket(ServerLevel level) {

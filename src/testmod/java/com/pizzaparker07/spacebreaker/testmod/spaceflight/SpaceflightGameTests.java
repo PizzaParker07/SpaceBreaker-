@@ -82,4 +82,31 @@ public final class SpaceflightGameTests {
             ship.discard();
         });
     }
+
+    /** A craft held at a berth stays put (no fall, no turning) without input and lets go when the pilot fires. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void dockedCraftHoldsUntilThrust(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(1.5, 20, 1.5));
+        var berth = new com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.Berth(
+                new net.minecraft.world.phys.AABB(ship.blockPosition()).inflate(4), ship.blockPosition().north(3),
+                net.minecraft.core.Direction.SOUTH, java.util.UUID.randomUUID());
+        com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.dock(ship, berth);
+        var pilot = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        pilot.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(pilot.startRiding(ship, true), "pilot not seated");
+        double y0 = ship.getY();
+        float yaw0 = ship.getYRot();
+        pilot.setYRot(yaw0 + 90);
+        helper.runAtTickTime(20, () -> {
+            helper.assertTrue(ship.docked(), "let go without input");
+            helper.assertTrue(Math.abs(ship.getY() - y0) < 1e-6, "fell while docked");
+            helper.assertTrue(Math.abs(ship.getYRot() - yaw0) < 1e-3, "turned while docked");
+            pilot.zza = 1;
+        });
+        helper.runAtTickTime(30, () -> {
+            helper.assertTrue(!ship.docked(), "still docked after firing");
+            ship.discard();
+            helper.succeed();
+        });
+    }
 }
