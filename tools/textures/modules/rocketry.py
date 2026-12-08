@@ -1698,7 +1698,7 @@ def service_tower():
     return cv
 
 
-def service_tower_top():
+def service_tower_paint():
     """Painted steel plate (mounting plates of the arm and umbilical)."""
     cv = block_noise(207, TOWER, 2, 4, grain=0.15)
     for i in range(16):
@@ -3291,7 +3291,7 @@ def export_facility(save):
     save(flame_trench_top(), 'block', 'flame_trench_top', (140, 230, 0, None))
     save(flame_trench_side(), 'block', 'flame_trench_side', (140, 230, 0, None))
     save(service_tower(), 'block', 'service_tower', (90, 30, 0, None), wrap=False)
-    save(service_tower_top(), 'block', 'service_tower_top', (90, 30, 0, None))
+    save(service_tower_paint(), 'block', 'service_tower_paint', (90, 30, 0, None))
     save(tower_steel(), 'block', 'tower_steel', (140, 230, 0, None))
     save(crew_arm_panel(), 'block', 'crew_arm_panel', (150, 30, 0, None))
     save(tower_beam(), 'block', 'tower_beam', (120, 230, 0, None))
