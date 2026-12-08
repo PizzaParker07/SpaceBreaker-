@@ -27,8 +27,11 @@ import java.util.List;
 final class EarthNight {
     /** Grid the land is sampled on for towns (longitude x latitude cells). */
     private static final int LON = 256, LAT = 128;
-    /** Grid of the sunset band. */
-    private static final int BAND_LON = 240, BAND_LAT = 120;
+    /** Points spread evenly over the ball for the sunset band, and the angle between neighbours (radians). */
+    private static final int BAND_POINTS = 40000;
+    private static final float BAND_SPACING = (float) Math.sqrt(4 * Math.PI / BAND_POINTS);
+    @Nullable
+    private static float[] band;
     private static final int TOWN_RGB = 0xFFC870, SUNSET_RGB = 0xFF7A2E;
 
     @Nullable
@@ -36,6 +39,22 @@ final class EarthNight {
     private static int tries;
 
     private EarthNight() {
+    }
+
+    /** A Fibonacci sphere: {@link #BAND_POINTS} unit directions spread evenly over the ball (x, y, z packed). */
+    private static float[] band() {
+        if (band == null) {
+            float[] out = new float[BAND_POINTS * 3];
+            double golden = Math.PI * (3 - Math.sqrt(5));
+            for (int i = 0; i < BAND_POINTS; i++) {
+                double y = 1 - (i + 0.5) * 2.0 / BAND_POINTS, r = Math.sqrt(1 - y * y), a = i * golden;
+                out[i * 3] = (float) (Math.cos(a) * r);
+                out[i * 3 + 1] = (float) y;
+                out[i * 3 + 2] = (float) (Math.sin(a) * r);
+            }
+            band = out;
+        }
+        return band;
     }
 
     /** Body-space direction (pole +Y, longitude 0 +Z, 90 E +X) of a longitude and latitude. */
@@ -129,27 +148,28 @@ final class EarthNight {
         int quads = 0;
         Vector3f n = new Vector3f(), p = new Vector3f(), right = new Vector3f(), up = new Vector3f();
 
-        // the sunset band: tiles of the ball's surface right on the line between day and night
-        float dLon = Mth.TWO_PI / BAND_LON, dLat = Mth.PI / BAND_LAT;
-        for (int i = 0; i < BAND_LON; i++) {
-            for (int j = 1; j < BAND_LAT - 1; j++) {
-                double lon = (i + 0.5) * dLon - Math.PI, lat = ((j + 0.5) / BAND_LAT - 0.5) * Math.PI;
-                rot.transform(dir(lon, lat), n);
-                // centred on the renderer's own twilight step (sun just under the horizon)
-                float day = n.dot(s) + 0.015F;
-                if (Math.abs(day) > 0.07F) {
-                    continue;
-                }
-                p.set(n).mul(radius * 1.003F).add(center);
-                if (n.dot(p) >= 0) {
-                    continue; // turned away from the camera
-                }
-                float a = (1F - Math.abs(day) / 0.07F) * 0.2F * alpha;
-                Vector3f e = rot.transform(dir(lon + dLon / 2, lat), new Vector3f()).mul(radius * 1.003F).add(center).sub(p);
-                Vector3f nn = rot.transform(dir(lon, lat + dLat / 2), new Vector3f()).mul(radius * 1.003F).add(center).sub(p);
-                quad(bb, modelView, p, e, nn, SUNSET_RGB, a);
-                quads++;
+        // the sunset band: small squares lying on the ball, spread evenly over it (no grid lines to fan out toward the
+        // poles), lit only right on the line between day and night
+        Vector3f sBody = new Matrix3f(rot).transpose().transform(new Vector3f(s));
+        float[] pts = band();
+        float half = radius * 1.003F * BAND_SPACING * 1.2F; // wide and faint, so many overlap into a smooth glow
+        Vector3f bn = new Vector3f(), t1 = new Vector3f(), t2 = new Vector3f();
+        for (int i = 0; i < pts.length; i += 3) {
+            // centred on the renderer's own twilight step (sun just under the horizon)
+            float day = pts[i] * sBody.x + pts[i + 1] * sBody.y + pts[i + 2] * sBody.z + 0.015F;
+            if (Math.abs(day) > 0.07F) {
+                continue;
             }
+            rot.transform(bn.set(pts[i], pts[i + 1], pts[i + 2]), n);
+            p.set(n).mul(radius * 1.003F).add(center);
+            if (n.dot(p) >= 0) {
+                continue; // turned away from the camera
+            }
+            t1.set(n).cross(Math.abs(n.y) < 0.9F ? 0 : 1, Math.abs(n.y) < 0.9F ? 1 : 0, 0).normalize(half);
+            t2.set(n).cross(t1).normalize(half);
+            float a = (1F - Math.abs(day) / 0.07F) * 0.045F * alpha;
+            quad(bb, modelView, p, t1, t2, SUNSET_RGB, a);
+            quads++;
         }
 
         // town lights on the night side

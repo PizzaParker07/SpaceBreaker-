@@ -24,7 +24,7 @@ final class BodyLook {
     private static final Map<ResourceLocation, java.util.Optional<BlockyBodyRenderer.Ring>> RINGS = new ConcurrentHashMap<>();
 
     /** Brightness of the Earth's night side from close above (its colours, very dark). */
-    static final float EARTH_NIGHT = 0.2F;
+    static final float EARTH_NIGHT = 0.28F;
 
     private BodyLook() {
     }
