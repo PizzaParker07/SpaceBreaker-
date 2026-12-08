@@ -94,8 +94,17 @@ public class MachineBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        if (animatedModel == null) {
+            animatedModel = com.pizzaparker07.spacebreaker.content.machines.MachinesModule.ANIMATED_MODELS
+                    .contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(this).getPath());
+        }
+        // GeckoLib machines are drawn by their block entity renderer only (the block model stays for the item and
+        // the breaking particles)
+        return animatedModel ? RenderShape.ENTITYBLOCK_ANIMATED : RenderShape.MODEL;
     }
+
+    @Nullable
+    private Boolean animatedModel;
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {

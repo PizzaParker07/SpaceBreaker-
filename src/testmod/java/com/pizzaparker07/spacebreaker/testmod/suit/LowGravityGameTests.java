@@ -131,4 +131,15 @@ public final class LowGravityGameTests {
         helper.assertTrue(mars > 0.15 && mars < 0.19, "Mars's thin air gives about a sixth of the lift (" + mars + ")");
         helper.succeed();
     }
+
+    @GameTest(template = EMPTY)
+    public static void flightScenesAreOpenSpace(GameTestHelper helper) {
+        var scene = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Spacebreaker.id("space_earth_moon"));
+        var moon = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Spacebreaker.id("moon"));
+        helper.assertTrue(com.pizzaparker07.spacebreaker.core.env.Environment.isFlightScene(scene), "space_* dimensions are flight scenes");
+        helper.assertFalse(com.pizzaparker07.spacebreaker.core.env.Environment.isFlightScene(moon), "a body's surface is not");
+        helper.assertFalse(com.pizzaparker07.spacebreaker.core.env.Environment.isFlightScene(net.minecraft.world.level.Level.OVERWORLD), "nor the overworld");
+        helper.assertFalse(com.pizzaparker07.spacebreaker.core.env.Environment.inSpace(helper.getLevel()), "the test world has air and gravity");
+        helper.succeed();
+    }
 }

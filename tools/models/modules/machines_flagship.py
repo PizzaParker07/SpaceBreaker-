@@ -2,8 +2,8 @@
 model). Space-agency hardware: a white, gold-foiled instrument head with a big screen bezel over two glass
 electrolysis cells and the circulation pump, black heat tiles and hazard stripes on the plinth, white flanks
 (the renderer paints "SB-01" and the outlet marks on them), the H2 and O2 take-offs on the side the gas leaves (H2 on the viewer's left, O2 on the right), foam
-lagged lines on the lid. The screen content, the water and bubbles in the cells, the impeller and the light chase
-are drawn by the block entity renderer (client/machines/ElectrolyzerRenderer), which reads the geometry below.
+lagged lines on the lid. In the world the block is drawn as its GeckoLib model (modules/geo_electrolyzer.py, same
+geometry, animated); this JSON model is the item's and gives the breaking particles.
 
 Model space: front = north (z = 0), viewer's left = +x (east)."""
 from sbmodels.common import *  # noqa: F401,F403

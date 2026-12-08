@@ -125,6 +125,23 @@ final class MissionsPanel implements TabletPanel, ClientAdvancements.Listener {
         return -1;
     }
 
+    /** The next goal's title and icon for the home screen widget; null when the road is done or unknown. */
+    @Nullable DisplayInfo nextDisplay() {
+        if (listening == null) {
+            listen();
+        }
+        int n = next();
+        return n < 0 || progress.isEmpty() ? null : display(ROAD.get(n));
+    }
+
+    int doneCount() {
+        return countDone();
+    }
+
+    int roadSize() {
+        return ROAD.size();
+    }
+
     /** Whether there is a goal to show (the tab's amber dot). */
     boolean hasNext() {
         if (listening == null) {

@@ -189,6 +189,23 @@ final class ResearchScenario implements ShowcaseScenario {
         };
     }
 
+    private static Runnable tabletHome(long frozenMs) {
+        return () -> {
+            Minecraft.getInstance().getToasts().clear();
+            TabletScreen.freezePowerOn(frozenMs);
+            TabletScreen.openHome();
+        };
+    }
+
+    private static Runnable tabletMap(float zoom) {
+        return () -> {
+            Minecraft.getInstance().getToasts().clear();
+            TabletScreen.freezePowerOn(-1);
+            TabletScreen.mapZoom = zoom;
+            TabletScreen.open(TabletScreen.Tab.MAP);
+        };
+    }
+
     private static Runnable tabletChapter(String chapter) {
         return () -> {
             Minecraft.getInstance().getToasts().clear();
@@ -297,10 +314,13 @@ final class ResearchScenario implements ShowcaseScenario {
         s.add(new Shot("32_tablet_tech", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, ResearchScenario::learnSome, tablet(TabletScreen.Tab.TECH, -1)));
         s.add(new Shot("33_tablet_missions", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tablet(TabletScreen.Tab.MISSIONS, -1)));
         s.add(new Shot("34_tablet_planets", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tabletWorld("mars")));
-        s.add(new Shot("35_tablet_boot_1", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 120)));
-        s.add(new Shot("36_tablet_boot_2", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 330)));
-        s.add(new Shot("37_tablet_boot_3", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 470)));
-        s.add(new Shot("38_tablet_boot_4", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tablet(TabletScreen.Tab.GUIDE, 640)));
+        s.add(new Shot("35_tablet_boot_1", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tabletHome(120)));
+        s.add(new Shot("36_tablet_boot_2", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tabletHome(420)));
+        s.add(new Shot("37_tablet_boot_3", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tabletHome(700)));
+        s.add(new Shot("38_tablet_boot_4", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 30, null, tabletHome(1100)));
+        s.add(new Shot("40_tablet_home", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, ResearchScenario::learnSome, tabletHome(-1)));
+        s.add(new Shot("41_tablet_map", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tabletMap(1F)));
+        s.add(new Shot("42_tablet_map_zoom", 6000, 0.5, g + 1.9, 4.2, 180F, 22F, false, fp, 40, null, tabletMap(2.2F)));
         s.add(new Shot("39_tablet_in_hand", 6000, 0.5, g + 1.62, 4.5, 180F, 20F, false, fp, 40, ResearchScenario::holdTablet, null));
         s.add(new Shot("17_creative_tab", 6000, 0.5, g + 1.62, 4.5, 180F, 30F, false, fp, 30, ResearchScenario::hands, ResearchScenario::researchTab));
         // Turkish field guide (docs/screenshots/guide): contents, a machine with its recipe, first flight, the Moon, the launch pad.
