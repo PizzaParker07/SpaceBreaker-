@@ -2215,6 +2215,32 @@ def rocket_plume_nuclear():
     return cv
 
 
+def pad_mount():
+    """Painted steel of the launch mount: light grey with a lit edge, a shaded edge and a weld line."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            v = 4 if y < 2 or x < 2 else (1 if y > 13 or x > 13 else 3)
+            cv[x, y] = TOWER[v]
+    for x in range(2, 14):
+        cv[x, 8] = TOWER[2]
+    return cv
+
+
+def pad_marking():
+    """Pad paint, as horizontal strips: rows 0-7 hazard stripes (yellow and black), rows 8-9 a plain yellow line."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            if y < 8:
+                cv[x, y] = HAZARD[3] if ((x + y) // 4) % 2 == 0 else CARBON[1]
+            elif y < 10:
+                cv[x, y] = HAZARD[3] if y == 8 else HAZARD[2]
+            else:
+                cv[x, y] = HAZARD[2]
+    return cv
+
+
 def rocket_steam(i):
     """A billow of launch steam (32x32, tinted in game): a cauliflower of round lumps, each lit from the top-left
     (bright sunlit crowns, soft grey undersides), with feathered translucent edges; three variants."""
@@ -2477,18 +2503,68 @@ def limit_colours(cv, n=6):
 HULL = ramp('#8c9096', '#b4b8bd', '#cfd2d6', '#e1e3e6', '#eef0f2', '#f8f9fa')
 
 
-def station_hull():
-    """White insulated hull panel with a seam frame and four rivets."""
-    cv = block_noise(301, HULL, 3, 5, passes=1, grain=0.2)
+def station_hull(seed=301):
+    """White insulated hull: four sub-panels with hairline seams (a dark line, a lit edge), rivets where the seams
+    meet the frame, one sub-panel a shade off (real panels never quite match)."""
+    cv = block_noise(seed, HULL, 3, 5, passes=1, grain=0.15)
+    rng = random.Random(seed)
+    odd = rng.randrange(4)
+    for y in range(16):
+        for x in range(16):
+            q = (x >= 8) + 2 * (y >= 8)
+            if q == odd and HULL.index(tuple(cv[x, y][:3])) > 2:
+                cv[x, y] = HULL[HULL.index(tuple(cv[x, y][:3])) - 1]
     for i in range(16):
         cv[i, 0] = HULL[5]
         cv[0, i] = HULL[5]
         cv[i, 15] = HULL[1]
         cv[15, i] = HULL[1]
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        cv[i, 8] = HULL[2]
+        cv[8, i] = HULL[2]
+        cv[i, 9] = HULL[5]
+        cv[9, i] = HULL[5]
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13), (8, 2), (8, 13), (2, 8), (13, 8)):
         cv[x, y] = HULL[0]
-    for x in range(5, 11):
-        cv[x, 8] = HULL[2]                                  # panel seam across the middle
+    return cv
+
+
+def station_hull_rail():
+    """Hull panel with a yellow EVA handrail across it on two stand-offs."""
+    cv = station_hull(302)
+    for x in range(2, 14):
+        cv[x, 5] = HAZARD[4]
+        cv[x, 6] = HAZARD[2]
+        cv[x, 7] = HULL[1]                                  # its shadow on the panel
+    for x in (3, 12):
+        cv[x, 8] = HAZARD[2]
+        cv[x, 9] = HULL[0]
+    return cv
+
+
+def station_hull_foil():
+    """Hull panel under a gold multi-layer insulation blanket, taped at the edges, crinkled."""
+    cv = station_hull(303)
+    rng = random.Random(304)
+    G = P.GOLD_FOIL
+    for y in range(2, 14):
+        for x in range(2, 14):
+            if x in (2, 13) or y in (2, 13):
+                cv[x, y] = HULL[4]                          # white tape round the blanket
+            else:
+                v = 2 + (1 if (x + y) % 5 == 0 else 0) + (1 if x < 6 else 0) - (1 if rng.random() < 0.18 else 0)
+                cv[x, y] = G[max(0, min(len(G) - 1, v))]
+    return cv
+
+
+def station_hull_vent():
+    """Hull panel with a small vent grille and a red caution label."""
+    cv = station_hull(305)
+    for y in range(3, 8):
+        for x in range(3, 8):
+            cv[x, y] = HULL[0] if y % 2 else HULL[2]
+    for x in range(10, 14):
+        cv[x, 4] = RED[3]
+        cv[x, 5] = RED[2]
     return cv
 
 
@@ -3058,6 +3134,9 @@ def export_facility(save):
     blk = (100, 30, 0, None)
     save(limit_colours(launch_pad_top()), 'block', 'launch_pad_top', blk)
     save(limit_colours(station_hull()), 'block', 'station_hull', (180, 30, 0, None))
+    save(limit_colours(station_hull_rail(), 8), 'block', 'station_hull_rail', (180, 30, 0, None))
+    save(limit_colours(station_hull_foil(), 8), 'block', 'station_hull_foil', (180, 30, 0, None))
+    save(limit_colours(station_hull_vent(), 8), 'block', 'station_hull_vent', (180, 30, 0, None))
     save(station_window(), 'block', 'station_window', (200, 20, 0, None))
     # split for the composite model: opaque frame (cutout layer) and tinted pane (translucent layer)
     save(window_part(station_window(), True), 'block', 'station_window_frame', (200, 20, 0, None))
@@ -3156,6 +3235,8 @@ def export_facility(save):
     save(moon_map(), 'environment', 'orbit_moon')
     save(disc(earth_map, 2048, 1024, limb=(110, 170, 240, 120)), 'environment', 'orbit_earth_disc')
     save(disc(moon_map, 512, 256), 'environment', 'orbit_moon_disc')
+    save(pad_mount(), 'entity', 'pad_mount')
+    save(pad_marking(), 'entity', 'pad_marking')
     save(rocket_plume(), 'entity', 'rocket_plume')
     save(rocket_plume_nuclear(), 'entity', 'rocket_plume_nuclear')
     save(rocket_smoke_column(), 'entity', 'rocket_smoke_column')
