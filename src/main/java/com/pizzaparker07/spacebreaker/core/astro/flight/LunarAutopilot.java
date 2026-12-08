@@ -133,7 +133,7 @@ public final class LunarAutopilot {
                     phase = Phase.COAST_OUT;
                     return new Command(null, 10, phase);
                 }
-                return new Command(dv.normalize(), dv.length() > 20 ? 10 : 1, phase);
+                return new Command(dv.normalize(), dv.length() > FINE_DV ? 10 : 1, phase);
             }
             case COAST_OUT -> {
                 if (p.length() < 0.9 * soi) {
@@ -179,7 +179,8 @@ public final class LunarAutopilot {
                     orbitSince = t;
                     return new Command(null, 10, phase);
                 }
-                return new Command(dv.normalize(), 10, phase);
+                // the last tens of m/s at real time, so a late reading cannot overshoot by much
+                return new Command(dv.normalize(), dv.length() > FINE_DV ? 10 : 1, phase);
             }
             case LOW_ORBIT -> {
                 if (t - orbitSince >= orbitSeconds) {
@@ -200,6 +201,9 @@ public final class LunarAutopilot {
             }
         }
     }
+
+    /** Remaining Δv below which a burn finishes at ×1, m/s. */
+    public static final double FINE_DV = 40;
 
     /** Coast after the departure burn before the mid-course correction, s (well clear of the 180° transfer). */
     public static final double DRIFT_SECONDS = 4 * 3600;
