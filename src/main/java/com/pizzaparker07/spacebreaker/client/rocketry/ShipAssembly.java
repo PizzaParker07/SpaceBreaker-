@@ -1,13 +1,13 @@
 package com.pizzaparker07.spacebreaker.client.rocketry;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.pizzaparker07.spacebreaker.content.audio.SbSounds;
 import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler;
 import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 
@@ -67,7 +67,7 @@ public final class ShipAssembly {
         var level = Minecraft.getInstance().level;
         if (t > ShipModuleRenderer.assemblyTime(layout) + 0.2F) {
             BUILDS.remove(ship.getId());
-            level.playLocalSound(ship.getX(), ship.getY(), ship.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.NEUTRAL, 0.8F, 1.2F, false);
+            level.playLocalSound(ship.getX(), ship.getY(), ship.getZ(), SbSounds.SHIPYARD_ASSEMBLED.get(), SoundSource.NEUTRAL, 0.9F, 1.0F, false);
             return false;
         }
         int seated = ShipModuleRenderer.renderAssembling(layout, null, t, pose, buffers, light, partialTick);
@@ -76,7 +76,7 @@ public final class ShipAssembly {
             // where the part sits in the world: along the craft's heading from its middle
             double yaw = Math.toRadians(ship.getYRot());
             double x = ship.getX() - Math.sin(yaw) * p.z(), z = ship.getZ() + Math.cos(yaw) * p.z();
-            level.playLocalSound(x, ship.getY() + p.axisY(), z, SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.NEUTRAL, 1.0F, 0.7F + 0.05F * seated, false);
+            level.playLocalSound(x, ship.getY() + p.axisY(), z, SbSounds.SHIPYARD_PART_SEAT.get(), SoundSource.NEUTRAL, 1.0F, 0.95F + 0.02F * Math.min(seated, 8), false);
             b.seated = seated;
         }
         return true;
