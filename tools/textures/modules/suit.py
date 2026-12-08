@@ -458,7 +458,7 @@ def eva_torso() -> Canvas:
     # SB mission patch (10x7 texels on a 4x3 patch): dark blue field and border, white letters, gold edge below
     SB = ["### ##.", "#.. #.#", "### ##.", "..# #.#", "### ##."]
     # each arm has its own sheet area; only its outer face is painted (the inner one stays clear, armour is not culled)
-    for name, face_du, mirror in (('patch', 0, True), ('patch_l', 10, False)):
+    for name, face_du, mirror in (('patch', 0, False), ('patch_l', 10, False)):
         pu, pv = TORSO[name][0] + face_du, TORSO[name][1] + 10
         for y in range(7):
             for x in range(10):
