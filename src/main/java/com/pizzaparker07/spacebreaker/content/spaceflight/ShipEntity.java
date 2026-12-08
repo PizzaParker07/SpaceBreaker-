@@ -761,7 +761,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             altitude = p.length() - SpaceScene.SCALE.centralRadius();
         } else {
             speed = getDeltaMovement().length() * 20;
-            altitude = getY() - level.getMinBuildHeight();
+            // height above the ground under the craft
+            altitude = getY() - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, getBlockX(), getBlockZ());
             body = Bodies.forLevel(level).flatMap(c -> Bodies.registry(level.registryAccess()).flatMap(r -> r.getResourceKey(c)))
                     .map(k -> k.location().toString()).orElse("");
         }

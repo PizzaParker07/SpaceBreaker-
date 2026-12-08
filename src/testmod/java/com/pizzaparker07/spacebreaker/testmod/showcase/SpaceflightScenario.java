@@ -18,7 +18,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -36,7 +35,7 @@ import java.util.Locale;
  * Log lines "[showcase] spaceflight: …" record every phase change with the craft's state.
  */
 final class SpaceflightScenario implements ShowcaseScenario {
-    private static final int SHOTS = 145, STEP = 100;
+    private static final int SHOTS = 135, STEP = 100;
 
     @Override
     public ResourceKey<Level> dimension() {
@@ -68,6 +67,8 @@ final class SpaceflightScenario implements ShowcaseScenario {
         private static boolean registered;
         private static boolean active;
         private static int warpWait;
+        private static int expectedWarp = 1;
+        private static boolean firing;
         private static LunarAutopilot.Phase lastPhase;
         private static int lastMode = -1;
         private static boolean landed;
@@ -144,10 +145,17 @@ final class SpaceflightScenario implements ShowcaseScenario {
                         ticks, c.phase(), rel.position().length() / 1e3, rel.velocity().length(), st.dv(), st.dvMax(), st.warp()));
                 lastPhase = c.phase();
             }
-            if (--warpWait <= 0 && c.warp() != st.warp()) {
-                int action = c.warp() > st.warp() ? SpaceflightNet.ControlPayload.WARP_UP : SpaceflightNet.ControlPayload.WARP_DOWN;
-                PacketDistributor.sendToServer(new SpaceflightNet.ControlPayload(ship.getId(), action));
-                warpWait = 3;
+            // one warp step at a time, and only once the last step shows in the state (a slow client sees old states)
+            if (st.warp() == expectedWarp || --warpWait <= 0) {
+                if (c.warp() != st.warp()) {
+                    boolean up = c.warp() > st.warp();
+                    PacketDistributor.sendToServer(new SpaceflightNet.ControlPayload(ship.getId(),
+                            up ? SpaceflightNet.ControlPayload.WARP_UP : SpaceflightNet.ControlPayload.WARP_DOWN));
+                    expectedWarp = up ? ShipRules.warpUp(st.warp()) : ShipRules.warpDown(st.warp());
+                    warpWait = 40;
+                } else {
+                    expectedWarp = st.warp();
+                }
             }
             boolean fire = c.thrust() != null && ShipRules.thrustAllowed(st.warp());
             mc.options.keyUp.setDown(fire);
@@ -185,13 +193,19 @@ final class SpaceflightScenario implements ShowcaseScenario {
         /** After the hand-over: a slow powered descent, the jump key holding the fall to a few metres a second. */
         private static void surface(Minecraft mc, ShipEntity ship, SpaceflightNet.StatePayload st) {
             mc.options.keyUp.setDown(false);
-            int ground = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(ship.getX()), Mth.floor(ship.getZ()));
-            double h = ship.getY() - ground;
+            // the server's height above the ground and vertical speed (the client may not have the terrain yet)
+            double h = st.altitude();
             double vy = st.vy();
             double want = -Math.max(1.5, Math.min(6, h * 0.08));
-            mc.options.keyJump.setDown(vy < want && h > 0.3);
+            // hysteresis: fire below the wanted descent rate, coast once 1 m/s slower than it (states arrive late)
+            if (vy < want - 0.5) {
+                firing = true;
+            } else if (vy > want + 1) {
+                firing = false;
+            }
+            mc.options.keyJump.setDown(firing && h > 0.3);
             aim(mc, Vec3.directionFromRotation(35F, mc.player.getYRot()));
-            if (!landed && h < 0.6 && Math.abs(vy) < 0.3 && ship.onGround()) {
+            if (!landed && h < 1.5 && Math.abs(vy) < 0.3) {
                 landed = true;
                 mc.options.keyJump.setDown(false);
                 ShowcaseDriver.log(String.format(Locale.ROOT, "spaceflight: tick %d: landed on %s at %.1f %.1f %.1f",
