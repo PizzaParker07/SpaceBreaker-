@@ -1135,6 +1135,15 @@ There are two layers, so the station never has to move:
   the surface (`SurfacePoint.mapXZ`, 100 blocks per degree), 40 blocks over the build limit, and flies down under
   power; without it, it swings back out and the pilot is told the cost. Touching down faster than 10 m/s hurts the
   crew; Minecraft's fall distance never does.
+- **Time-warp limit.** The craft's picture may move at most 4 blocks a tick (`ShipFlight.MAX_DRAWN_STEP`). Faster,
+  it outran the chunks its crew's client tracks, and the client dropped the pilot out of the craft. The server holds
+  the scene's warp down (`ShipFlight.warpLimit`): about ×100 in low Earth orbit, ×10,000 in the open coast. It says so
+  when it does.
+- **Hull.** A GeckoLib model built by sbgeo (`tools/models/modules/geo_spacecraft.py`): docking port, capsule with
+  windows and a heat-shield ring, octagonal service module with a foil band, four RCS quads, a high-gain antenna,
+  solar wings, and an engine bell. A glowing plume shows while the engine fires. In space the hull pitches with the
+  pilot's view; on a surface it stays level. A shipyard design gives its part list with `ShipEntity.setLayout`,
+  and the shipyard's client draws it through `ShipRenderer.setHullRenderer`.
 - **Flight computer.** `LunarAutopilot` flies low Earth orbit → Moon surface using only the pilot's controls:
   1. departure burn until the apoapsis reaches the Moon;
   2. Lambert mid-course correction after 4 h;
@@ -1142,7 +1151,7 @@ There are two layers, so the station never has to move:
   4. orbit insertion at the closest approach;
   5. de-orbit and descent.
 
-  `LunarAutopilotTest` runs it tick by tick under the game's rules: 2.6 days, 7.6 real minutes, departure 3.18 km/s,
+  `LunarAutopilotTest` runs it tick by tick under the game's rules: 2.6 days, 9.3 real minutes, departure 3.18 km/s,
   low lunar orbit 235 km, landing 1.74 km/s, 2.5 km/s left after landing. The showcase scenario `spaceflight` flies
   it in the game.
 - **Take-off.** Climbing 64 blocks over the build limit costs `ShipRules.ascentDeltaV` and puts the craft on a low

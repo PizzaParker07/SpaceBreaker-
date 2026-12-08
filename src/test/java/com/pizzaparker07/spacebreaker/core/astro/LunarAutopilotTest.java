@@ -35,10 +35,14 @@ class LunarAutopilotTest {
         double lloMin = Double.POSITIVE_INFINITY, lloMax = 0, departureDv = 0;
         Optional<ShipFlight.Contact> landed = Optional.empty();
         long ticks = 0;
+        double maxStep = 0;
         for (; ticks < 2_000_000 && landed.isEmpty(); ticks++) {
             LunarAutopilot.Command c = ap.update(rel, t);
             seen.add(c.phase());
             warp = c.warp() > warp ? ShipRules.warpUp(warp) : c.warp() < warp ? ShipRules.warpDown(warp) : warp;
+            // the server holds the warp down where the craft's picture would move too fast
+            warp = Math.min(warp, FLIGHT.warpLimit(rel, t));
+            maxStep = Math.max(maxStep, FLIGHT.drawnSpeed(rel, t) * 0.05 * warp);
             double dt = 0.05 * warp;
             Vec3 f = Vec3.ZERO;
             double mass = DRY + prop;
@@ -73,6 +77,7 @@ class LunarAutopilotTest {
         double days = (t - t0) / 86_400;
         assertTrue(days > 2 && days < 7, "flight time " + days + " days");
         // a few minutes of real time: most of it at high warp
+        assertTrue(maxStep <= ShipFlight.MAX_DRAWN_STEP + 1e-9, "the picture jumped " + maxStep + " blocks in a tick");
         assertTrue(ticks < 40_000, "took " + ticks + " ticks (" + ticks / 1200.0 + " real minutes)");
         System.out.printf("Moon flight: %.2f days, %d ticks (%.1f real minutes), departure %.0f m/s, low orbit %.0f–%.0f km, landing %.0f m/s, %.0f m/s left after landing%n",
                 days, ticks, ticks / 1200.0, departureDv, lloMin / 1e3, lloMax / 1e3, landing, left - landing);

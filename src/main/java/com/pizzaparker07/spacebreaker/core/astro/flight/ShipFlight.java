@@ -80,6 +80,31 @@ public record ShipFlight(BodySystem sys, AstroBody central, List<AstroBody> bodi
         return new Assist(new StateVector(rel.position(), nv.add(c.velocity())), nv.sub(v).length());
     }
 
+    /**
+     * Furthest a craft's picture may move in one tick, blocks. Faster, it would outrun the chunks its crew can see and
+     * the clients would lose it (and drop the crew out of it); the time warp is held down to keep under this.
+     */
+    public static final double MAX_DRAWN_STEP = 4;
+
+    /** How fast the craft's picture moves, blocks per simulated second. */
+    public double drawnSpeed(StateVector rel, double t) {
+        double h = 1;
+        Vec3 later = rel.position().add(rel.velocity().scale(h));
+        return drawn(later, t + h).distance(drawn(rel.position(), t)) / h;
+    }
+
+    /** The highest time warp that keeps the picture under {@link #MAX_DRAWN_STEP} blocks a tick (at least ×1). */
+    public int warpLimit(StateVector rel, double t) {
+        double speed = drawnSpeed(rel, t);
+        int limit = ShipRules.WARP_LEVELS[0];
+        for (int w : ShipRules.WARP_LEVELS) {
+            if (w * SceneClock.TICK_SECONDS * speed <= MAX_DRAWN_STEP) {
+                limit = w;
+            }
+        }
+        return limit;
+    }
+
     /** Drawn radius of a scene body, blocks. */
     public double drawnRadius(AstroBody b, double t) {
         if (b == central) {
