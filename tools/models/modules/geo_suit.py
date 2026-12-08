@@ -385,8 +385,13 @@ def front3(bone, x_half, y0, y1, z0, z1, mat, pivot_z=0.0, **kw):
                  rotation=[0, r, 0] if r else None, pivot=[0, (y0 + y1) / 2, pivot_z] if r else None, **kw)
 
 
-def ringbox(bone, cx, cz, half, y0, y1):
+def ringbox(bone, cx, cz, half, y0, y1, liner=None, under=None):
+    """A bearing ring (open top and bottom); liner: half width of a cloth band inside it, so the wearer's arm or leg
+    never shows through the ring between two sleeve segments (first person looks straight along the arm); it goes on
+    `under` (the sleeve's bone) so the dye colour does not tint it and it stays when a suit drops the ring."""
     bone.box([cx - half, y0, cz - half], [cx + half, y1, cz + half], 'ring', skip=('up', 'down'))
+    if liner:
+        under.box([cx - liner, y0 - 0.15, cz - liner], [cx + liner, y1 + 0.15, cz + liner], 'fabric', skip=('up', 'down'))
 
 
 # ---------------------------------------------------------------------------------------------------- the model
@@ -508,13 +513,13 @@ def arms(m):
             # shoulder cap, scye bearing, upper sleeve, elbow bearing, lower sleeve, wrist bearing, glove
         b.box([cx - 2.8, 23.0, -2.8], [cx + 2.8, 24.9, 2.8], 'shell')
         rs = m.bone(f'ring_shoulder_{side}', parent=f'{side}_arm', pivot=(cx, 22.6, 0))
-        ringbox(rs, cx, 0, 2.95, 22.3, 23.0)
+        ringbox(rs, cx, 0, 2.95, 22.3, 23.0, liner=2.55, under=b)
         b.box([cx - 2.6, 18.4, -2.6], [cx + 2.6, 22.3, 2.6], 'fabric')
         re = m.bone(f'ring_elbow_{side}', parent=f'{side}_arm', pivot=(cx, 18, 0))
-        ringbox(re, cx, 0, 2.85, 17.6, 18.4)
+        ringbox(re, cx, 0, 2.85, 17.6, 18.4, liner=2.5, under=b)
         b.box([cx - 2.45, 14.3, -2.45], [cx + 2.45, 17.6, 2.45], 'fabric')
         rw = m.bone(f'ring_wrist_{side}', parent=f'{side}_arm', pivot=(cx, 14, 0))
-        ringbox(rw, cx, 0, 2.75, 13.6, 14.3)
+        ringbox(rw, cx, 0, 2.75, 13.6, 14.3, liner=2.5, under=b)
         b.box([cx - 2.6, 12.8, -2.6], [cx + 2.6, 13.6, 2.6], 'cuff')
         b.box([cx - 2.35, 10.8, -2.35], [cx + 2.35, 12.8, 2.35], 'glove', skip=('up',))
         # SB mission patch on the outer face of the upper arm: a front-facing plate turned a quarter round, so the
@@ -540,7 +545,7 @@ def legs(m):
         cx = sx * 1.9
         b.box([cx - 2.5, 6.6, -2.5], [cx + 2.5, 12.4, 2.5], 'fabric', skip=('down',))
         rk = m.bone(f'ring_knee_{side}', parent=f'{side}_leg', pivot=(cx, 6.2, 0))
-        ringbox(rk, cx, 0, 2.75, 5.8, 6.6)
+        ringbox(rk, cx, 0, 2.75, 5.8, 6.6, liner=2.45, under=b)
         b.box([cx - 2.4, 4.4, -2.4], [cx + 2.4, 5.8, 2.4], 'fabric', skip=('up', 'down'))
         tk = m.bone(f'tier_thermal_knee_{side}', parent=f'{side}_leg', pivot=(cx, 7, -2.6))
         tk.box([cx - 1.8, 6.7, -2.9], [cx + 1.8, 8.4, -2.5], 'foil', skip=('south',))
@@ -557,7 +562,7 @@ def boots(m):
         b.box([cx - 2.85, -0.3, -3.85], [cx + 2.85, 1.4, 3.05], 'sole')
         b.box([cx - 2.5, 3.0, -3.0], [cx + 2.5, 3.4, -2.75], 'alu', skip=('south',))
         ra = m.bone(f'ring_ankle_{side}', parent=f'{side}_boot', pivot=(cx, 4.8, 0))
-        ringbox(ra, cx, 0, 2.9, 4.4, 5.2)
+        ringbox(ra, cx, 0, 2.9, 4.4, 5.2, liner=2.7, under=b)
         tm = m.bone(f'tier_magnetic_coil_{side}', parent=f'{side}_boot', pivot=(cx, 2, 0))
         tm.box([cx - 3.0, 1.5, -3.9], [cx + 3.0, 2.5, 3.15], 'magnet', skip=('up', 'down'))
         tr = m.bone(f'tier_radiation_shin_{side}', parent=f'{side}_boot', pivot=(cx, 4, -3))
