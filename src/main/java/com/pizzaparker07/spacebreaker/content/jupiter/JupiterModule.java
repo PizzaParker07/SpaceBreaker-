@@ -98,8 +98,7 @@ public final class JupiterModule implements SbModule {
     /** The cooled skin of an Io lava lake: dark crust split by glowing seams; burns like magma. */
     public static final DeferredBlock<MagmaBlock> IO_LAVA_CRUST = KIT.block("io_lava_crust", MagmaBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(1.2F, 6F).sound(SoundType.BASALT).lightLevel(s -> 6)
-                    .requiresCorrectToolForDrops().isValidSpawn((st, g, p, e) -> e.fireImmune()).hasPostProcess((st, g, p) -> true)
-                    .emissiveRendering((st, g, p) -> true));
+                    .requiresCorrectToolForDrops().isValidSpawn((st, g, p, e) -> e.fireImmune()));
 
     // ---- Ganymede
     public static final DeferredBlock<LunarRegolithBlock> GANYMEDE_REGOLITH = KIT.block("ganymede_regolith", LunarRegolithBlock::new,
