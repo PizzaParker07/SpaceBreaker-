@@ -29,7 +29,36 @@ import java.util.Map;
  * reading shows as a card on screen for ten seconds (client.hud.SensorCard). Planet data comes from the
  * celestial body files, local values from {@link Environment}.
  */
-public class EnvironmentSensorItem extends Item {
+public class EnvironmentSensorItem extends Item implements software.bernie.geckolib.animatable.GeoItem {
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+
+    /** Drawn as its GeckoLib model (client/suit/ToolGeoRenderer). */
+    @Override
+    public void createGeoRenderer(java.util.function.Consumer<software.bernie.geckolib.animatable.client.GeoRenderProvider> consumer) {
+        consumer.accept(new software.bernie.geckolib.animatable.client.GeoRenderProvider() {
+            private net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer renderer;
+
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getGeoItemRenderer() {
+                if (renderer == null) {
+                    renderer = com.pizzaparker07.spacebreaker.client.suit.ToolGeoRenderer.sensor();
+                }
+                return renderer;
+            }
+        });
+    }
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+        // no keyframed animation: the moving parts follow the game state (ToolGeoRenderer)
+    }
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
+
     /** Optional dust deposition rate for solar panels, filled in by the module that models dust (Mars). */
     public static java.util.function.BiFunction<Level, BlockPos, Double> dustRate = (level, pos) -> -1.0;
 

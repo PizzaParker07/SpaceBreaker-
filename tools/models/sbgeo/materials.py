@@ -187,6 +187,51 @@ def solid(col):
     return paint
 
 
+def steel_frame(c):
+    """Painted structural steel (launch tower white): flat paint, a lit edge on the long side, a darker last row."""
+    along_x = c.w >= c.h
+    for y in range(c.h):
+        for x in range(c.w):
+            k = y if along_x else x
+            n = c.h if along_x else c.w
+            c.cv[x, y] = WHITE[3] if k == 0 else WHITE[0] if k == n - 1 else WHITE[2]
+
+
+SOLAR = [(14, 26, 62), (22, 38, 86), (32, 52, 108), (54, 78, 140)]     # cell blue, dark to light
+SILVER = (196, 204, 214)
+BACKSHEET = (226, 229, 233)
+CELL_GAP = (12, 18, 40)
+
+
+def solar_cells(c):
+    """Photovoltaic cells: deep blue squares two model pixels across with clipped corners and dark gaps between them,
+    two thin silver busbars across each cell, a soft sheen across the glass towards one corner."""
+    cell = max(4, c.px(2))
+    for y in range(c.h):
+        for x in range(c.w):
+            cx, cy = x % cell, y % cell
+            if cx == 0 or cy == 0:
+                c.cv[x, y] = CELL_GAP
+                continue
+            corner = (cx in (1, cell - 1)) and (cy in (1, cell - 1))
+            if corner:
+                c.cv[x, y] = CELL_GAP
+                continue
+            if cx in (cell // 3, 2 * cell // 3):
+                c.cv[x, y] = SILVER
+                continue
+            sheen = (x / max(1, c.w) + y / max(1, c.h)) / 2
+            base = SOLAR[1] if cy % 2 else SOLAR[0]
+            if sheen > 0.72:
+                base = SOLAR[2] if cy % 2 else SOLAR[1]
+            c.cv[x, y] = base
+    # every few cells a faint highlight streak (the glass catching the sky)
+    for y in range(c.h):
+        for x in range(c.w):
+            if (x - y) % (cell * 5) == 0 and c.cv[x, y][:3] in (SOLAR[0], SOLAR[1]):
+                c.cv[x, y] = SOLAR[3]
+
+
 def standard(m):
     """Registers the flagship materials on a sbgeo.Model, with their LabPBR values."""
     m.material('panel', panel(), smooth=150, f0=25)
@@ -208,3 +253,5 @@ def standard(m):
     for colour in LENS:
         m.material('lens_' + colour, lens(colour), smooth=220, f0=30)
     m.material('steel_dark', solid((62, 68, 76)), smooth=180, f0=230)
+    m.material('steel_frame', steel_frame, smooth=140, f0=25)
+    m.material('solar_cells', solar_cells, smooth=235, f0=40)

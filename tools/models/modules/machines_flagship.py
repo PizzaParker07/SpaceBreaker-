@@ -88,3 +88,18 @@ def electrolyzer():
     ]
     on = [glow(box([2, 7, 0.45], [14, 8, 0.5], 'lamps_on', faces=('north',), uv={'north': [2, 4, 14, 5]}))]
     polished('electrolyzer', tex, els, on_textures={'lamps_on': t('lamps_on')}, on_glow=on)
+
+
+def electrolysis_plant():
+    """The plant draws itself as a GeckoLib model from its controller; its blockstate only needs a model for the
+    breaking particles, and the item shows the electrolyzer's JSON model (the same family)."""
+    variants = {}
+    from modules.machines_industry import ROT
+    for facing, y in ROT.items():
+        for lit in ('false', 'true'):
+            v = {'model': b('electrolyzer')}
+            if y:
+                v['y'] = y
+            variants[f'facing={facing},lit={lit}'] = v
+    write('blockstates/electrolysis_plant.json', {'variants': variants})
+    write('models/item/electrolysis_plant.json', {'parent': b('electrolyzer')})

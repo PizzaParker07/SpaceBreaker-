@@ -15,6 +15,7 @@ final class MachinesLang {
         name(lang, MachinesModule.PRESS, "Press", "Pres");
         name(lang, MachinesModule.FABRICATOR, "Fabricator", "Parça Üretim Tezgâhı");
         name(lang, MachinesModule.ELECTROLYZER, "Electrolyzer", "Elektroliz Ünitesi");
+        name(lang, MachinesModule.ELECTROLYSIS_PLANT, "Electrolysis Plant", "Elektroliz Tesisi");
         name(lang, MachinesModule.LIQUEFIER, "Cryogenic Liquefier", "Kriyojenik Sıvılaştırıcı");
         name(lang, MachinesModule.PUMPJACK, "Pumpjack", "Petrol Pompası");
         name(lang, MachinesModule.REFINERY, "Refinery", "Rafineri");
@@ -45,6 +46,7 @@ final class MachinesLang {
         com.pizzaparker07.spacebreaker.content.earth.EarthModule.tag(lang, IsruRecipes.PERCHLORATE_SOILS, "Perchlorate Soils", "Perkloratlı Topraklar");
         lang.add("multiblock.spacebreaker.pumpjack", "Pumpjack", "Petrol Pompası");
         lang.add("multiblock.spacebreaker.refinery", "Refinery Tower", "Rafineri Kulesi");
+        lang.add("multiblock.spacebreaker.electrolysis_plant", "Electrolysis Plant", "Elektroliz Tesisi");
         lang.block(MachinesModule.PART, "Machine Part", "Makine Parçası");
         lang.add("tooltip.spacebreaker.multiblock", "Needs free space around it (%s)", "Çevresinde boş alan gerekir (%s)");
         lang.block(MachinesModule.FLUID_TANK, "Fluid Tank", "Sıvı Tankı");
@@ -86,6 +88,9 @@ final class MachinesLang {
                 "En fazla %s mB/t taşır. Eğilip ucuna tıkla: bloktan ya da sonsuz su kaynağından çeker; dolu bir kapla: yalnız o sıvıyı geçirir");
         lang.add("tooltip.spacebreaker.electrolyzer", "Hydrogen leaves on the left, oxygen on the right (seen from the front)",
                 "Hidrojen soldan, oksijen sağdan çıkar (önden bakınca)");
+        lang.add("tooltip.spacebreaker.electrolysis_plant",
+                "2 x 2 x 2, four cell stacks: four times an electrolyzer's output for the same energy per mB. Hydrogen leaves on the left flank, oxygen on the right",
+                "2 x 2 x 2, dört hücre yığını: aynı mB başına enerjiyle bir elektroliz ünitesinin dört katı. Hidrojen sol yandan, oksijen sağ yandan çıkar");
         lang.add("tooltip.spacebreaker.generator", "%s FE/t. Needs breathable air", "%s FE/t. Solunabilir hava gerekir");
         lang.add("tooltip.spacebreaker.tank.contents", "Contains %s: %s mB (kept when broken)", "İçinde %s: %s mB (kırınca korunur)");
         name(lang, MachinesModule.RTG, "Radioisotope Generator (RTG)", "Radyoizotop Jeneratör (RTG)");
@@ -114,6 +119,7 @@ final class MachinesLang {
                 {"arc_furnace", "Arc Furnace", "Ark Fırını"}, {"fabricator", "Fabricator", "Üretim Tezgâhı"},
                 {"cryogenic_liquefier", "Liquefier", "Sıvılaştırıcı"}, {"combustion_generator", "Generator", "Jeneratör"},
                 {"atmosphere_processor", "Atmosphere Unit", "Atmosfer Ünitesi"}, {"electrolyzer", "Electrolyzer", "Elektroliz"},
+                {"electrolysis_plant", "Electrolysis Plant", "Elektroliz Tesisi"},
                 {"sintering_furnace", "Sinter Furnace", "Sinter Fırını"}, {"regolith_excavator", "Excavator", "Kazıcı"},
         };
         for (String[] n : shortNames) {

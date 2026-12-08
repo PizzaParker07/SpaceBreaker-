@@ -27,7 +27,7 @@ public final class IndustryClient {
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(MachinesModule.TANK_BE.get(), TankRenderer::new);
-        event.registerBlockEntityRenderer(MachinesModule.SOLAR_ARRAY_BE.get(), SolarPanelRenderer::array);
+        event.registerBlockEntityRenderer(MachinesModule.SOLAR_ARRAY_BE.get(), SolarArrayGeoRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.POWER_MONITOR_BE.get(), PowerMonitorRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.PRESS.type().get(), PressRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.REGOLITH_EXCAVATOR.type().get(), RegolithExcavatorRenderer::new);
@@ -37,6 +37,10 @@ public final class IndustryClient {
         net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> elx =
                 (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYZER.type().get();
         event.registerBlockEntityRenderer(elx, ElectrolyzerGeoRenderer::new);
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        net.minecraft.world.level.block.entity.BlockEntityType<com.pizzaparker07.spacebreaker.content.machines.machine.ElectrolyzerBlockEntity> plant =
+                (net.minecraft.world.level.block.entity.BlockEntityType) MachinesModule.ELECTROLYSIS_PLANT.type().get();
+        event.registerBlockEntityRenderer(plant, ElectrolyzerGeoRenderer::plant);
     }
 
     @SubscribeEvent

@@ -162,8 +162,9 @@ def generate():
     group_three()
     multiblocks()
     # the flagship pilot replaces the electrolyzer drawn in group_one
-    from modules.machines_flagship import electrolyzer
+    from modules.machines_flagship import electrolyzer, electrolysis_plant
     electrolyzer()
+    electrolysis_plant()
 
 
 def battery_bank():
