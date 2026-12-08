@@ -55,7 +55,7 @@ import java.util.Optional;
  * The server flies the craft from the pilot's inputs; the pilot's client only shows it. Hand-overs between the three
  * cost the honest Δv ({@link ShipRules}).
  */
-public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnchor {
+public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnchor, software.bernie.geckolib.animatable.GeoEntity {
     public static final int SCENE = 0;
     public static final int SURFACE = 1;
     public static final int POCKET = 2;
@@ -89,6 +89,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BURNING = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
+    /** The hull's part list from a shipyard design (part ids, comma separated); empty for the standard hull. */
+    private static final EntityDataAccessor<String> LAYOUT = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
+
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
 
     private double dry = DEFAULT_DRY;
     private double propellant = DEFAULT_PROPELLANT;
@@ -111,7 +116,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(MODE, SURFACE).define(BURNING, false);
+        builder.define(MODE, SURFACE).define(BURNING, false).define(LAYOUT, "");
     }
 
     // ------------------------------------------------------------------ state
@@ -161,6 +166,39 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         isp = Math.max(1, ispS);
     }
 
+    /**
+     * The hull built from a shipyard design: its parts in order from the nose (ids of the shipyard's parts). The client
+     * hands them to a hull renderer if one is registered (client/spaceflight ShipRenderer.setHullRenderer); empty
+     * means the standard hull.
+     */
+    public void setLayout(List<ResourceLocation> parts) {
+        entityData.set(LAYOUT, String.join(",", parts.stream().map(ResourceLocation::toString).toList()));
+    }
+
+    public List<ResourceLocation> layout() {
+        String s = entityData.get(LAYOUT);
+        if (s.isEmpty()) {
+            return List.of();
+        }
+        List<ResourceLocation> out = new ArrayList<>();
+        for (String id : s.split(",")) {
+            ResourceLocation rl = ResourceLocation.tryParse(id);
+            if (rl != null) {
+                out.add(rl);
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+    }
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
+
     /** Scene state relative to the central body, or null outside the scene. */
     public @Nullable StateVector sceneState() {
         return mode() == SCENE ? rel : null;
@@ -195,7 +233,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
         int i = getPassengers().indexOf(passenger);
-        return new Vec3(i <= 0 ? 0.5 : -0.5, 1.0, 1.2).yRot(-getYRot() * Mth.DEG_TO_RAD);
+        // side by side in the capsule, which sits ahead of the craft's middle
+        return new Vec3(i <= 0 ? 0.4 : -0.4, 0.9, 2.4).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
     /** Crew may not step out into the travel scene: it is only a picture of space, with nothing to stand on. */
@@ -212,6 +251,12 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         return InteractionResult.PASS;
+    }
+
+    /** The solar wings and the plume reach well past the hitbox. */
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(5, 3, 5);
     }
 
     @Override
@@ -316,6 +361,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                 if (mode() == SCENE && level() instanceof ServerLevel scene) {
                     int now = SpaceScene.warp(scene);
                     int next = action == SpaceflightNet.ControlPayload.WARP_UP ? ShipRules.warpUp(now) : ShipRules.warpDown(now);
+                    int limit = rel == null ? next : SpaceScene.flight(scene).map(f -> f.warpLimit(rel, SpaceScene.time(scene))).orElse(next);
+                    if (next > limit) {
+                        player.displayClientMessage(Component.translatable("message.spacebreaker.ship.warp_limited", limit), true);
+                        return;
+                    }
                     if (next != now) {
                         SpaceScene.setWarp(scene, next);
                     }
@@ -440,6 +490,12 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                     burn = a.deltaV() > 1e-3;
                 }
             }
+        }
+        int limit = flight.warpLimit(rel, t);
+        if (warp > limit) {
+            // the picture would outrun what the crew's clients can follow: hold the warp down
+            SpaceScene.setWarp(scene, limit);
+            warn(Component.translatable("message.spacebreaker.ship.warp_limited", limit));
         }
         Optional<ShipFlight.Contact> contact = flight.contact(rel, t);
         if (contact.isPresent() && land(scene, flight, contact.get(), t)) {
@@ -691,6 +747,12 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         var zero = com.pizzaparker07.spacebreaker.core.astro.Vec3.ZERO;
         var p = rel != null && mode() == SCENE ? rel.position() : zero;
         var v = rel != null && mode() == SCENE ? rel.velocity() : zero;
+        if (mode() != SCENE) {
+            // on a surface or in a pocket: the world position (blocks) and velocity (m/s), Minecraft's frame
+            Vec3 dm = getDeltaMovement().scale(20);
+            p = new com.pizzaparker07.spacebreaker.core.astro.Vec3(getX(), getY(), getZ());
+            v = new com.pizzaparker07.spacebreaker.core.astro.Vec3(dm.x, dm.y, dm.z);
+        }
         double speed;
         double altitude;
         String body = SpaceScene.CENTRAL;
@@ -714,6 +776,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         setMode(tag.getInt("mode"));
+        entityData.set(LAYOUT, tag.getString("layout"));
         if (tag.contains("dry")) {
             dry = tag.getDouble("dry");
             fullPropellant = tag.getDouble("full");
@@ -732,6 +795,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("mode", mode());
+        tag.putString("layout", entityData.get(LAYOUT));
         tag.putDouble("dry", dry);
         tag.putDouble("full", fullPropellant);
         tag.putDouble("propellant", propellant);

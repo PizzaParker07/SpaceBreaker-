@@ -36,7 +36,7 @@ import java.util.Locale;
  * Log lines "[showcase] spaceflight: …" record every phase change with the craft's state.
  */
 final class SpaceflightScenario implements ShowcaseScenario {
-    private static final int SHOTS = 125, STEP = 100;
+    private static final int SHOTS = 145, STEP = 100;
 
     @Override
     public ResourceKey<Level> dimension() {
@@ -131,7 +131,7 @@ final class SpaceflightScenario implements ShowcaseScenario {
                 scene(mc, ship, st);
             } else if (st.mode() == ShipEntity.SURFACE) {
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                surface(mc, ship);
+                surface(mc, ship, st);
             }
         }
 
@@ -183,11 +183,11 @@ final class SpaceflightScenario implements ShowcaseScenario {
         }
 
         /** After the hand-over: a slow powered descent, the jump key holding the fall to a few metres a second. */
-        private static void surface(Minecraft mc, ShipEntity ship) {
+        private static void surface(Minecraft mc, ShipEntity ship, SpaceflightNet.StatePayload st) {
             mc.options.keyUp.setDown(false);
             int ground = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(ship.getX()), Mth.floor(ship.getZ()));
             double h = ship.getY() - ground;
-            double vy = (ship.getY() - ship.yo) * 20;
+            double vy = st.vy();
             double want = -Math.max(1.5, Math.min(6, h * 0.08));
             mc.options.keyJump.setDown(vy < want && h > 0.3);
             aim(mc, Vec3.directionFromRotation(35F, mc.player.getYRot()));
