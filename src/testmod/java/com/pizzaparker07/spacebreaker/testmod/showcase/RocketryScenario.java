@@ -169,7 +169,9 @@ final class RocketryScenario implements ShowcaseScenario {
         for (int y = 19; y <= 23; y++) {
             level.setBlock(PAD.offset(-4, y, -1), rail, Block.UPDATE_ALL);
         }
-        level.setBlock(PAD.offset(-4, 24, -1), RocketryModule.WARNING_LIGHT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(PAD.offset(-4, 24, -1), RocketryModule.WARNING_LIGHT.get().defaultBlockState()
+                .setValue(com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.COLOR,
+                        com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.Colour.RED), Block.UPDATE_CLIENTS);
         for (int[] c : new int[][]{{10, -9}, {-10, 9}, {-10, -9}}) {
             for (int y = 1; y <= 9; y++) {
                 level.setBlock(PAD.offset(c[0], y, c[1]), rail, Block.UPDATE_ALL);
