@@ -2,7 +2,7 @@
 title: Araştırma Ağacı
 icon: minecraft:writable_book
 ---
-{key key.spacebreaker.research} tuşu (ya da laboratuvardaki ağaç düğmesi) bütün teknolojileri gösteren ağacı açar.
+{key key.spacebreaker.research} tuşu bütün teknolojileri gösteren ağacı [görev tabletinin](welcome#tablet) **Teknoloji** sayfasında açar; laboratuvardaki ağaç düğmesi de açar.
 
 - Her **satır** bir daldır: İtki, Yaşam Desteği, Sanayi, Astronomi, İnşaat, Keşif.
 - Çizgiler **ön koşulları** gösterir; soldan sağa ilerlersin.

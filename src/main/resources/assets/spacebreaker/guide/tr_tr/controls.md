@@ -6,8 +6,8 @@ Aşağıdaki tuşlar **senin** ayarlarındaki tuşlardır; değiştirdiğinde bu
 
 | Ne yapar | Tuş |
 |---|---|
-| Araştırma ağacını aç | {key key.spacebreaker.research} |
-| Saha rehberini aç | {key key.spacebreaker.guide} |
+| Görev tableti: araştırma ağacı | {key key.spacebreaker.research} |
+| Görev tableti: saha rehberi | {key key.spacebreaker.guide} |
 | [Fırlat](first_flight#launch) / geri sayımı durdur | {key key.spacebreaker.launch} |
 | Yıldız haritası (yörüngede) | {key key.spacebreaker.star_map} |
 | Manevra ünitesiyle yüksel | {key key.jump} |
@@ -43,5 +43,5 @@ Aşağıdaki tuşlar **senin** ayarlarındaki tuşlardır; değiştirdiğinde bu
 
 ## Ayarlar {#settings}
 İstemci ayarları oyunun config klasöründedir:
-- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **VOXEL** (bloklardan bir top, varsayılan), **CUBE** (yavaşça dönen pikselli bir küp) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada ve yıldız haritasında kullanılır.
+- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **CUBE** (yavaşça dönen pikselli bir küp, varsayılan), **VOXEL** (bloklardan bir top), **PIXEL** (uzaktan bloklar, yakından pikselli bir küre) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada, yıldız haritasında ve tabletin gezegenler sayfasında kullanılır.
 - **spacebreaker-hud.toml:** kask göstergesi, vizör kenarı ve ses. → [Kask](eva_suit#hud)

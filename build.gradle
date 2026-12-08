@@ -26,6 +26,12 @@ repositories {
         url = 'https://maven.terraformersmc.com/releases'
         content { includeGroup 'dev.emi' }
     }
+    // GeckoLib: required runtime dependency (bone-animated models for hero machines, vehicles and devices)
+    maven {
+        name = 'GeckoLib'
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content { includeGroup 'software.bernie.geckolib' }
+    }
     // Optional block info overlays (Jade, WTHIT): compile only, never bundled
     maven {
         name = 'Modrinth'
@@ -156,6 +162,10 @@ tasks.register('extractLambDynLightsApi') {
 }
 
 dependencies {
+    // GeckoLib: a required dependency (players install it next to Spacebreaker; not bundled)
+    implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+    // the dev runs (client, server, GameTests, showcase) start from the testmod source set
+    testmodImplementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
     // Recipe viewers: optional integrations in compat/jei and compat/emi. Only the APIs are on the compile
     // classpath; add -PwithJei=true or -PwithEmi=true to run a client/showcase with the full mod.
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
@@ -209,7 +219,8 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             mod_license            : mod_license,
             mod_version            : mod_version,
             mod_authors            : mod_authors,
-            mod_description        : mod_description
+            mod_description        : mod_description,
+            geckolib_version_range : geckolib_version_range
     ]
     inputs.properties replaceProperties
     filteringCharset = 'UTF-8'

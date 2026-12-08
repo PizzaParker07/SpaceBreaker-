@@ -82,6 +82,28 @@ public class FuelUmbilicalBlockEntity extends BlockEntity {
         return padCenter == null ? null : LaunchPad.rocketOn(level, padCenter);
     }
 
+    /**
+     * The lines let go at liftoff: connected while a rocket stands on the pad (waiting or counting down), released
+     * (hanging down) once it climbs away or with no rocket at all, with a burst of vapour from the couplings.
+     */
+    public static void serverTick(Level level, BlockPos pos, BlockState state, FuelUmbilicalBlockEntity be) {
+        if ((level.getGameTime() + pos.asLong()) % 2 != 0) {
+            return;
+        }
+        RocketEntity r = be.rocket();
+        boolean connect = r != null && (r.state() == com.pizzaparker07.spacebreaker.content.rocketry.entity.FlightState.IDLE
+                || r.state() == com.pizzaparker07.spacebreaker.content.rocketry.entity.FlightState.COUNTDOWN);
+        if (state.getValue(FuelUmbilicalBlock.CONNECTED) != connect) {
+            level.setBlock(pos, state.setValue(FuelUmbilicalBlock.CONNECTED, connect), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+            if (!connect && level instanceof net.minecraft.server.level.ServerLevel server) {
+                var facing = state.getValue(TowerAttachmentBlock.FACING);
+                server.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5 + facing.getStepX() * 1.2, pos.getY() + 0.4,
+                        pos.getZ() + 0.5 + facing.getStepZ() * 1.2, 18, 0.25, 0.2, 0.25, 0.06);
+                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 0.5F);
+            }
+        }
+    }
+
     /** LOX boil-off venting while a fuelled rocket stands on the pad. */
     public static void clientTick(Level level, BlockPos pos, BlockState state, FuelUmbilicalBlockEntity be) {
         if (level.random.nextInt(3) != 0) {

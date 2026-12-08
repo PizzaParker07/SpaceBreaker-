@@ -1,0 +1,263 @@
+"""sbgeo: code-built GeckoLib models (bones, cubes, a painted atlas, animations).
+
+A model is described in Java block-model pixels (x, y, z in 0..16 for one block, front = north = z 0, viewer's
+left = +x), the same frame as the vanilla JSON models and the block entity renderers. Each cube face gets a
+*material* (a painter function) and its own rectangle in a generated texture atlas at ``density`` texels per model
+pixel, so the detail of a face scales with its size and every face is painted for exactly its own shape: seams,
+bolts, stencils and bands land where they belong instead of a 16 x 16 texture being cropped or squeezed.
+
+Outputs (under assets/spacebreaker):
+  geo/block/<name>.geo.json             Bedrock geometry 1.12.0, read by GeckoLib
+  animations/block/<name>.animation.json
+  textures/block/<name>.png             the atlas
+  textures/block/<name>_glowmask.png    emissive texels (GeckoLib's AutoGlowingGeoLayer)
+  textures/block/<name>_n.png / _s.png  LabPBR maps (normals from the painting, specular from the materials)
+
+Use::
+
+    m = Model('electrolyzer', density=2)
+    root = m.bone('root')
+    root.box([0, 0, 1], [16, 2, 15], 'tiles', faces={'north': 'hazard'})
+    fan = m.bone('impeller', parent='root', pivot=[8, 4.5, 3.75])
+    ...
+    m.animation('working', length=1.0, loop=True, bones={'impeller': {'rotation': {0: [0, 0, 0], 1: [0, 0, -360]}}})
+    m.write()
+
+Painters have the signature ``paint(c: Face)`` and draw into ``c.cv`` (a Canvas of the face's size); they may also
+mark texels as glowing (``c.glow``) and set per-texel material values for the specular map (``c.spec``).
+"""
+import json
+import math
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'textures'))
+
+from sbtex.core import Canvas  # noqa: E402
+from sbtex import pbr  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from sbmodels.common import ASSETS, written  # noqa: E402
+
+FACES = ('north', 'south', 'east', 'west', 'up', 'down')
+
+
+class Face:
+    """One cube face being painted: its canvas (w x h texels), the cube's extent in model px, the face direction,
+    the face's size in model px, and the model's density. ``spec`` defaults to the material's values."""
+
+    def __init__(self, cv, cube, face, w_px, h_px, density, seed):
+        self.cv = cv
+        self.cube = cube
+        self.face = face
+        self.w_px = w_px
+        self.h_px = h_px
+        self.d = density
+        self.rng = random.Random(seed)
+        self.glow = Canvas(cv.w, cv.h)
+        self.spec = None    # optional Canvas of LabPBR (smooth, f0, porosity, emission) per texel
+        self.w = cv.w
+        self.h = cv.h
+
+    def px(self, v):
+        """Model pixels to texels on this face."""
+        return int(round(v * self.d))
+
+
+class Material:
+    """A painter plus its default LabPBR values: smoothness, f0 (or metal id >= 230), porosity."""
+
+    def __init__(self, paint, smooth=128, f0=20, porosity=0):
+        self.paint = paint
+        self.smooth = smooth
+        self.f0 = f0
+        self.porosity = porosity
+
+
+def face_size(fr, to, face):
+    """(width, height) of a face in model px, as the viewer facing it sees it."""
+    sx, sy, sz = to[0] - fr[0], to[1] - fr[1], to[2] - fr[2]
+    return {'north': (sx, sy), 'south': (sx, sy), 'east': (sz, sy), 'west': (sz, sy),
+            'up': (sx, sz), 'down': (sx, sz)}[face]
+
+
+class Cube:
+    def __init__(self, fr, to, mats, inflate=0.0, rotation=None, pivot=None):
+        self.fr = [float(v) for v in fr]
+        self.to = [float(v) for v in to]
+        self.mats = mats            # face -> material name (None = no face)
+        self.inflate = inflate
+        self.rotation = rotation
+        self.pivot = pivot
+        self.uv = {}
+
+
+class Bone:
+    def __init__(self, model, name, parent=None, pivot=(8, 0, 8)):
+        self.model = model
+        self.name = name
+        self.parent = parent
+        self.pivot = list(pivot)
+        self.cubes = []
+
+    def box(self, fr, to, mat, faces=None, skip=(), **kw):
+        """A cube from fr to to (model px). mat: material for all faces; faces: {face: material} overrides;
+        skip: faces left out (hidden against other parts)."""
+        mats = {f: mat for f in FACES}
+        mats.update(faces or {})
+        for f in skip:
+            mats[f] = None
+        c = Cube(fr, to, mats, **kw)
+        self.cubes.append(c)
+        return c
+
+
+class Model:
+    def __init__(self, name, density=2, atlas_width=256):
+        self.name = name
+        self.d = density
+        self.atlas_width = atlas_width
+        self.bones = []
+        self.by_name = {}
+        self.materials = {}
+        self.animations = {}
+
+    def material(self, name, paint, smooth=128, f0=20, porosity=0):
+        self.materials[name] = Material(paint, smooth, f0, porosity)
+
+    def bone(self, name, parent=None, pivot=(8, 0, 8)):
+        b = Bone(self, name, parent, pivot)
+        self.bones.append(b)
+        self.by_name[name] = b
+        return b
+
+    # ------------------------------------------------------------------ atlas
+    def _pack(self):
+        rects = []
+        for b in self.bones:
+            for c in b.cubes:
+                for f in FACES:
+                    if c.mats.get(f) is None:
+                        continue
+                    w_px, h_px = face_size(c.fr, c.to, f)
+                    w, h = max(1, math.ceil(w_px * self.d)), max(1, math.ceil(h_px * self.d))
+                    if w_px <= 0 or h_px <= 0:
+                        continue
+                    rects.append((h, w, c, f, w_px, h_px))
+        rects.sort(key=lambda r: (-r[0], -r[1]))
+        x = y = row = 0
+        W = self.atlas_width
+        for h, w, c, f, w_px, h_px in rects:
+            if x + w > W:
+                x, y, row = 0, y + row, 0
+            c.uv[f] = (x, y, w, h, w_px, h_px)
+            x += w
+            row = max(row, h)
+        H = 1
+        while H < y + row:
+            H *= 2
+        return W, H
+
+    def _paint(self, W, H):
+        atlas = Canvas(W, H)
+        glow = Canvas(W, H)
+        spec = Image.new('RGBA', (W, H), (0, 0, 0, 255))
+        normal = Image.new('RGBA', (W, H), (128, 128, 255, 255))
+        sp = spec.load()
+        seed = 1
+        for b in self.bones:
+            for c in b.cubes:
+                for f, (x, y, w, h, w_px, h_px) in c.uv.items():
+                    mat = self.materials[c.mats[f]]
+                    face = Face(Canvas(w, h), c, f, w_px, h_px, self.d, seed)
+                    seed += 1
+                    mat.paint(face)
+                    atlas.paste(face.cv, x, y)
+                    glow.paste(face.glow, x, y)
+                    for ty in range(h):
+                        for tx in range(w):
+                            if face.spec is not None and face.spec.alpha(tx, ty):
+                                sp[x + tx, y + ty] = tuple(face.spec[tx, ty])
+                            else:
+                                e = 255
+                                if face.glow.alpha(tx, ty):
+                                    e = 200
+                                sp[x + tx, y + ty] = (mat.smooth, mat.f0, mat.porosity, e)
+                    region = face.cv.img.copy()
+                    normal.paste(pbr.normal_map(region, strength=1.5, wrap=False), (x, y))
+        return atlas, glow, spec, normal
+
+    # ------------------------------------------------------------------ export
+    def _geo(self, W, H):
+        bones = []
+        for b in self.bones:
+            out = {'name': b.name, 'pivot': [8 - b.pivot[0], b.pivot[1], b.pivot[2] - 8]}
+            if b.parent:
+                out['parent'] = b.parent
+            cubes = []
+            for c in b.cubes:
+                size = [c.to[i] - c.fr[i] for i in range(3)]
+                cube = {'origin': [8 - c.to[0], c.fr[1], c.fr[2] - 8], 'size': size, 'uv': {}}
+                if c.inflate:
+                    cube['inflate'] = c.inflate
+                if c.rotation:
+                    piv = c.pivot or [(c.fr[i] + c.to[i]) / 2 for i in range(3)]
+                    cube['pivot'] = [8 - piv[0], piv[1], piv[2] - 8]
+                    cube['rotation'] = [c.rotation[0], -c.rotation[1], -c.rotation[2]]
+                for f, (x, y, w, h, w_px, h_px) in c.uv.items():
+                    # Bedrock's east/west swap with the x mirror between Bedrock and Java model space
+                    bf = {'east': 'west', 'west': 'east'}.get(f, f)
+                    if f in ('up', 'down'):
+                        cube['uv'][bf] = {'uv': [x + w, y + h] if f == 'down' else [x + w, y + h],
+                                          'uv_size': [-w, -h]}
+                    else:
+                        cube['uv'][bf] = {'uv': [x, y], 'uv_size': [w, h]}
+                cubes.append(cube)
+            if cubes:
+                out['cubes'] = cubes
+            bones.append(out)
+        return {'format_version': '1.12.0', 'minecraft:geometry': [{
+            'description': {'identifier': f'geometry.{self.name}', 'texture_width': W, 'texture_height': H,
+                            'visible_bounds_width': 3, 'visible_bounds_height': 3, 'visible_bounds_offset': [0, 1.5, 0]},
+            'bones': bones}]}
+
+    def animation(self, name, length, loop=True, bones=None):
+        """bones: {bone: {'rotation'|'position'|'scale': {time_s: [x, y, z]}}}. loop: True, False or
+        'hold_on_last_frame'. Vectors are in Java model space; x is mirrored here for Bedrock (rotation y/z and
+        position x flip sign)."""
+        conv = {}
+        for bone, chans in (bones or {}).items():
+            conv[bone] = {}
+            for ch, keys in chans.items():
+                out = {}
+                for t, v in sorted(keys.items()):
+                    vec = list(v)
+                    if ch == 'rotation':
+                        vec = [vec[0], -vec[1], -vec[2]]
+                    elif ch == 'position':
+                        vec = [-vec[0], vec[1], vec[2]]
+                    out[f'{float(t):.4f}'.rstrip('0').rstrip('.') if float(t) else '0.0'] = vec
+                conv[bone][ch] = out
+        self.animations[f'animation.{self.name}.{name}'] = {
+            'loop': loop, 'animation_length': length, 'bones': conv}
+
+    def write(self):
+        W, H = self._pack()
+        atlas, glow, spec, normal = self._paint(W, H)
+        tex = os.path.join(ASSETS, 'textures', 'block')
+        atlas.save(os.path.join(tex, f'{self.name}.png'))
+        glow.save(os.path.join(tex, f'{self.name}_glowmask.png'))
+        spec.save(os.path.join(tex, f'{self.name}_s.png'))
+        normal.save(os.path.join(tex, f'{self.name}_n.png'))
+        for rel, obj in ((f'geo/block/{self.name}.geo.json', self._geo(W, H)),
+                         (f'animations/block/{self.name}.animation.json',
+                          {'format_version': '1.8.0', 'animations': self.animations})):
+            path = os.path.join(ASSETS, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump(obj, fh, indent=1)
+                fh.write('\n')
+            written.append(rel)
+        return W, H

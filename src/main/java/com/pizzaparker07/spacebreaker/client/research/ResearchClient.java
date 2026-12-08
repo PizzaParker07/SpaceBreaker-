@@ -3,7 +3,7 @@ package com.pizzaparker07.spacebreaker.client.research;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pizzaparker07.spacebreaker.Spacebreaker;
 import com.pizzaparker07.spacebreaker.client.guide.GuideBook;
-import com.pizzaparker07.spacebreaker.client.guide.GuideScreen;
+import com.pizzaparker07.spacebreaker.client.tablet.TabletScreen;
 import com.pizzaparker07.spacebreaker.content.research.GuideBookItem;
 import com.pizzaparker07.spacebreaker.content.research.ResearchModule;
 import com.pizzaparker07.spacebreaker.content.research.SampleItem;
@@ -37,7 +37,11 @@ public final class ResearchClient {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        GuideBookItem.opener = () -> Minecraft.getInstance().setScreen(new GuideScreen());
+        GuideBookItem.opener = () -> TabletScreen.open(null);
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(ResearchModule.GUIDE_BOOK.get(),
+                com.pizzaparker07.spacebreaker.Spacebreaker.id("lit"),
+                // the tablet's screen lights up while it is held
+                (stack, level, entity, seed) -> entity != null && (entity.getMainHandItem() == stack || entity.getOffhandItem() == stack) ? 1F : 0F));
         ResearchNet.onLearnedClient = learned -> Minecraft.getInstance().execute(() -> TechToast.show(learned));
         NeoForge.EVENT_BUS.addListener(ResearchClient::tick);
     }
@@ -69,12 +73,12 @@ public final class ResearchClient {
         Minecraft mc = Minecraft.getInstance();
         while (OPEN_RESEARCH.consumeClick()) {
             if (mc.screen == null && mc.player != null) {
-                mc.setScreen(new ResearchScreen(null));
+                TabletScreen.open(TabletScreen.Tab.TECH);
             }
         }
         while (OPEN_GUIDE.consumeClick()) {
             if (mc.screen == null && mc.player != null) {
-                mc.setScreen(new GuideScreen());
+                TabletScreen.open(TabletScreen.Tab.GUIDE);
             }
         }
     }

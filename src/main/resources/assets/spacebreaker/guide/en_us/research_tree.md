@@ -2,7 +2,7 @@
 title: Research Tree
 icon: minecraft:writable_book
 ---
-{key key.spacebreaker.research} (or the tree button in a lab) opens the tree of every technology.
+{key key.spacebreaker.research} opens the tree of every technology on the **Technology** page of the [mission tablet](welcome#tablet); the tree button in a lab opens it too.
 
 - Each **row** is a branch: Propulsion, Life Support, Industry, Astronomy, Construction, Exploration.
 - Lines show **prerequisites**; you progress from left to right.

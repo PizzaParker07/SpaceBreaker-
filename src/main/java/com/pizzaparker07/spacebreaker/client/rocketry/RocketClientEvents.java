@@ -235,6 +235,22 @@ public final class RocketClientEvents {
             level.addAlwaysVisibleParticle(com.pizzaparker07.spacebreaker.content.rocketry.RocketryParticles.STEAM.get(), true,
                     x + vx * 4, ground + 1.0 + rng.nextDouble() * 0.8, z + vz * 4, vx, 0.004 + rng.nextDouble() * 0.01, vz);
         }
+        // sparks and burning debris thrown out of the trench with the flame
+        if (state == FlightState.ASCENT && h < 20 || state == FlightState.COUNTDOWN && rocket.timer() < RocketEntity.IGNITION_TICKS - 10) {
+            for (int i = 0; i < quality; i++) {
+                int side = rng.nextBoolean() ? 1 : -1;
+                double sp = 0.4 + rng.nextDouble() * 0.6;
+                level.addParticle(rng.nextInt(3) == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME, x + side * 1.6, ground + 0.6, z + rng.nextGaussian() * 0.6,
+                        side * sp, 0.12 + rng.nextDouble() * 0.25, rng.nextGaussian() * 0.15);
+            }
+        }
+        // and the cloud boiling up out of the trench itself: billows rising beside the rocket, faster at full thrust
+        if (rng.nextFloat() < quality * 0.18F * power) {
+            double a = rng.nextDouble() * Math.PI * 2, r = 2.2 + rng.nextDouble() * 1.5;
+            level.addAlwaysVisibleParticle(com.pizzaparker07.spacebreaker.content.rocketry.RocketryParticles.STEAM.get(), true,
+                    x + Math.cos(a) * r, ground + 0.6, z + Math.sin(a) * r,
+                    Math.cos(a) * 0.05, 0.08 + rng.nextDouble() * 0.1 * power, Math.sin(a) * 0.05);
+        }
     }
 
     /**

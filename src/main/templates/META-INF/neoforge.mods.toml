@@ -27,6 +27,14 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
+# Bone-animated models (hero machines, vehicles, devices): required
+[[dependencies.${mod_id}]]
+modId = "geckolib"
+type = "required"
+versionRange = "${geckolib_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
 # Planet engine: per-dimension solar time on other worlds
 [[mixins]]
 config = "spacebreaker.worldgen.mixins.json"

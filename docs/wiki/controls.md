@@ -4,8 +4,8 @@ Aşağıdaki tuşlar **senin** ayarlarındaki tuşlardır; değiştirdiğinde bu
 
 | Ne yapar | Tuş |
 |---|---|
-| Araştırma ağacını aç | `J` |
-| Saha rehberini aç | `(atanmamış)` |
+| Görev tableti: araştırma ağacı | `J` |
+| Görev tableti: saha rehberi | `(atanmamış)` |
 | [Fırlat](first_flight#launch) / geri sayımı durdur | `R` |
 | Yıldız haritası (yörüngede) | `M` |
 | Manevra ünitesiyle yüksel | `Boşluk` |
@@ -42,7 +42,7 @@ Aşağıdaki tuşlar **senin** ayarlarındaki tuşlardır; değiştirdiğinde bu
 <a id="settings"></a>
 ### Ayarlar
 İstemci ayarları oyunun config klasöründedir:
-- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **VOXEL** (bloklardan bir top, varsayılan), **CUBE** (yavaşça dönen pikselli bir küp) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada ve yıldız haritasında kullanılır.
+- **spacebreaker-worlds-client.toml:** **planetStyle** gezegenlerin ve uyduların dışarıdan nasıl göründüğünü seçer: **CUBE** (yavaşça dönen pikselli bir küp, varsayılan), **VOXEL** (bloklardan bir top), **PIXEL** (uzaktan bloklar, yakından pikselli bir küre) ya da **ROUND** (eski düz disk). **bodyScale** Güneş'in ve gezegenlerin ne kadar büyük göründüğünü ayarlar (1 = gerçek boyut; varsayılan 8). Bu görünüm gökyüzünde, yörüngede altındaki dünyada, yıldız haritasında ve tabletin gezegenler sayfasında kullanılır.
 - **spacebreaker-hud.toml:** kask göstergesi, vizör kenarı ve ses. → [Kask](eva_suit#hud)
 
 <details>
@@ -52,8 +52,8 @@ The keys below are **your** keys; change them in the options and this page follo
 
 | What it does | Key |
 |---|---|
-| Open the research tree | `J` |
-| Open the field guide | `(unbound)` |
+| Mission tablet: research tree | `J` |
+| Mission tablet: field guide | `(unbound)` |
 | [Launch](first_flight#launch) / abort the countdown | `R` |
 | Star map (in orbit) | `M` |
 | Maneuvering unit: up | `Space` |
@@ -90,7 +90,7 @@ The keys below are **your** keys; change them in the options and this page follo
 <a id="settings"></a>
 ### Settings
 Client settings live in the game's config folder:
-- **spacebreaker-worlds-client.toml:** **planetStyle** sets how planets and moons look from outside: **VOXEL** (a ball of blocks, the default), **CUBE** (a slowly turning pixel cube) or **ROUND** (the old smooth disc). **bodyScale** sets how big the Sun and planets look (1 = real size; 8 by default). The style is used in the sky, below you in orbit and on the star map.
+- **spacebreaker-worlds-client.toml:** **planetStyle** sets how planets and moons look from outside: **CUBE** (a slowly turning pixel cube, the default), **VOXEL** (a ball of blocks), **PIXEL** (blocks far away, a pixel-textured sphere close up) or **ROUND** (the old smooth disc). **bodyScale** sets how big the Sun and planets look (1 = real size; 8 by default). The style is used in the sky, below you in orbit, on the star map and on the tablet's worlds page.
 - **spacebreaker-hud.toml:** the helmet display, visor rim and sound. → [Helmet](eva_suit#hud)
 
 </details>

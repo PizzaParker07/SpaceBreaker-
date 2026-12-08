@@ -1,7 +1,22 @@
 {
   "variants": {
-    "": {
-      "model": "spacebreaker:block/station_hull"
-    }
+    "": [
+      {
+        "model": "spacebreaker:block/station_hull",
+        "weight": 10
+      },
+      {
+        "model": "spacebreaker:block/station_hull_rail",
+        "weight": 3
+      },
+      {
+        "model": "spacebreaker:block/station_hull_foil",
+        "weight": 3
+      },
+      {
+        "model": "spacebreaker:block/station_hull_vent",
+        "weight": 2
+      }
+    ]
   }
 }

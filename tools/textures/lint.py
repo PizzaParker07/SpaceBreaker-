@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 TEX = os.path.join(ROOT, 'src', 'main', 'resources', 'assets', 'spacebreaker', 'textures')
-LIMITS = {'block': 6, 'item': 9}
+LIMITS = {'block': 8, 'item': 10}
 
 
 def main():

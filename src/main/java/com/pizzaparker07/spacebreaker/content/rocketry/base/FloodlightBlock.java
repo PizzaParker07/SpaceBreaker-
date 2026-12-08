@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Map;
 
 /** A bright floodlight that mounts on any face, for pads, yards and the dark side of a moon. */
-public class FloodlightBlock extends DirectionalBlock {
+public class FloodlightBlock extends DirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
     public static final MapCodec<FloodlightBlock> CODEC = simpleCodec(FloodlightBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
             Direction.UP, Block.box(2, 0, 2, 14, 6, 14),
@@ -55,6 +55,11 @@ public class FloodlightBlock extends DirectionalBlock {
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new FloodlightBlockEntity(pos, state);
     }
 
     @Override

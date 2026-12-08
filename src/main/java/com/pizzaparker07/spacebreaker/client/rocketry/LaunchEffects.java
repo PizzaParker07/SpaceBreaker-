@@ -46,9 +46,9 @@ final class LaunchEffects {
         float strength = state == FlightState.COUNTDOWN
                 ? Mth.clamp((RocketEntity.IGNITION_TICKS - rocket.timer() + partialTick) / 30F, 0.15F, 1F) : 1F;
         // the flame lights up the pad
-        if (h < 30) {
-            float a = (1 - h / 30F) * strength;
-            float size = 3.5F + h * 0.35F;
+        if (h < 22) {
+            float a = Math.min(1F, (1 - h / 22F) * strength * 1.3F);
+            float size = 5F + h * 0.2F;
             float dy = (float) (ground - y) + 0.06F;
             com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers, (p, b) -> {
                 VertexConsumer vc = b.getBuffer(RenderType.eyes(GLOW));
