@@ -67,12 +67,32 @@ public class ResearchScreen extends Screen {
         this.parent = parent;
     }
 
+    /** Set when the tree is shown inside the mission tablet: the area it fills, and no backdrop of its own. */
+    private boolean embedded;
+    private int areaX, areaY, areaW, areaH;
+
+    /** Shows the tree inside another screen's area (the mission tablet): no window sprite, no backdrop. */
+    public void embed(int x, int y, int w, int h) {
+        embedded = true;
+        areaX = x;
+        areaY = y;
+        areaW = w;
+        areaH = h;
+    }
+
     @Override
     protected void init() {
-        winW = Math.min(width - 24, 520);
-        winH = Math.min(height - 24, 320);
-        winX = (width - winW) / 2;
-        winY = (height - winH) / 2;
+        if (embedded) {
+            winW = areaW;
+            winH = areaH;
+            winX = areaX;
+            winY = areaY;
+        } else {
+            winW = Math.min(width - 24, 520);
+            winH = Math.min(height - 24, 320);
+            winX = (width - winW) / 2;
+            winY = (height - winH) / 2;
+        }
         layout();
         panX = 0;
         panY = 0;
@@ -198,10 +218,18 @@ public class ResearchScreen extends Screen {
         g.enableScissor(ix, iy, ix + iw, iy + ih);
         int tile = 16;
         int ox = Mth.floor(panX * 0.5) % tile, oy = Mth.floor(panY * 0.5) % tile;
+        if (embedded) {
+            // on the tablet the stars show through a faint blueprint grid
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            g.setColor(1F, 1F, 1F, 0.22F);
+        }
         for (int x = ix + ox - tile; x < ix + iw; x += tile) {
             for (int y = iy + oy - tile; y < iy + ih; y += tile) {
                 g.blit(BACKGROUND, x, y, 0, 0, tile, tile, tile, tile);
             }
+        }
+        if (embedded) {
+            g.setColor(1F, 1F, 1F, 1F);
         }
         g.pose().pushPose();
         g.pose().translate(ix + panX, iy + panY, 0);
@@ -264,17 +292,27 @@ public class ResearchScreen extends Screen {
         // window frame + header on top
         g.pose().pushPose();
         g.pose().translate(0, 0, 300);
-        g.blitSprite(WINDOW, winX, winY, winW, winH);
-        g.drawString(font, title, winX + 8, winY + 6, 0x404040, false);
+        if (embedded) {
+            // tablet look: a thin cyan frame round the view, the title in the tablet's cyan
+            int ix2 = innerX(), iy2 = innerY();
+            g.fill(ix2 - 1, iy2 - 1, ix2 + innerW() + 1, iy2, 0xFF1A9DB0);
+            g.fill(ix2 - 1, iy2 + innerH(), ix2 + innerW() + 1, iy2 + innerH() + 1, 0xFF1A9DB0);
+            g.fill(ix2 - 1, iy2, ix2, iy2 + innerH(), 0xFF1A9DB0);
+            g.fill(ix2 + innerW(), iy2, ix2 + innerW() + 1, iy2 + innerH(), 0xFF1A9DB0);
+            g.drawString(font, title, winX + 9, winY + 6, 0xFF9AF4FB, false);
+        } else {
+            g.blitSprite(WINDOW, winX, winY, winW, winH);
+            g.drawString(font, title, winX + 8, winY + 6, 0x404040, false);
+        }
         // progress: a thin bar (the count is in its tooltip) and a "?" for the controls
         int bx = barX(), by = winY + 8;
         g.fill(bx - 1, by - 1, bx + BAR_W + 1, by + BAR_H + 1, 0xFF373737);
         g.fill(bx, by, bx + BAR_W, by + BAR_H, 0xFF8B8B8B);
         int filled = placed.isEmpty() ? 0 : Math.round((float) BAR_W * knownCount / placed.size());
         g.fill(bx, by, bx + filled, by + BAR_H, 0xFF5FB84A);
-        g.drawString(font, "?", helpX(), winY + 6, 0x404040, false);
+        g.drawString(font, "?", helpX(), winY + 6, embedded ? 0xFF9AF4FB : 0x404040, false);
         g.pose().popPose();
-        if (!hintShown) {
+        if (!hintShown && !embedded) {
             Component hint = Component.translatable("gui.spacebreaker.research.hint");
             g.drawString(font, hint, (width - font.width(hint)) / 2, winY + winH + 3, 0xA0A0A0, false);
         }
@@ -302,7 +340,9 @@ public class ResearchScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(g);
+        if (!embedded) {
+            renderTransparentBackground(g);
+        }
     }
 
     private int barX() {

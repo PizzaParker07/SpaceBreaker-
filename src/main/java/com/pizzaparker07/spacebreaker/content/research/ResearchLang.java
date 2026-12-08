@@ -15,14 +15,14 @@ final class ResearchLang {
         l.add("item.spacebreaker.experiment_data", "Experiment Record", "Deney Kaydı");
         l.add("item.spacebreaker.experiment_data.named", "Experiment Record (%s)", "Deney Kaydı (%s)");
         l.add("item.spacebreaker.sample_kit", "Sample Kit", "Numune Kiti");
-        l.add("item.spacebreaker.guide_book", "Spacebreaker Field Guide", "Spacebreaker Saha Rehberi");
+        l.add("item.spacebreaker.guide_book", "Mission Tablet", "Görev Tableti");
         l.add("block.spacebreaker.research_lab", "Research Lab", "Araştırma Laboratuvarı");
         l.add("tooltip.spacebreaker.tech_disk.hint", "Analyse in a Research Lab to learn it", "Öğrenmek için Araştırma Laboratuvarı'nda incele");
         l.add("tooltip.spacebreaker.tech_disk.known", "Already known", "Zaten biliniyor");
         l.add("tooltip.spacebreaker.sample.hint", "Analyse in a Research Lab: may reveal a technology",
                 "Araştırma Laboratuvarı'nda incele: bir teknolojiyi ortaya çıkarabilir");
         l.add("tooltip.spacebreaker.sample_kit", "Use on natural ground to take a field sample", "Saha numunesi almak için doğal zemine kullan");
-        l.add("tooltip.spacebreaker.guide_book", "Everything you need to know, illustrated", "Bilmen gereken her şey, resimli");
+        l.add("tooltip.spacebreaker.guide_book", "Field guide, research tree, next goals and the worlds", "Saha rehberi, araştırma ağacı, sıradaki hedefler ve dünyalar");
         l.add("tooltip.spacebreaker.research_lab", "Analyses tech disks and samples. Needs FE power.",
                 "Teknoloji disklerini ve numuneleri inceler. FE enerjisi gerekir.");
         // sample kinds
@@ -103,8 +103,35 @@ final class ResearchLang {
                 "Öğrenme yolu: teknoloji diski ya da %s incelemesi");
         l.add("gui.spacebreaker.research.cost", "%s s, %s FE/t in a lab", "Laboratuvarda %s sn, %s FE/t");
         l.add("gui.spacebreaker.research.hint", "Drag to move · scroll to zoom", "Taşımak için sürükle · yakınlaştırmak için kaydır");
-        l.add("key.spacebreaker.research", "Open research tree", "Araştırma ağacını aç");
-        l.add("key.spacebreaker.guide", "Open field guide", "Saha rehberini aç");
+        l.add("key.spacebreaker.research", "Mission tablet: research tree", "Görev tableti: araştırma ağacı");
+        l.add("key.spacebreaker.guide", "Mission tablet: field guide", "Görev tableti: saha rehberi");
+        // mission tablet
+        l.add("gui.spacebreaker.tablet.tab.guide", "Field guide", "Saha rehberi");
+        l.add("gui.spacebreaker.tablet.tab.tech", "Technology", "Teknoloji");
+        l.add("gui.spacebreaker.tablet.tab.missions", "Missions", "Görevler");
+        l.add("gui.spacebreaker.tablet.tab.planets", "Worlds", "Gezegenler");
+        l.add("gui.spacebreaker.tablet.tab_tip", "%s  [%s]", "%s  [%s]");
+        l.add("gui.spacebreaker.tablet.header", "SPACEBREAKER · MISSION CONTROL", "SPACEBREAKER · GÖREV KONTROL");
+        l.add("gui.spacebreaker.tablet.clock", "%s · %s", "%s · %s");
+        l.add("gui.spacebreaker.tablet.day", "DAY", "GÜN");
+        l.add("gui.spacebreaker.tablet.footer", "1-4: pages · Esc: close", "1-4: sayfalar · Esc: kapat");
+        l.add("gui.spacebreaker.tablet.boot.0", "MISSION TABLET", "GÖREV TABLETİ");
+        l.add("gui.spacebreaker.tablet.boot.1", "Link to mission control ... OK", "Görev kontrol bağlantısı ... TAMAM");
+        l.add("gui.spacebreaker.tablet.boot.2", "Star catalogue ... loaded", "Yıldız kataloğu ... yüklendi");
+        l.add("gui.spacebreaker.tablet.boot.3", "Suit telemetry ... OK", "Giysi telemetrisi ... TAMAM");
+        l.add("gui.spacebreaker.tablet.missions.road", "THE ROAD", "YOL HARİTASI");
+        l.add("gui.spacebreaker.tablet.missions.count", "%s / %s done", "%s / %s tamam");
+        l.add("gui.spacebreaker.tablet.missions.next", "NEXT GOAL", "SIRADAKİ HEDEF");
+        l.add("gui.spacebreaker.tablet.missions.all_done", "Every goal done. The Solar System is yours.", "Bütün hedefler tamam. Güneş Sistemi senin.");
+        l.add("gui.spacebreaker.tablet.missions.unknown", "Not in reach yet", "Henüz ulaşılmadı");
+        l.add("gui.spacebreaker.tablet.missions.read", "Read in the guide ▶", "Rehberde oku ▶");
+        l.add("gui.spacebreaker.tablet.missions.steps", "STEPS", "ADIMLAR");
+        l.add("gui.spacebreaker.tablet.missions.after", "After that: %s", "Ardından: %s");
+        l.add("gui.spacebreaker.tablet.missions.log", "MISSION LOG", "GÖREV GÜNLÜĞÜ");
+        l.add("gui.spacebreaker.tablet.missions.log_empty", "Nothing done yet. Open the field guide to start.", "Henüz bir şey tamamlanmadı. Başlamak için saha rehberini aç.");
+        l.add("gui.spacebreaker.tablet.planets.gravity", "Gravity", "Yerçekimi");
+        l.add("gui.spacebreaker.tablet.planets.temperature", "Day / night", "Gündüz / gece");
+        l.add("gui.spacebreaker.tablet.planets.air", "Air", "Hava");
         l.add("key.categories.spacebreaker", "Spacebreaker", "Spacebreaker");
         l.add("toast.spacebreaker.tech_learned", "Technology learned!", "Teknoloji öğrenildi!");
         l.add("toast.spacebreaker.tech_learned_many", "%s technologies learned!", "%s teknoloji öğrenildi!");

@@ -1,6 +1,6 @@
 # Araştırma Ağacı
 
-`J` tuşu (ya da laboratuvardaki ağaç düğmesi) bütün teknolojileri gösteren ağacı açar.
+`J` tuşu bütün teknolojileri gösteren ağacı [görev tabletinin](welcome#tablet) **Teknoloji** sayfasında açar; laboratuvardaki ağaç düğmesi de açar.
 
 - Her **satır** bir daldır: İtki, Yaşam Desteği, Sanayi, Astronomi, İnşaat, Keşif.
 - Çizgiler **ön koşulları** gösterir; soldan sağa ilerlersin.
@@ -14,7 +14,7 @@
 <details>
 <summary>English: Research Tree</summary>
 
-`J` (or the tree button in a lab) opens the tree of every technology.
+`J` opens the tree of every technology on the **Technology** page of the [mission tablet](welcome#tablet); the tree button in a lab opens it too.
 
 - Each **row** is a branch: Propulsion, Life Support, Industry, Astronomy, Construction, Exploration.
 - Lines show **prerequisites**; you progress from left to right.
