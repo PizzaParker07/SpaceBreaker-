@@ -1097,6 +1097,27 @@ def wings_forward():
     m.write()
 
 
+def adapter(name, round_rear):
+    """A collar joining the two lines: a full round ring at one end, the flat chamfered section at the other, a
+    stepped transition between them with a hazard band and clamps."""
+    m = amodel(name)
+    b = m.bone('root', pivot=(0, 0, 0))
+    if round_rear:
+        oct_z(b, 0, 8, M, 'hull', front='capr')
+        oct_z(b, 6, 8, M + 0.6, 'hazard', rear='cap_dark', front='cap_dark')
+        oct_z(b, 8, 16, 30, 'hull2', front=None)
+        section(b, 12, 24, mat='hull', rear='capr')
+    else:
+        section(b, 0, 12, mat='hull', front='capr')
+        oct_z(b, 8, 16, 30, 'hull2')
+        oct_z(b, 16, 24, M, 'hull', rear='capr')
+        oct_z(b, 16, 18, M + 0.6, 'hazard', rear='cap_dark', front='cap_dark')
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 30, side * 34))
+        b.box([x0, -3, 6], [x1, 3, 18], 'steel_dark', faces={'up': 'lens_amber'})
+    m.write()
+
+
 def generate():
     for civil in (nose_capsule, nose_canopy, nose_bridge, tank_cylinder, tank_sphere, tank_conformal, engine_single,
                   engine_twin, engine_quad, engine_nuclear):
@@ -1113,3 +1134,5 @@ def generate():
     engine_single_box()
     engine_bell_shroud()
     wings_forward()
+    adapter('adapter_round_flat', True)
+    adapter('adapter_flat_round', False)

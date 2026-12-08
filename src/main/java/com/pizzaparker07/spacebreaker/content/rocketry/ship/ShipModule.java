@@ -25,7 +25,9 @@ public record ShipModule(String id, Slot slot, float length, float radius) {
     /** Where on a craft a module goes. Spine slots join end to end, nose first; the rest hang on the spine. */
     public enum Slot {
         NOSE(true), HAB(true), CARGO(true), TANK(true), ENGINE(true), WINGS(false), RCS(false), SENSOR(false), LEGS(false),
-        HARDPOINT(false);
+        HARDPOINT(false),
+        /** A collar the assembler puts between two spine modules of different lines; never chosen by hand. */
+        ADAPTER(true);
 
         public final boolean spine;
 
@@ -59,6 +61,8 @@ public record ShipModule(String id, Slot slot, float length, float radius) {
     public static final ShipModule ENGINE_QUAD_BOX = add("engine_quad_box", Slot.ENGINE, 3F, 1.3F);
     public static final ShipModule ENGINE_SINGLE_BOX = add("engine_single_box", Slot.ENGINE, 2.75F, 0.9F);
     public static final ShipModule ENGINE_BELL_SHROUD = add("engine_bell_shroud", Slot.ENGINE, 3F, 0.9F);
+    public static final ShipModule ADAPTER_ROUND_FLAT = add("adapter_round_flat", Slot.ADAPTER, 1.5F, 2.6F);
+    public static final ShipModule ADAPTER_FLAT_ROUND = add("adapter_flat_round", Slot.ADAPTER, 1.5F, 2.6F);
     public static final ShipModule WINGS_FORWARD = add("wings_forward", Slot.WINGS, 3.625F, 0.4F);
 
     /** The two looks a craft can be built in. */

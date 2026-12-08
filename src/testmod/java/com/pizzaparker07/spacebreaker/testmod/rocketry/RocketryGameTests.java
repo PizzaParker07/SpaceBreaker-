@@ -1754,6 +1754,15 @@ public final class RocketryGameTests {
         var body = winged.parts().stream().filter(p -> p.module() == tank).findFirst().orElseThrow();
         var wing = winged.parts().stream().filter(p -> p.module() == wings).findFirst().orElseThrow();
         helper.assertTrue(Math.abs(wing.z() + wings.length() / 2 - (body.z() + tank.length() / 2)) < 1e-4, "wings centred on the body");
+        // a round module next to a flat one gets a collar between them, its round end toward the round module
+        var SM = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.class;
+        var mixed = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(capsule,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER, engine));
+        helper.assertTrue(mixed.equals(List.of(capsule, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_ROUND_FLAT,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_FLAT_ROUND, engine)), "collars between the lines: " + mixed);
+        helper.assertTrue(SM != null && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(capsule, tank, engine))
+                .size() == 3, "no collar inside one line");
         helper.succeed();
     }
 

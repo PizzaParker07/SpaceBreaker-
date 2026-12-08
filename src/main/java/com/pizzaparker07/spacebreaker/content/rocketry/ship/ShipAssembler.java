@@ -32,9 +32,28 @@ public final class ShipAssembler {
         return out;
     }
 
+    /**
+     * The spine with a collar wherever two neighbours are of different lines (a round module next to a flat one):
+     * the collar's rear end matches the module behind it, its front end the module ahead.
+     */
+    public static List<ShipModule> withAdapters(List<ShipModule> spineNoseFirst) {
+        List<ShipModule> out = new ArrayList<>();
+        for (int i = 0; i < spineNoseFirst.size(); i++) {
+            ShipModule m = spineNoseFirst.get(i);
+            out.add(m);
+            if (i + 1 < spineNoseFirst.size()) {
+                ShipModule behind = spineNoseFirst.get(i + 1);
+                if (behind.line() != m.line()) {
+                    out.add(behind.line() == ShipModule.Line.CIVIL ? ShipModule.ADAPTER_ROUND_FLAT : ShipModule.ADAPTER_FLAT_ROUND);
+                }
+            }
+        }
+        return out;
+    }
+
     /** Lays out spine modules given nose first. */
     public static Layout layout(List<ShipModule> noseFirst) {
-        List<ShipModule> spine = noseFirst.stream().filter(m -> m.slot().spine).toList();
+        List<ShipModule> spine = withAdapters(noseFirst.stream().filter(m -> m.slot().spine && m.slot() != ShipModule.Slot.ADAPTER).toList());
         // (a layout lists the spine nose first, then the modules that hang on it)
         if (spine.isEmpty()) {
             // modules that hang on a spine, shown on their own (a garage preview): centred
