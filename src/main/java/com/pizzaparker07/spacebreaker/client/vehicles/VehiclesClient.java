@@ -1,6 +1,7 @@
 package com.pizzaparker07.spacebreaker.client.vehicles;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
+import com.pizzaparker07.spacebreaker.client.hud.TabletHud;
 import com.pizzaparker07.spacebreaker.content.vehicles.RoverEntity;
 import com.pizzaparker07.spacebreaker.content.vehicles.VehiclesModule;
 import net.minecraft.client.Minecraft;
@@ -73,13 +74,14 @@ public final class VehiclesClient {
     private static final net.minecraft.resources.ResourceLocation ICONS = Spacebreaker.id("textures/gui/rover_hud_icons.png");
     /** The suit HUD's icon sheet: its oxygen icon marks the cabin air, so both panels read the same. */
     private static final net.minecraft.resources.ResourceLocation SUIT_ICONS = Spacebreaker.id("textures/gui/hud_icons.png");
-    private static final int BAR_W = 41, ROW_H = 11, PAD = 3;
+    private static final int BAR_W = TabletHud.BAR_W, ROW_H = TabletHud.ROW_H, PAD = TabletHud.PAD;
 
     /**
-     * Rover panel in the suit HUD's style (icon, bar, short value on a translucent backing), beside the hotbar on the
-     * main-hand side (centre + 91 + 6, mirrored for left-handed play) while the suit panel keeps the off-hand side. Battery bar, speed only while moving, the
-     * power sources as small icons (the solar icon turns rust when the panel is dusty, the RTG greys out without a
-     * pellet), cabin air as a second bar on pressurised rovers.
+     * Rover panel in the mission tablet's language, like the suit's helmet panel (TabletHud: glass panel, icon, thin
+     * bar, short value; cyan cabin air, green / amber / red battery, alarms breathe instead of blinking), beside the
+     * hotbar on the main-hand side (centre + 91 + 6, mirrored for left-handed play) while the suit panel keeps the
+     * off-hand side. Battery bar, speed only while moving, the power sources as small icons (the solar icon turns rust
+     * when the panel is dusty, the RTG greys out without a pellet), cabin air as a second bar on pressurised rovers.
      */
     private static void hud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
@@ -88,15 +90,16 @@ public final class VehiclesClient {
         }
         float f = rover.energyFraction();
         double speed = Math.hypot(rover.getX() - rover.xo, rover.getZ() - rover.zo) * 20.0;
-        String speedText = speed >= 0.3 ? String.format(Locale.ROOT, "%.1f m/s", speed) : "";
-        boolean blink = (mc.player.tickCount / 5) % 2 == 0;
-        int battColor = rover.energy() <= 0 ? (blink ? 0xFFD04030 : 0xFF601810) : f > 0.5F ? 0xFF58C048 : f > 0.2F ? 0xFFE0B030 : 0xFFD04030;
+        String speedText = speed >= 0.3 ? com.pizzaparker07.spacebreaker.client.tablet.TabletStyle.num("%.1f m/s", speed) : "";
+        float pulse = TabletHud.pulse(mc.player.tickCount + mc.getTimer().getGameTimeDeltaPartialTick(false));
+        boolean empty = rover.energy() <= 0;
+        int battColor = empty ? TabletHud.ALARM : f > 0.5F ? TabletHud.GOOD : f > 0.2F ? TabletHud.WARN : TabletHud.ALARM;
         int sources = (rover.hasSolar() ? 1 : 0) + (rover.hasRtg() ? 1 : 0);
         boolean cabin = rover.roverType().cabin();
         // the percentage beside the bar: always in the detailed HUD, otherwise once the battery runs low
         int pct = RoverEntity.shownPercent(f, com.pizzaparker07.spacebreaker.client.hud.HudConfig.detailed());
         String pctText = pct < 0 ? "" : net.minecraft.network.chat.Component.translatable("hud.spacebreaker.rover.percent", pct).getString();
-        int pctColor = rover.energy() <= 0 ? battColor : f < RoverEntity.LOW_BATTERY ? 0xFFE06048 : 0xFFE8E8E8;
+        int pctColor = empty ? TabletHud.ALARM : f < RoverEntity.LOW_BATTERY ? TabletHud.WARN : TabletHud.TEXT;
         int width = 11 + BAR_W + (pctText.isEmpty() ? 0 : 3 + mc.font.width(pctText))
                 + (speedText.isEmpty() ? 0 : 3 + mc.font.width(speedText)) + (sources > 0 ? 3 + sources * 10 - 1 : 0);
         int rows = cabin ? 2 : 1;
@@ -113,34 +116,39 @@ public final class VehiclesClient {
             ay = 4;
         }
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        g.fill(ax, ay, ax + pw, ay + ph, 0x73000000);
+        TabletHud.panel(g, ax, ay, width, height, 1F);
         int x = ax + PAD, y = ay + PAD;
         if (cabin) {
             // cabin air on top, like the suit's oxygen row
             float o2 = rover.cabinOxygen() / (float) RoverEntity.CABIN_O2_CAPACITY;
-            int c = !rover.cabinPressurized() ? (blink ? 0xFFD04030 : 0xFF601810) : o2 > 0.2F ? 0xFF8FD0F0 : 0xFFE0B030;
+            boolean leak = !rover.cabinPressurized();
+            int c = leak ? TabletHud.ALARM : o2 > 0.2F ? TabletHud.OXYGEN : TabletHud.WARN;
             g.blit(SUIT_ICONS, x, y, 0, 0, 9, 9, 54, 9);
-            bar(g, x + 11, y + 2, rover.cabinPressurized() ? o2 : 0F, c);
+            TabletHud.bar(g, x + 11, y + 2, leak ? 0F : o2, c, 1F);
+            if (leak) {
+                TabletHud.alarmWash(g, x + 11, y + 2, pulse);
+            }
             y += ROW_H;
         }
-        if (rover.energy() <= 0) {
-            // an empty bar has nothing to colour: the battery icon itself blinks, red empty cell and dimmed
-            if (!blink) {
-                g.setColor(0.5F, 0.5F, 0.5F, 1F);
-            }
+        if (empty) {
+            // an empty bar has nothing to colour: the battery icon itself breathes, red empty cell
+            g.setColor(1F, 1F, 1F, pulse);
             g.blit(ICONS, x, y, 27, 0, 9, 9, 36, 9);
             g.setColor(1F, 1F, 1F, 1F);
         } else {
             g.blit(ICONS, x, y, 0, 0, 9, 9, 36, 9);
         }
-        bar(g, x + 11, y + 2, f, battColor);
+        TabletHud.bar(g, x + 11, y + 2, f, battColor, 1F);
+        if (battColor == TabletHud.ALARM) {
+            TabletHud.alarmWash(g, x + 11, y + 2, pulse);
+        }
         int ix = x + 11 + BAR_W + 3;
         if (!pctText.isEmpty()) {
-            g.drawString(mc.font, pctText, ix, y + 1, pctColor, false);
+            g.drawString(mc.font, pctText, ix, y + 1, TabletHud.argb(pctColor, 1F), true);
             ix += mc.font.width(pctText) + 3;
         }
         if (!speedText.isEmpty()) {
-            g.drawString(mc.font, speedText, ix, y + 1, 0xFFE8E8E8, false);
+            g.drawString(mc.font, speedText, ix, y + 1, TabletHud.argb(TabletHud.TEXT, 1F), true);
             ix += mc.font.width(speedText) + 3;
         }
         if (rover.hasSolar()) {
@@ -157,15 +165,6 @@ public final class VehiclesClient {
             }
             g.blit(ICONS, ix, y, 18, 0, 9, 9, 36, 9);
             g.setColor(1F, 1F, 1F, 1F);
-        }
-    }
-
-    private static void bar(GuiGraphics g, int x, int y, float fill, int color) {
-        g.fill(x, y, x + BAR_W, y + 5, 0xBF101014);
-        g.fill(x + 1, y + 1, x + BAR_W - 1, y + 4, 0xBF2A2C33);
-        int w = Math.round((BAR_W - 2) * Mth.clamp(fill, 0F, 1F));
-        if (w > 0) {
-            g.fill(x + 1, y + 1, x + 1 + w, y + 4, color);
         }
     }
 }
