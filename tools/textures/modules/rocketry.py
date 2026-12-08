@@ -1566,7 +1566,7 @@ def export(save):
     metal = lambda c: None
     from modules import rocketry_hero
     for name, fn in SHEETS.items():
-        save(rocketry_hero.enhance(name, fn()), 'block/rocket', name, (110, 30, 0, None), wrap=False)
+        save(rocketry_hero.enhance(name, fn()), 'block/rocket', name, (110, 30, 0, rocketry_hero.spec_rule), wrap=False)
     for name, cv in icons().items():
         save(cv, 'item', name)
 
