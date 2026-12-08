@@ -1,4 +1,4 @@
-// 1.21.1	2026-11-08T00:54:27.644153818	Recipes
+// 1.21.1	2026-12-08T12:57:35.620263882	Recipes
 9adaaa5be5385cd4ce86f1592ecb1ea66c0c4dce data/spacebreaker/advancement/recipes/building_blocks/ariel_ice_slab.json
 c8a14effc004b99a09bfd245c11051a06fbb28f6 data/spacebreaker/advancement/recipes/building_blocks/ariel_ice_slab_from_ariel_ice_stonecutting.json
 6754d279fb144c57df42cb3960cf2152443405ff data/spacebreaker/advancement/recipes/building_blocks/ariel_ice_stairs.json
@@ -128,6 +128,7 @@ fd75ccb6cd0744276cbfb1f70191c0dcc7ba673d data/spacebreaker/advancement/recipes/m
 6756258b15d7666a86b25921bc2b0878775e7db5 data/spacebreaker/advancement/recipes/misc/cryogenic_liquefier.json
 f4db26c1c1a3fd20cc9715cbce520e560406434a data/spacebreaker/advancement/recipes/misc/cryogenic_tank.json
 23b209e136d457cd39c9e85d3f93847fb0aa1035 data/spacebreaker/advancement/recipes/misc/electric_motor.json
+522423f05daafe0b5f6ba5a3839f902a5b755c39 data/spacebreaker/advancement/recipes/misc/electrolysis_plant.json
 2daa82f3b1e0d5e03f6f15140453979e059bf567 data/spacebreaker/advancement/recipes/misc/electrolyzer.json
 e8ebeae0619e77fafc13145d77b28672e71b7b76 data/spacebreaker/advancement/recipes/misc/fabricator.json
 434308b95bbc696c9708dc32aecdc9ba87891239 data/spacebreaker/advancement/recipes/misc/fission_reactor.json
@@ -355,6 +356,7 @@ fa82d76b7622d241b9373b4556bbfb0f457c42a5 data/spacebreaker/recipe/cryogenic_cani
 5013fca12769e05290308e069f5645e73aa4ed6e data/spacebreaker/recipe/cryogenic_tank.json
 5c196881d925ca4c4ac547c7e27aa3691b69d7fb data/spacebreaker/recipe/electric_motor.json
 b573b226e62f37f2e47bdc5c8ea5d89741884cda data/spacebreaker/recipe/electrolysis/water.json
+1ba2ed3f336f05fe7fbec36df69950e5c3a8d539 data/spacebreaker/recipe/electrolysis_plant.json
 a46399147c5f835dc2bb35ea28cff0e87c547728 data/spacebreaker/recipe/electrolyzer.json
 fb6ff8a36a23fafbd225fea622cd1cb04126e8b3 data/spacebreaker/recipe/eucrite_brick_slab.json
 cd05d820f27c9340bde558a2820636b252bd56f2 data/spacebreaker/recipe/eucrite_brick_slab_from_eucrite_bricks_stonecutting.json

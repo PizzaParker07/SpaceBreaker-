@@ -14,11 +14,25 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
  */
 public class ElectrolyzerGeoRenderer extends GeoBlockRenderer<ElectrolyzerBlockEntity> {
     private final ElectrolyzerRenderer canvas;
+    private final double reach;
 
+    /** The single electrolyzer. */
     public ElectrolyzerGeoRenderer(BlockEntityRendererProvider.Context ctx) {
-        super(new ElectrolyzerGeoModel());
+        this(ctx, new ElectrolyzerGeoModel(), ElectrolyzerRenderer.ELECTROLYZER, 0.25);
+    }
+
+    /** The electrolysis plant: 2 x 2 x 2 from its controller, four cells, twelve lenses, the big screen. */
+    public static ElectrolyzerGeoRenderer plant(BlockEntityRendererProvider.Context ctx) {
+        return new ElectrolyzerGeoRenderer(ctx, new ElectrolyzerGeoModel("electrolysis_plant",
+                new String[]{"water_0", "water_1", "water_2", "water_3"}, 12), ElectrolyzerRenderer.PLANT, 2.5);
+    }
+
+    private ElectrolyzerGeoRenderer(BlockEntityRendererProvider.Context ctx, ElectrolyzerGeoModel model,
+                                    ElectrolyzerRenderer.Layout layout, double reach) {
+        super(model);
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
-        canvas = new ElectrolyzerRenderer(ctx);
+        canvas = new ElectrolyzerRenderer(ctx, layout);
+        this.reach = reach;
     }
 
     @Override
@@ -29,6 +43,6 @@ public class ElectrolyzerGeoRenderer extends GeoBlockRenderer<ElectrolyzerBlockE
 
     @Override
     public AABB getRenderBoundingBox(ElectrolyzerBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(0.25).expandTowards(0, 0.4, 0);
+        return new AABB(be.getBlockPos()).inflate(reach).expandTowards(0, 0.4, 0);
     }
 }
