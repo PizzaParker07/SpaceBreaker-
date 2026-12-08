@@ -1,0 +1,107 @@
+package com.pizzaparker07.spacebreaker.testmod.showcase;
+
+import com.pizzaparker07.spacebreaker.content.fluids.FluidsModule;
+import com.pizzaparker07.spacebreaker.content.machines.MachinesModule;
+import com.pizzaparker07.spacebreaker.content.machines.base.MachineBlock;
+import com.pizzaparker07.spacebreaker.content.machines.base.MachineBlockEntity;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * The flagship pilot (the electrolyzer in its new look) on a concrete pad: one running, one out of power, one with a
+ * full outlet, all facing the camera (south). Close-ups of the running one from the front three-quarter, straight on
+ * at two and three blocks (the live screen must be readable), the hydrogen flank, the three states side by side and
+ * a short sequence of frames for the animation (impeller, bubbles, light chase, graph).
+ */
+final class FlagshipScenario implements ShowcaseScenario {
+    static final int X0 = 0, Z0 = 0;
+    private int gy;
+
+    /** Ground level, read beside the pad's units (their own column reads the top of the machine once built). */
+    private static int ground(ServerLevel level) {
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, X0 - 4, Z0 + 5);
+    }
+
+    private BlockPos unit(int i) {
+        return new BlockPos(X0 + i * 3, gy, Z0);
+    }
+
+    @Override
+    public void build(ServerLevel level) {
+        gy = ground(level);
+        for (int x = X0 - 6; x <= X0 + 12; x++) {
+            for (int z = Z0 - 5; z <= Z0 + 8; z++) {
+                level.setBlock(new BlockPos(x, gy - 1, z), Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(), 2);
+                for (int y = gy; y < gy + 6; y++) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            level.setBlock(unit(i), MachinesModule.ELECTROLYZER.block().get().defaultBlockState()
+                    .setValue(MachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+        }
+        stage(level);
+    }
+
+    /** Puts each unit in its state: 0 running (charged, water in, outlets part full), 1 no power, 2 outlet full. */
+    private void stage(ServerLevel level) {
+        for (int i = 0; i < 3; i++) {
+            if (!(level.getBlockEntity(unit(i)) instanceof MachineBlockEntity be)) {
+                continue;
+            }
+            be.tank(0).setFluid(new FluidStack(Fluids.WATER, i == 1 ? 3_000 : 6_200));
+            be.tank(1).setFluid(new FluidStack(FluidsModule.HYDROGEN.get(), i == 2 ? 8_000 : 2_400));
+            be.tank(2).setFluid(new FluidStack(FluidsModule.OXYGEN.get(), i == 2 ? 8_000 : 1_200));
+            be.energy().setStored(i == 1 ? 0 : 31_000);
+            be.setChanged();
+        }
+    }
+
+    private Consumer<ServerPlayer> restage() {
+        return p -> stage(p.serverLevel());
+    }
+
+    @Override
+    public List<ShowcaseDriver.Shot> shots() {
+        gy = ground(net.minecraft.client.Minecraft.getInstance().getSingleplayerServer().overworld());
+        CameraType fp = CameraType.FIRST_PERSON;
+        double cx = X0 + 0.5, cz = Z0 + 0.5;
+        List<ShowcaseDriver.Shot> s = new ArrayList<>();
+        // let it run a while first so the graph and the levels move
+        s.add(new ShowcaseDriver.Shot("flagship_01_three_quarter", 6000, cx + 0.95, gy + 1.3, cz + 1.45,
+                MoonScenario.yaw(-0.95, -1.45), 30F, true, fp, 120, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_02_front_2m", 6000, cx, gy + 1.62, cz + 2.0, 180F, 32F, true, fp, 60, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_03_front_3m", 6000, cx, gy + 1.62, cz + 3.0, 180F, 20F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_04_hydrogen_flank", 6000, cx - 1.4, gy + 1.15, cz + 0.9,
+                MoonScenario.yaw(1.4, -0.9), 24F, true, fp, 40, restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_05_states", 6000, X0 + 3.5, gy + 1.9, cz + 4.2, 180F, 15F, true, fp, 60,
+                restage(), null));
+        s.add(new ShowcaseDriver.Shot("flagship_06_close_screen", 6000, cx, gy + 0.8, cz + 1.05, 180F, 8F, true, fp, 40, restage(), null));
+        for (int f = 0; f < 8; f++) {
+            s.add(new ShowcaseDriver.Shot(String.format("flagship_anim_%02d", f), 6000, cx + 0.8, gy + 0.95, cz + 1.25,
+                    MoonScenario.yaw(-0.8, -1.25), 18F, true, fp, 3, f == 0 ? restage() : null, null));
+        }
+        // the screen in its new style, opened on the running unit
+        s.add(new ShowcaseDriver.Shot("flagship_07_gui", 6000, cx, gy + 1.62, cz + 2.5, 180F, 20F, false, fp, 50, p -> {
+            stage(p.serverLevel());
+            if (p.level().getBlockEntity(unit(0)) instanceof MachineBlockEntity be) {
+                p.openMenu(be, buf -> buf.writeBlockPos(unit(0)));
+            }
+        }, null));
+        return s;
+    }
+}

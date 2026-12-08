@@ -235,6 +235,13 @@ public final class RocketClientEvents {
             level.addAlwaysVisibleParticle(com.pizzaparker07.spacebreaker.content.rocketry.RocketryParticles.STEAM.get(), true,
                     x + vx * 4, ground + 1.0 + rng.nextDouble() * 0.8, z + vz * 4, vx, 0.004 + rng.nextDouble() * 0.01, vz);
         }
+        // and the cloud boiling up out of the trench itself: billows rising beside the rocket, faster at full thrust
+        if (rng.nextFloat() < quality * 0.18F * power) {
+            double a = rng.nextDouble() * Math.PI * 2, r = 2.2 + rng.nextDouble() * 1.5;
+            level.addAlwaysVisibleParticle(com.pizzaparker07.spacebreaker.content.rocketry.RocketryParticles.STEAM.get(), true,
+                    x + Math.cos(a) * r, ground + 0.6, z + Math.sin(a) * r,
+                    Math.cos(a) * 0.05, 0.08 + rng.nextDouble() * 0.1 * power, Math.sin(a) * 0.05);
+        }
     }
 
     /**
