@@ -125,8 +125,8 @@ class Bone:
 
 class Model:
     def __init__(self, name, density=2, atlas_width=256, kind='block'):
-        """kind: 'block' (block-model frame, files under .../block) or 'armor' (player frame, files under .../armor)."""
-        assert kind in ('block', 'armor')
+        """kind: 'block' or 'item' (block-model frame, files under .../block or .../item) or 'armor' (player frame)."""
+        assert kind in ('block', 'item', 'armor')
         self.kind = kind
         self.name = name
         self.d = density
