@@ -2,16 +2,21 @@
 
 Looping banners for the mod page, filmed in the game with Iris + Complementary Reimagined r5.9.3 (no generated or
 outside images). Each scene comes as a 1280×480 MP4, an 800×300 GIF and a 1280×480 JPG still. `overview.jpg` shows
-the stills side by side. The space station banner waits for the station modules' new look.
+the stills side by side.
 
 | File | Scene | Source |
 |---|---|---|
-| `launch` | From the pad to orbit, one seamless flight | `rocketry` flight burst `69_flight_*`, frames 12–57 |
-| `moon_earth` | Earth from the Moon | `moon` / `03_earth_quarter`, camera drift |
-| `mars_rover` | Driving on Mars | `rover_mars` / `mars_02_driving`, camera drift |
-| `io_lava` | Io's lava lakes | `io` / `04_lava_lake`, camera drift |
+| `launch` | From the pad to orbit, one seamless flight | `rocketry` flight burst `69_flight_*`, frames 12–57, cropped so the rocket sits right of the title |
+| `electrolysis` | The electrolyser's live screen | `flagship` / `flagship_06_close_screen`, camera drift |
+| `moon_earth` | Earth low over the Moon | `moon` / `10c_earthshine_full`, telephoto (fov 30) drift |
+| `mars_rover` | A rover on Mars, close | `rover_mars` / `mars_01_rover`, camera drift |
+| `io_lava` | Io's lava lakes from low down | `io` / `04_lava_lake`, camera drift |
 | `saturn_rings` | Saturn from Enceladus | `enceladus` / `01_saturn_over_enceladus`, camera drift |
-| `reentry` | Separation, reentry glow, parachutes, touchdown | `rocketry` flight burst, frames 86–137 |
+| `tablet` | The mission tablet: start-up and pages | `research` / `3[03458]_*`, slideshow right of the title |
+| `reentry` | Separation, reentry glow, parachutes, touchdown | `rocketry` flight burst, frames 86–137, cropped like `launch` |
+
+Held back: the space station (until the station modules get their new look) and the rocket on the night pad (until
+the floodlight beams are final); both lines are in `shoot.sh`.
 
 ## Making them again
 
