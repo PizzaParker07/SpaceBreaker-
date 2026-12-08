@@ -108,7 +108,7 @@ public class PadFittingsRenderer implements BlockEntityRenderer<TrenchBlockEntit
         }
     }
 
-    private static void box(VertexConsumer vc, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1, int light) {
+    static void box(VertexConsumer vc, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1, int light) {
         Matrix4f m = pose.last().pose();
         // up, down, north, south, west, east (counter-clockwise seen from outside)
         face(vc, m, pose, light, 0, 1, 0, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);

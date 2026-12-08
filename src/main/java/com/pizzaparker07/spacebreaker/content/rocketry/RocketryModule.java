@@ -224,6 +224,10 @@ public final class RocketryModule implements SbModule {
             BLOCK_ENTITIES.register("warning_light", () -> BlockEntityType.Builder.of(
                     com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlockEntity::new, WARNING_LIGHT.get()).build(null));
     @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.ServiceTowerBlockEntity>> SERVICE_TOWER_BE =
+            BLOCK_ENTITIES.register("service_tower", () -> BlockEntityType.Builder.of(
+                    com.pizzaparker07.spacebreaker.content.rocketry.pad.ServiceTowerBlockEntity::new, SERVICE_TOWER.get()).build(null));
+    @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity>> TRENCH_BE =
             BLOCK_ENTITIES.register("flame_trench", () -> BlockEntityType.Builder.of(
                     com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity::new, FLAME_TRENCH.get()).build(null));
