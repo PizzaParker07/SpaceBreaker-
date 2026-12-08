@@ -37,16 +37,18 @@ public final class RocketryClient {
         event.registerEntityRenderer(RocketryModule.ROCKET_ENTITY.get(), RocketRenderer::new);
         event.registerEntityRenderer(RocketryModule.SPENT_STAGE.get(), SpentStageRenderer::new);
         event.registerEntityRenderer(RocketryModule.SATELLITE_ENTITY.get(), SatelliteRenderer::new);
-        event.registerBlockEntityRenderer(RocketryModule.CREW_ARM_BE.get(), CrewArmRenderer::new);
+        event.registerBlockEntityRenderer(RocketryModule.CREW_ARM_BE.get(), PadPartGeoRenderer::arm);
+        event.registerBlockEntityRenderer(RocketryModule.FUEL_UMBILICAL_BE.get(), PadPartGeoRenderer::umbilical);
         event.registerBlockEntityRenderer(RocketryModule.WARNING_LIGHT_BE.get(), WarningLightRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.FLOODLIGHT_BE.get(), FloodlightBeamRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.TRENCH_BE.get(), PadFittingsRenderer::new);
+        event.registerBlockEntityRenderer(RocketryModule.SERVICE_TOWER_BE.get(), TowerGeoRenderer::new);
+        event.registerBlockEntityRenderer(RocketryModule.DOCKING_PORT_BE.get(), DockingFlangeRenderer::new);
     }
 
     @SubscribeEvent
     static void models(ModelEvent.RegisterAdditional event) {
         event.register(RocketRenderer.CANOPY);
-        event.register(CrewArmRenderer.WALKWAY);
     }
 
     @SubscribeEvent

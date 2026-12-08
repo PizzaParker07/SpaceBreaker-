@@ -136,6 +136,18 @@ def uv_box(fr, to):
     }
 
 
+GLOW_DATA = {'block_light': 15, 'sky_light': 15}
+
+
+def front_glow(fr, to, uv):
+    """The lit texels of a running machine's front (<name>_front_glow), a hair in front of it and full bright, so
+    its lamps and screen glow in the dark and under shader packs whatever their emission settings."""
+    el = cube([fr[0], fr[1], fr[2] - 0.01], [to[0], to[1], fr[2] - 0.01], 'glow', faces=('north',), per_face={'north': uv})
+    el['neoforge_data'] = GLOW_DATA
+    el['shade'] = False
+    return el
+
+
 def machine_states(name, model_off, model_on):
     variants = {}
     for facing, y in FACING_Y.items():
@@ -165,6 +177,9 @@ def oxygen_filler():
             cube([12, 3, 2], [13, 7, 6], 'ring', per_face=uv_box([12, 3, 2], [13, 7, 6])),
             cube([4, 3, 1], [12, 4, 2], 'ring', per_face=uv_box([4, 3, 1], [12, 4, 2])),
         ]
+        if suffix:
+            tex['glow'] = b('oxygen_filler_front_glow')
+            els.append(front_glow([2, 2, 6], [14, 11, 14], uv_box([2, 2, 6], [14, 11, 14])['north']))
         write(f'models/block/oxygen_filler{suffix}.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
                                                             'textures': tex, 'elements': els})
     machine_states('oxygen_filler', 'oxygen_filler', 'oxygen_filler_on')
@@ -185,6 +200,9 @@ def suit_station():
             cube([15, 5, 5], [16, 11, 11], {'east': 'ring', **{s: 'steel' for s in ('north', 'south', 'west')}, 'up': 'steel', 'down': 'steel'},
                  per_face={'east': [5, 5, 11, 11], 'north': [0, 0, 1, 6], 'south': [0, 0, 1, 6], 'west': [0, 0, 6, 6], 'up': [0, 0, 1, 6], 'down': [0, 0, 1, 6]}),
         ]
+        if suffix:
+            tex['glow'] = b('suit_station_front_glow')
+            els.append(front_glow([1, 2, 1], [15, 15, 15], [1, 1, 15, 14]))
         write(f'models/block/suit_station{suffix}.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
                                                            'textures': tex, 'elements': els})
     machine_states('suit_station', 'suit_station', 'suit_station_on')
@@ -208,6 +226,9 @@ def oxygen_distributor():
             cube([6, 5, 14], [10, 9, 15], {'south': 'ring', **{s: 'steel' for s in ('north', 'east', 'west')}, 'up': 'steel', 'down': 'steel'},
                  per_face={'south': [6, 6, 10, 10], 'north': [6, 6, 10, 10], 'east': [0, 0, 1, 4], 'west': [0, 0, 1, 4], 'up': [6, 0, 10, 1], 'down': [6, 0, 10, 1]}),
         ]
+        if suffix:
+            tex['glow'] = b('oxygen_distributor_front_glow')
+            els.append(front_glow([2, 2, 2], [14, 11, 14], [2, 3, 14, 12]))
         write(f'models/block/oxygen_distributor{suffix}.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
                                                                  'textures': tex, 'elements': els})
     machine_states('oxygen_distributor', 'oxygen_distributor', 'oxygen_distributor_on')

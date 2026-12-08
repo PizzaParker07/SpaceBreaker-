@@ -1698,7 +1698,7 @@ def service_tower():
     return cv
 
 
-def service_tower_top():
+def service_tower_paint():
     """Painted steel plate (mounting plates of the arm and umbilical)."""
     cv = block_noise(207, TOWER, 2, 4, grain=0.15)
     for i in range(16):
@@ -2249,6 +2249,18 @@ def pad_scorch():
             a = int(200 * (1 - t) ** 1.4)
             c = SCORCH[0] if t < 0.45 else (SCORCH[1] if t < 0.75 else SCORCH[2])
             cv[x, y] = (c[0], c[1], c[2], a)
+    return cv
+
+
+def docking_flange():
+    """Machined aluminium of a docking collar: brushed, a lit edge and a shaded one, a fine groove."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            v = 4 if y < 2 else (1 if y > 13 else (3 if (x + y * 3) % 7 else 2))
+            cv[x, y] = ALPANEL[v]
+    for x in range(16):
+        cv[x, 8] = ALPANEL[1]
     return cv
 
 
@@ -2873,7 +2885,7 @@ def landing_beacon_side():
     return cv
 
 
-AMBER = ramp('#5a2a04', '#8a4508', '#c06a0e', '#e8901a', '#ffb830', '#ffd870', '#fff2c0')
+AMBER = ramp('#5a2a04', '#6e3604', '#804b0a', '#d0820e', '#ff9614', '#ffdc8c', '#fff2c0')
 
 
 def warning_light_base():
@@ -2903,15 +2915,17 @@ def warning_light_lens(phase=None):
             else:
                 # the mirror's beam: brightest at its centre column, wrapping round the dome
                 d = min((x - phase * 2) % 16, (phase * 2 - x) % 16)
-                c = AMBER[6] if d == 0 else AMBER[5] if d <= 2 else AMBER[4]
-                if rib and d > 2:
+                c = AMBER[5] if d <= 1 else AMBER[4]
+                if rib and d > 1:
                     c = AMBER[3]
+                if y in (0, 15):
+                    c = AMBER[2]
             cv[x, y] = c
     return cv
 
 
-GREEN_LENS = ramp('#082a10', '#0d4219', '#166628', '#21923a', '#3cc458', '#86eb94', '#d4fbd8')
-RED_LENS = ramp('#3a0806', '#5e0d0a', '#8c1610', '#c4231a', '#ee3b2c', '#ff7a66', '#ffd0c4')
+GREEN_LENS = ramp('#082a10', '#0d4219', '#0f6928', '#1aa641', '#1ed250', '#aaffbe', '#d4fbd8')
+RED_LENS = ramp('#3a0806', '#5e0d0a', '#73120c', '#c01d14', '#e62319', '#ff9682', '#ffd0c4')
 
 
 def warning_light_lens_red(on=None, lens=None):
@@ -2925,7 +2939,11 @@ def warning_light_lens_red(on=None, lens=None):
             if on is None:
                 c = RED_LENS[0] if rib else RED_LENS[1]
             elif on:
-                c = RED_LENS[4] if rib else (RED_LENS[6] if 5 <= x <= 7 and 4 <= y <= 9 else RED_LENS[5])
+                # saturated glass (pastel would wash out to white under a shader pack's tone mapping), a warm hot
+                # spot in the middle, a darker ring at the rims to part the lens from its housing
+                c = RED_LENS[3] if rib else (RED_LENS[5] if 5 <= x <= 7 and 5 <= y <= 9 else RED_LENS[4])
+                if y in (0, 15):
+                    c = RED_LENS[2]
             else:
                 c = RED_LENS[1] if rib else RED_LENS[2]
             cv[x, y] = c
@@ -3226,7 +3244,7 @@ def export_facility(save):
     save(limit_colours(door_frame()), 'block', 'sliding_door_frame', (140, 230, 0, None))
     save(limit_colours(hazard_stripe()), 'block', 'hazard_stripe', (120, 230, 0, None))
     save(limit_colours(led_panel()), 'block', 'led_panel', (220, 20, 0, None))
-    save(limit_colours(floodlight_face()), 'block', 'floodlight_face', (220, 20, 0, None))
+    save(limit_colours(floodlight_face()), 'block', 'floodlight_face', (220, 20, 0, lambda c: (220, 20, 0, 254) if c[0] > 200 else None))
     save(limit_colours(floodlight_side()), 'block', 'floodlight_side', (140, 230, 0, None))
     save(limit_colours(cable_duct()), 'block', 'cable_duct', (150, 230, 0, None))
     save(limit_colours(pipe_duct()), 'block', 'pipe_duct', (150, 230, 0, None))
@@ -3247,12 +3265,12 @@ def export_facility(save):
         for y in range(16):
             for x in range(16):
                 frames[x, f * 16 + y] = frame[x, y]
-    path = save(frames, 'block', 'warning_light_lens_on')
+    path = save(frames, 'block', 'warning_light_lens_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
     save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
     save(limit_colours(warning_light_lens_red(None, GREEN_LENS)), 'block', 'warning_light_lens_green', (200, 20, 0, None))
-    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     # red, lit: a slow blink (one second on, one off), the bright frame glowing
     blink = Canvas(16, 32)
     for f, on in enumerate((True, False)):
@@ -3260,7 +3278,7 @@ def export_facility(save):
         for y in range(16):
             for x in range(16):
                 blink[x, f * 16 + y] = frame[x, y]
-    path = save(blink, 'block', 'warning_light_lens_red_on')
+    path = save(blink, 'block', 'warning_light_lens_red_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 20\n  }\n}\n')
     save(limit_colours(landing_beacon_top()), 'block', 'landing_beacon_top', (180, 30, 0, None))
@@ -3273,7 +3291,7 @@ def export_facility(save):
     save(flame_trench_top(), 'block', 'flame_trench_top', (140, 230, 0, None))
     save(flame_trench_side(), 'block', 'flame_trench_side', (140, 230, 0, None))
     save(service_tower(), 'block', 'service_tower', (90, 30, 0, None), wrap=False)
-    save(service_tower_top(), 'block', 'service_tower_top', (90, 30, 0, None))
+    save(service_tower_paint(), 'block', 'service_tower_paint', (90, 30, 0, None))
     save(tower_steel(), 'block', 'tower_steel', (140, 230, 0, None))
     save(crew_arm_panel(), 'block', 'crew_arm_panel', (150, 30, 0, None))
     save(tower_beam(), 'block', 'tower_beam', (120, 230, 0, None))
@@ -3303,6 +3321,8 @@ def export_facility(save):
     save(Canvas(16, 16, (255, 255, 255, 255)), 'entity', 'floodlight_beam')
     save(pad_scorch(), 'entity', 'pad_scorch')
     save(pad_mount(), 'entity', 'pad_mount')
+    save(limit_colours(docking_flange(), 8), 'entity', 'docking_flange')
+    save(Canvas(16, 16, (255, 176, 46, 255)), 'entity', 'docking_lamp')
     save(pad_marking(), 'entity', 'pad_marking')
     save(rocket_plume(), 'entity', 'rocket_plume')
     save(rocket_plume_nuclear(), 'entity', 'rocket_plume_nuclear')

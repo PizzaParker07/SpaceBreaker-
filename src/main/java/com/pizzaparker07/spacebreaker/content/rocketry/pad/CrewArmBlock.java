@@ -37,6 +37,12 @@ public class CrewArmBlock extends TowerAttachmentBlock {
         builder.add(EXTENDED);
     }
 
+    /** Drawn by its block entity (GeckoLib); the JSON model stays for the item and particles. */
+    @Override
+    protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
     @Override
     protected VoxelShape shapeNorth() {
         return SHAPE;

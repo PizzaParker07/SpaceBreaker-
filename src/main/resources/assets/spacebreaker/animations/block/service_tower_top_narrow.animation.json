@@ -1,0 +1,59 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.service_tower_top_narrow.beacon": {
+   "loop": true,
+   "animation_length": 2.0,
+   "bones": {
+    "lamp_amber": {
+     "scale": {
+      "0.0": [
+       1,
+       1,
+       1
+      ],
+      "0.699": [
+       1,
+       1,
+       1
+      ],
+      "0.7": [
+       0,
+       0,
+       0
+      ],
+      "1.999": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "lamp_cyan": {
+     "scale": {
+      "0.0": [
+       1,
+       1,
+       1
+      ],
+      "0.699": [
+       1,
+       1,
+       1
+      ],
+      "0.7": [
+       0,
+       0,
+       0
+      ],
+      "1.999": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   }
+  }
+ }
+}

@@ -17,8 +17,9 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
  * The suit's hand tools as GeckoLib item models (tools/models/modules/geo_tools.py), with glowing lamps and screens.
  * Their moving parts are set per frame from the game state rather than keyframed:
  * <ul>
- *   <li>Electric Drill: the bit (or the wide-bore crown) turns and the trigger is pulled while its holder is mining
- *   with it in hand; the status lamp is lit while the battery holds a charge.</li>
+ *   <li>Electric Drill: the bit (or the wide-bore crown) turns and the trigger is pulled while its holder (the local
+ *   player or anyone else in sight) is mining with it in hand; the status lamp is lit while the battery holds a
+ *   charge.</li>
  *   <li>Environment Sensor: a sweep line runs up the screen every two seconds and the antenna tip blinks.</li>
  * </ul>
  */
@@ -52,8 +53,7 @@ public class ToolGeoRenderer<T extends Item & GeoItem> extends GeoItemRenderer<T
         ItemDisplayContext ctx = model.renderer.perspective();
         boolean inHand = ctx != null && ctx.firstPerson() || ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
                 || ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
-        boolean drilling = inHand && mc.player != null && mc.player.getMainHandItem() == stack
-                && mc.gameMode != null && mc.gameMode.isDestroying();
+        boolean drilling = inHand && isDrilling(mc, stack);
         boolean wide = ElectricDrillItem.wideBore(stack);
         // two turns a second while drilling
         float spin = drilling ? time(partialTick) * (float) Math.PI / 5F : 0F;
@@ -67,6 +67,25 @@ public class ToolGeoRenderer<T extends Item & GeoItem> extends GeoItemRenderer<T
         });
         model.getBone("trigger").ifPresent(b -> b.setPosZ(drilling ? 0.6F : 0F));
         model.getBone("led").ifPresent(b -> b.setHidden(!ElectricDrillItem.charged(stack)));
+    }
+
+    /**
+     * Whether the player holding this very stack is mining with it: the local player while the block breaking is in
+     * progress, anyone else while their arm swings (a mining player's swing is sent to everyone nearby), so the bit
+     * turns in other players' hands too without any extra network data.
+     */
+    private static boolean isDrilling(Minecraft mc, ItemStack stack) {
+        if (mc.player != null && mc.player.getMainHandItem() == stack) {
+            return mc.gameMode != null && mc.gameMode.isDestroying();
+        }
+        if (mc.level != null) {
+            for (var player : mc.level.players()) {
+                if (player != mc.player && player.getMainHandItem() == stack) {
+                    return player.swinging;
+                }
+            }
+        }
+        return false;
     }
 
     private static void animateSensor(ToolModel<?> model, float partialTick) {

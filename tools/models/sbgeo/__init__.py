@@ -10,7 +10,8 @@ Outputs (under assets/spacebreaker):
   geo/block/<name>.geo.json             Bedrock geometry 1.12.0, read by GeckoLib
   animations/block/<name>.animation.json
   textures/block/<name>.png             the atlas
-  textures/block/<name>_glowmask.png    emissive texels (GeckoLib's AutoGlowingGeoLayer)
+  textures/block/<name>_glowmask.png    emissive texels (GeckoLib's AutoGlowingGeoLayer); not written when
+                                        nothing glows (GeckoLib rejects an empty mask), Model.has_glow says which
   textures/block/<name>_n.png / _s.png  LabPBR maps (normals from the painting, specular from the materials)
 
 Use::
@@ -277,13 +278,25 @@ class Model:
         folder = self.kind
         tex = os.path.join(ASSETS, 'textures', folder)
         os.makedirs(tex, exist_ok=True)
+        self.has_glow = False
         for suffix, skin in (skins or {None: None}).items():
             atlas, glow, spec, normal = self._paint(W, H, skin)
             if post:
                 post(atlas, glow)       # e.g. fold the sheet to its colour budget
             base = self.name if suffix is None else f'{self.name}_{suffix}'
             atlas.save(os.path.join(tex, f'{base}.png'))
-            glow.save(os.path.join(tex, f'{base}_glowmask.png'))
+            # GeckoLib rejects a glow mask without a single lit texel and AutoGlowingGeoLayer then draws the model
+            # black: a texture set with nothing emissive gets no glow mask (and must not be given the glow layer)
+            glow_path = os.path.join(tex, f'{base}_glowmask.png')
+            lit = any(glow.alpha(x, y) for y in range(glow.h) for x in range(glow.w))
+            self.has_glow = self.has_glow or lit
+            if lit:
+                glow.save(glow_path)
+            else:
+                if os.path.exists(glow_path):
+                    os.remove(glow_path)
+                print(f'  sbgeo: {base} has no emissive texels: no glow mask written, '
+                      f'do not add AutoGlowingGeoLayer to its renderer')
             spec.save(os.path.join(tex, f'{base}_s.png'))
             normal.save(os.path.join(tex, f'{base}_n.png'))
         for rel, obj in ((f'geo/{folder}/{self.name}.geo.json', self._geo(W, H)),

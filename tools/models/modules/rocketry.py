@@ -567,7 +567,7 @@ def launch_facility():
     write('models/item/service_tower.json', {'parent': b('service_tower')})
 
     # crew access arm: hinge housing (block) + walkway (drawn by the block entity renderer)
-    tex = {'steel': b('tower_steel'), 'orange': b('service_tower_top'), 'grate': b('crew_arm_walkway'),
+    tex = {'steel': b('tower_steel'), 'orange': b('service_tower_paint'), 'grate': b('crew_arm_walkway'),
            'rail': b('crew_arm_rail'), 'panel': b('crew_arm_panel'), 'particle': b('tower_steel')}
     housing = [
         el([2, 0, 10], [14, 2, 16], 'steel'),
@@ -603,7 +603,7 @@ def launch_facility():
 
     # fuel umbilical
     utex = {'steel': b('tower_steel'), 'front': b('fuel_umbilical_front'), 'hose': b('fuel_umbilical_hose'),
-            'orange': b('service_tower_top'), 'particle': b('tower_steel')}
+            'orange': b('service_tower_paint'), 'particle': b('tower_steel')}
     umb = [
         el([2, 1, 13], [14, 15, 16], 'orange'),                                   # mounting plate on the tower
         el([3, 3, 6], [13, 13, 13], {'north': 'front', 'south': 'steel', 'east': 'steel', 'west': 'steel', 'up': 'steel', 'down': 'steel'}),

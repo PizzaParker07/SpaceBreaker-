@@ -252,6 +252,21 @@ def io_lava_crust():
     return cv
 
 
+def glow_only(cv, keep):
+    """The pixels of cv that pass keep(rgba), the rest transparent: a full-bright overlay for the glowing parts."""
+    out = Canvas(cv.w, cv.h)
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = cv[x, y]
+            if c[3] and keep(c):
+                out[x, y] = c
+    return out
+
+
+def _seam(c):
+    return c[0] > 80 and c[0] > c[2] + 40
+
+
 def io_lava_crust_glow(c):
     """LabPBR: the seams glow (brighter toward the core), the basalt does not."""
     if not c[3]:
@@ -598,7 +613,10 @@ def export(save):
     # the animation (and the same frames for the LabPBR maps, so the glow follows the seams)
     tex = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'src', 'main', 'resources', 'assets', 'spacebreaker',
                        'textures', 'block')
-    for suffix in ('', '_s', '_n'):
+    # shader packs in their default mode ignore the _s maps: the seams and the vent throat also get full-bright overlays
+    save(glow_only(io_lava_crust(), _seam), 'block', 'io_lava_crust_glow')
+    save(glow_only(vent_top(), lambda c: c[0] > 190 and c[2] < 140), 'block', 'sulfur_vent_top_glow')
+    for suffix in ('', '_s', '_n', '_glow'):
         with open(os.path.join(tex, 'io_lava_crust' + suffix + '.png.mcmeta'), 'w') as fh:
             fh.write('{\n  "animation": {"frametime": 8, "interpolate": true}\n}\n')
     save(grooved_ice(), 'block', 'grooved_ice', ice)

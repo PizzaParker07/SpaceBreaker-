@@ -6,6 +6,7 @@
     },
     "chaos_scale": 950.0,
     "chaos_threshold": 0.62,
+    "margin": 3.4,
     "ridge": {
       "Name": "spacebreaker:europan_ice"
     },

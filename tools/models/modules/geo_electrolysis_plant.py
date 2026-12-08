@@ -3,7 +3,7 @@
 Model space as for every machine: front = north (z 0), viewer's left = +x. The controller is the front right
 bottom block (x 0..16, z 0..16, y 0..16); the model fills x 0..32, y 0..32, z 0..32. Hydrogen is gathered on the
 viewer's left half (+x, red bands, the orange foam-lagged cryogenic store), oxygen on the right (green bands, the
-white store). Bones the Java side drives (client/machines/ElectrolyzerGeoModel with this model's settings):
+white store). Bones the Java side drives (client/machines/FlagshipGeoModel with this model's settings):
   water_0..3            scaled on y to the input tank's level
   bubbles               shown while running; bubble_* rise in the working animation
   impeller_l/_r         flank pumps, spin while running
@@ -159,7 +159,7 @@ def generate():
         if k == 0:
             keys = {0: [1, 1, 1], round(t1 - 0.001, 3): [1, 1, 1], t1: [0, 0, 0], round(LENSES * step, 3): [0, 0, 0]}
         else:
-            keys = {0: [0, 0, 0], t0: [1, 1, 1], round(t1 - 0.001, 3): [1, 1, 1], t1: [0, 0, 0],
+            keys = {0: [0, 0, 0], round(t0 - 0.001, 3): [0, 0, 0], t0: [1, 1, 1], round(t1 - 0.001, 3): [1, 1, 1], t1: [0, 0, 0],
                     round(LENSES * step, 3): [0, 0, 0]}
         chase[f'chase_{k}'] = {'scale': keys}
     m.animation('lights_working', length=round(LENSES * step, 3), loop=True, bones=chase)

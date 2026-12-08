@@ -224,6 +224,10 @@ public final class RocketryModule implements SbModule {
             BLOCK_ENTITIES.register("warning_light", () -> BlockEntityType.Builder.of(
                     com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlockEntity::new, WARNING_LIGHT.get()).build(null));
     @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.ServiceTowerBlockEntity>> SERVICE_TOWER_BE =
+            BLOCK_ENTITIES.register("service_tower", () -> BlockEntityType.Builder.of(
+                    com.pizzaparker07.spacebreaker.content.rocketry.pad.ServiceTowerBlockEntity::new, SERVICE_TOWER.get()).build(null));
+    @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity>> TRENCH_BE =
             BLOCK_ENTITIES.register("flame_trench", () -> BlockEntityType.Builder.of(
                     com.pizzaparker07.spacebreaker.content.rocketry.pad.TrenchBlockEntity::new, FLAME_TRENCH.get()).build(null));
@@ -383,6 +387,9 @@ public final class RocketryModule implements SbModule {
         reg.playToServer(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesignPayload.TYPE,
                 com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesignPayload.STREAM_CODEC,
                 com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesignPayload::handle);
+        reg.playToServer(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuildPayload.TYPE,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuildPayload.STREAM_CODEC,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuildPayload::handle);
         reg.playToServer(com.pizzaparker07.spacebreaker.content.rocketry.net.NearbyStarsPayload.Request.TYPE,
                 com.pizzaparker07.spacebreaker.content.rocketry.net.NearbyStarsPayload.Request.STREAM_CODEC,
                 com.pizzaparker07.spacebreaker.content.rocketry.net.NearbyStarsPayload.Request::handle);
