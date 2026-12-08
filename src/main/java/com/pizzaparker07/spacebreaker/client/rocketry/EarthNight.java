@@ -28,7 +28,7 @@ final class EarthNight {
     /** Grid the land is sampled on for towns (longitude x latitude cells). */
     private static final int LON = 256, LAT = 128;
     /** Grid of the sunset band. */
-    private static final int BAND_LON = 120, BAND_LAT = 60;
+    private static final int BAND_LON = 240, BAND_LAT = 120;
     private static final int TOWN_RGB = 0xFFC870, SUNSET_RGB = 0xFF7A2E;
 
     @Nullable
@@ -135,15 +135,16 @@ final class EarthNight {
             for (int j = 1; j < BAND_LAT - 1; j++) {
                 double lon = (i + 0.5) * dLon - Math.PI, lat = ((j + 0.5) / BAND_LAT - 0.5) * Math.PI;
                 rot.transform(dir(lon, lat), n);
-                float day = n.dot(s);
-                if (Math.abs(day) > 0.09F) {
+                // centred on the renderer's own twilight step (sun just under the horizon)
+                float day = n.dot(s) + 0.015F;
+                if (Math.abs(day) > 0.07F) {
                     continue;
                 }
                 p.set(n).mul(radius * 1.003F).add(center);
                 if (n.dot(p) >= 0) {
                     continue; // turned away from the camera
                 }
-                float a = (1F - Math.abs(day) / 0.09F) * 0.32F * alpha;
+                float a = (1F - Math.abs(day) / 0.07F) * 0.2F * alpha;
                 Vector3f e = rot.transform(dir(lon + dLon / 2, lat), new Vector3f()).mul(radius * 1.003F).add(center).sub(p);
                 Vector3f nn = rot.transform(dir(lon, lat + dLat / 2), new Vector3f()).mul(radius * 1.003F).add(center).sub(p);
                 quad(bb, modelView, p, e, nn, SUNSET_RGB, a);
