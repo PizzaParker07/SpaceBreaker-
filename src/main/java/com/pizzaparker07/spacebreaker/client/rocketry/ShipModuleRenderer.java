@@ -68,6 +68,10 @@ public final class ShipModuleRenderer {
         /** Modules with tinted glass are drawn translucent, so the cockpit's inside shows through its canopy. */
         @Override
         public net.minecraft.client.renderer.RenderType getRenderType(Part part, ResourceLocation texture) {
+            if (holo > 0) {
+                // a hologram: see-through and self-lit, tinted by the renderer's colour
+                return net.minecraft.client.renderer.RenderType.entityTranslucentEmissive(texture);
+            }
             return GLASSY.contains(part.module.id()) ? net.minecraft.client.renderer.RenderType.entityTranslucent(texture)
                     : net.minecraft.client.renderer.RenderType.entityCutoutNoCull(texture);
         }
@@ -92,6 +96,15 @@ public final class ShipModuleRenderer {
             this.objectRenderTranslations = new org.joml.Matrix4f(pose.last().pose());
             scaleModelForRender(this.scaleWidth, this.scaleHeight, pose, part, model, reRender, partialTick, light, overlay);
         }
+
+        /** A hologram is drawn in the yard's cyan, as faint as {@link #holo}. */
+        @Override
+        public software.bernie.geckolib.util.Color getRenderColor(Part part, float partialTick, int light) {
+            if (holo > 0) {
+                return software.bernie.geckolib.util.Color.ofARGB(Math.round(holo * 255), 110, 225, 255);
+            }
+            return super.getRenderColor(part, partialTick, light);
+        }
     }
 
     /**
@@ -108,6 +121,9 @@ public final class ShipModuleRenderer {
         public void render(PoseStack pose, Part part, software.bernie.geckolib.cache.object.BakedGeoModel model,
                            net.minecraft.client.renderer.RenderType renderType, MultiBufferSource buffers,
                            com.mojang.blaze3d.vertex.VertexConsumer buffer, float partialTick, int light, int overlay) {
+            if (holo > 0) {
+                return;   // a hologram has no lamps of its own
+            }
             if (renderType != null && buffers instanceof MultiBufferSource.BufferSource source) {
                 source.endBatch(renderType);
             }
@@ -123,6 +139,8 @@ public final class ShipModuleRenderer {
 
     /** The painted texture of the module being drawn (render thread only); null for the module's own. */
     private static ResourceLocation painted;
+    /** Above 0 while a hologram is drawn: its opacity (render thread only). */
+    private static float holo;
 
     private record Entry(Part part, GeoObjectRenderer<Part> renderer) {
     }
@@ -159,14 +177,24 @@ public final class ShipModuleRenderer {
     /** A laid-out craft in a paint job (null: the modules' own colours). */
     public static void render(ShipAssembler.Layout layout, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint, PoseStack pose,
                               MultiBufferSource buffers, int light, float partialTick) {
-        float len = Math.max(0.001F, layout.length());
-        // the emblem goes on the nose's flanks, or where the nose has little paint there, on the body behind it
+        render(layout, paint, emblemModule(layout, paint), pose, buffers, light, partialTick);
+    }
+
+    /** Which module carries the emblem: the nose's flanks, or where the nose has little paint there, the body behind it. */
+    private static ShipModule emblemModule(ShipAssembler.Layout layout, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint) {
+        if (paint == null || paint.emblem() == 0) {
+            return null;
+        }
         ShipModule nose = layout.parts().stream().map(ShipAssembler.Placed::module).filter(m -> m.slot() == ShipModule.Slot.NOSE).findFirst().orElse(null);
         ShipModule body = layout.parts().stream().map(ShipAssembler.Placed::module)
                 .filter(m -> m.slot() == ShipModule.Slot.TANK || m.slot() == ShipModule.Slot.CARGO || m.slot() == ShipModule.Slot.HAB)
                 .reduce((a, b) -> b).orElse(null);
-        ShipModule emblemOn = paint == null || paint.emblem() == 0 ? null
-                : nose != null && (body == null || ShipPaintTextures.flank(nose) >= 1500) ? nose : body;
+        return nose != null && (body == null || ShipPaintTextures.flank(nose) >= 1500) ? nose : body;
+    }
+
+    private static void render(ShipAssembler.Layout layout, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint, ShipModule emblemOn,
+                               PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+        float len = Math.max(0.001F, layout.length());
         try {
             for (ShipAssembler.Placed p : layout.parts()) {
                 painted = paint == null ? null
@@ -192,5 +220,53 @@ public final class ShipModuleRenderer {
         }
         render(ShipAssembler.layout(modules), pose, buffers, light, partialTick);
         return true;
+    }
+
+    /** A craft as a hologram: see-through cyan, at {@code alpha} opacity (0..1). */
+    public static void renderHologram(ShipAssembler.Layout layout, PoseStack pose, MultiBufferSource buffers, float alpha, float partialTick) {
+        holo = Math.max(0.01F, Math.min(1F, alpha));
+        try {
+            render(layout, null, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, partialTick);
+        } finally {
+            holo = 0;
+        }
+    }
+
+    /** Seconds one part takes to come down onto the craft, and between one part and the next. */
+    public static final float SEAT_TIME = 0.45F, SEAT_GAP = 0.3F;
+
+    /** How long a craft takes to assemble, seconds. */
+    public static float assemblyTime(ShipAssembler.Layout layout) {
+        return layout.parts().isEmpty() ? 0 : (layout.parts().size() - 1) * SEAT_GAP + SEAT_TIME;
+    }
+
+    /**
+     * A craft being put together in its berth, {@code t} seconds after the build: parts seat one after another, tail
+     * first, each coming down from above onto its place; the parts still to come stand as a hologram where they will
+     * go. Returns how many parts have seated (so a caller can play a sound as each one lands).
+     */
+    public static int renderAssembling(ShipAssembler.Layout layout, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint paint, float t,
+                                       PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+        int seated = 0;
+        ShipModule emblemOn = emblemModule(layout, paint);
+        List<ShipAssembler.Placed> parts = layout.parts();
+        for (int i = 0; i < parts.size(); i++) {
+            ShipAssembler.Placed p = parts.get(i);
+            float k = (t - i * SEAT_GAP) / SEAT_TIME;
+            ShipAssembler.Layout one = new ShipAssembler.Layout(List.of(p), layout.length(), layout.axisY(), layout.radius());
+            if (k <= 0) {
+                renderHologram(one, pose, buffers, 0.35F, partialTick);
+                continue;
+            }
+            float e = k >= 1 ? 1 : 1 - (1 - k) * (1 - k) * (1 - k);   // ease out: fast, then settling
+            if (k >= 1) {
+                seated++;
+            }
+            pose.pushPose();
+            pose.translate(0, 3.0 * (1 - e), 0);
+            render(one, paint, emblemOn, pose, buffers, light, partialTick);
+            pose.popPose();
+        }
+        return seated;
     }
 }

@@ -46,6 +46,7 @@ public final class RocketryClient {
         event.registerBlockEntityRenderer(RocketryModule.CREW_ARM_BE.get(), PadPartGeoRenderer::arm);
         event.registerBlockEntityRenderer(RocketryModule.FUEL_UMBILICAL_BE.get(), PadPartGeoRenderer::umbilical);
         event.registerBlockEntityRenderer(RocketryModule.WARNING_LIGHT_BE.get(), WarningLightRenderer::new);
+        event.registerBlockEntityRenderer(RocketryModule.SHIPYARD_CONSOLE_BE.get(), ShipyardHologramRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.FLOODLIGHT_BE.get(), FloodlightBeamRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.TRENCH_BE.get(), PadFittingsRenderer::new);
         event.registerBlockEntityRenderer(RocketryModule.SERVICE_TOWER_BE.get(), TowerGeoRenderer::new);
@@ -68,6 +69,9 @@ public final class RocketryClient {
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         // crafts built at a shipyard: their modules as GeckoLib models (older layouts of whole sections as before)
         com.pizzaparker07.spacebreaker.client.spaceflight.ShipRenderer.setHullRenderer((ship, parts, pose, buffers, light, partialTick) -> {
+            if (ShipAssembly.render(ship, parts, pose, buffers, light, partialTick)) {
+                return;   // just built: still being put together
+            }
             if (!ShipModuleRenderer.render(parts, pose, buffers, light, partialTick)) {
                 ShipHullRenderer.render(parts, pose, buffers, light);
             }
@@ -80,6 +84,7 @@ public final class RocketryClient {
             }
         };
         com.pizzaparker07.spacebreaker.content.rocketry.net.RocketToastPayload.onClient = RocketToast::show;
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuiltPayload.onClient = ShipAssembly::built;
         // high up in a rocket a shader pack's own sky (and clouds) give way to ours, so the climb ends in the orbit sky;
         // the hand-over is spread over a long part of the climb (and of the descent)
         com.pizzaparker07.spacebreaker.compat.client.ShaderSkyPass.spaceView = SpaceView::packSkyAmount;
