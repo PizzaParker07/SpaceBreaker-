@@ -181,12 +181,12 @@ public final class SpaceflightGameTests {
     @GameTest(template = "empty")
     public static void pilotStateCarriesThePocketFlag(GameTestHelper helper) {
         var sent = new com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload(7, ShipEntity.SCENE, 1, 2, 3, 4, 5, 6,
-                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true, 12);
+                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true, 12, true);
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.encode(buf, sent);
         var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
         helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
-        helper.assertTrue(got.pocketReady() && got.landingAssist() && got.emergencyTicks() == 12, "flags lost");
+        helper.assertTrue(got.pocketReady() && got.landingAssist() && got.emergencyTicks() == 12 && got.pocketEdge(), "flags lost");
         helper.succeed();
     }
 
@@ -370,5 +370,28 @@ public final class SpaceflightGameTests {
             falling.discard();
             helper.succeed();
         });
+    }
+
+    /**
+     * The pocket's soft wall: a craft coasting outward past the wall at full RCS speed is turned back before the
+     * exit and never leaves the pocket on its own (stepped exactly as the pocket steps it).
+     */
+    @GameTest(template = "empty")
+    public static void pocketWallTurnsACraftBack(GameTestHelper helper) {
+        double x = ShipEntity.POCKET_EDGE, z = 0;
+        Vec3 v = new Vec3(1.0, 0, 0.2);   // 20 m/s outward, a little sideways
+        double furthest = 0;
+        for (int i = 0; i < 2000; i++) {
+            v = ShipEntity.pocketWall(x, z, v);
+            x += v.x;
+            z += v.z;
+            furthest = Math.max(furthest, Math.hypot(x, z));
+        }
+        helper.assertTrue(furthest < ShipEntity.POCKET_EXIT, "drifted out of the pocket: " + furthest);
+        helper.assertTrue(Math.hypot(x, z) < ShipEntity.POCKET_WALL + 1, "not eased back in: " + Math.hypot(x, z));
+        // inside the wall nothing changes
+        Vec3 calm = new Vec3(0.3, 0, -0.1);
+        helper.assertTrue(ShipEntity.pocketWall(50, 50, calm).equals(calm), "the wall reached in");
+        helper.succeed();
     }
 }

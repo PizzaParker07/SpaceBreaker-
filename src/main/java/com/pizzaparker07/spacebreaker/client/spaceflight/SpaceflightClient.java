@@ -90,6 +90,13 @@ public final class SpaceflightClient {
             g.fill(x0 - 4, 3, x0 + w0 + 4, 17, 0x90000000);
             g.drawString(mc.font, label, x0, 6, 0xFF7CE08A, false);
         }
+        if (s.pocketEdge()) {
+            var edge = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.pocket_edge", POCKET.getTranslatedKeyMessage());
+            int we = mc.font.width(edge);
+            int xe = (g.guiWidth() - we) / 2;
+            g.fill(xe - 4, 20, xe + we + 4, 34, 0x90000000);
+            g.drawString(mc.font, edge, xe, 23, 0xFFE0B040, false);
+        }
         if (s.mode() != ShipEntity.SCENE) {
             return;
         }

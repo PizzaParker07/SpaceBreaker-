@@ -89,6 +89,8 @@ public final class SpaceflightModule implements SbModule {
         lang.add("message.spacebreaker.ship.emergency_return",
                 "Emergency return: brought home with what was left in the tanks (%s m/s). Refuel before flying out again.",
                 "Acil dönüş: tanklarda kalanla eve getirildin (%s m/s). Yeniden çıkmadan önce yakıt al.");
+        lang.add("hud.spacebreaker.ship.pocket_edge", "Edge of the station's orbit: press %s to set out on a journey",
+                "İstasyon yörüngesinin sınırı: yolculuğa çıkmak için %s tuşuna bas");
         lang.add("hud.spacebreaker.ship.landing_assist", "LANDING ASSIST", "İNİŞ DESTEĞİ");
         lang.add("hud.spacebreaker.ship.pocket_ready", "Station orbit: press %s", "İstasyon yörüngesi: %s tuşuna bas");
         lang.add("hud.spacebreaker.ship.warp", "Time ×%s", "Zaman ×%s");

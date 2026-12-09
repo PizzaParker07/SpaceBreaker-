@@ -1178,8 +1178,14 @@ There are two layers, so the station never has to move:
   it in the game.
 - **Take-off.** Climbing 64 blocks over the build limit costs `ShipRules.ascentDeltaV` and puts the craft on a low
   circular orbit over the same spot, in the scene. Only bodies of the scene (Earth, Moon) lead there for now.
-- **Pocket ⇄ scene.** More than 256 blocks from the pocket origin, the craft enters the scene on the 400 km
-  equatorial station orbit. In the scene, O drops it back into the pocket when `ShipRules.pocketReady`.
+- **Pocket ⇄ scene.** Leaving is a decision, never an accident. From 200 blocks off the pocket origin the HUD
+  says "Edge of the station's orbit: press <pocket key> to set out on a journey". A soft wall from 225 blocks eases
+  the craft back, so it can never pass 256 on its own. Pressing the key at the edge enters the scene on the 400 km
+  equatorial station orbit. In the scene, the same key drops back into the pocket when `ShipRules.pocketReady`
+  (the HUD says so).
+- **Emergency return.** In the scene, holding sneak for 3 s (with a countdown on the HUD) brings craft and crew to
+  the station pocket's arrival point, with the tanks as they are. Without a pocket, the crew goes to their respawn
+  point and the craft parks beside the world spawn. Nobody can be shut in.
 - **Crew** stay seated through every hand-over (the rocketry recipe); a `HandOffPayload` lets the client call
   `SeamlessHandOff.expect`. Nobody can step out into the scene.
 - **Default figures:** 5 t dry, 32 t propellant, 120 kN, Isp 450 s (≈ 8.8 km/s): enough for low Earth orbit →
