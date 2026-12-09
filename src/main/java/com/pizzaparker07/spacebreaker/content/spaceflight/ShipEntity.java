@@ -121,9 +121,92 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     /** Set while the craft moves its own crew (a hand-over), so the dismount guard lets them go. */
     private boolean moving;
 
+    /** Collision segments along a long hull, three ahead of the middle box and three behind it. */
+    public static final int SEGMENTS_PER_END = 3;
+    private final ShipPart[] parts = new ShipPart[SEGMENTS_PER_END * 2];
+
     public ShipEntity(EntityType<? extends ShipEntity> type, Level level) {
         super(type, level);
         this.blocksBuilding = true;
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = new ShipPart(this);
+        }
+        // the segments' ids follow the craft's (they have no packets of their own)
+        setId(ENTITY_COUNTER.getAndAdd(parts.length + 1) + 1);
+    }
+
+    @Override
+    public void setId(int id) {
+        super.setId(id);
+        for (int i = 0; i < parts.length; i++) {
+            parts[i].setId(id + i + 1);
+        }
+    }
+
+    @Override
+    public boolean isMultipartEntity() {
+        return true;
+    }
+
+    @Override
+    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
+        return parts;
+    }
+
+    /** The collision segments in use (none for a hull no longer than it is wide). */
+    public List<ShipPart> activeParts() {
+        List<ShipPart> out = new ArrayList<>();
+        for (ShipPart p : parts) {
+            if (p.active()) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Places and sizes the segments for the hull's length and heading: the middle box is width × width, and the rest of
+     * the length is split into {@link #SEGMENTS_PER_END} square boxes at each end.
+     */
+    private void placeParts() {
+        float w = getBbWidth(), h = getBbHeight();
+        // only a designed hull with a size gets segments: the standard hull collides exactly as it always has
+        float extra = entityData.get(HULL).contains("l") ? (hullLength() - w) / 2 : 0;
+        float seg = extra > 0.05F ? extra / SEGMENTS_PER_END : 0;
+        float yaw = getYRot() * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yaw), fz = Mth.cos(yaw);
+        for (int i = 0; i < parts.length; i++) {
+            ShipPart p = parts[i];
+            p.resize(seg, seg > 0 ? h : 0);
+            int k = i % SEGMENTS_PER_END;
+            double side = i < SEGMENTS_PER_END ? 1 : -1;
+            double along = seg > 0 ? side * (w / 2 + (k + 0.5) * seg) : 0;
+            p.xo = p.getX();
+            p.yo = p.getY();
+            p.zo = p.getZ();
+            p.setPos(getX() + fx * along, getY(), getZ() + fz * along);
+        }
+    }
+
+    /** The craft's own segments never block it. */
+    @Override
+    public boolean canCollideWith(Entity other) {
+        return !(other instanceof ShipPart part && part.getParent() == this) && super.canCollideWith(other);
+    }
+
+    /**
+     * Movement that the hull's ends would allow too: each segment in use is swept through the blocks like the craft's
+     * own box, and the move is cut to what all of them can make (a long nose stops at a wall).
+     */
+    private Vec3 limitByParts(Vec3 v) {
+        Vec3 out = v;
+        for (ShipPart p : activeParts()) {
+            Vec3 allowed = Entity.collideBoundingBox(this, v, p.getBoundingBox(), level(), List.of());
+            out = new Vec3(Math.abs(allowed.x) < Math.abs(out.x) ? allowed.x : out.x,
+                    Math.abs(allowed.y) < Math.abs(out.y) ? allowed.y : out.y,
+                    Math.abs(allowed.z) < Math.abs(out.z) ? allowed.z : out.z);
+        }
+        return out;
     }
 
     @Override
@@ -225,6 +308,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         t.putFloat("h", Mth.clamp(height, 1, MAX_HEIGHT));
         entityData.set(HULL, t);
         refreshDimensions();
+        placeParts();
     }
 
     public float hullLength() {
@@ -640,6 +724,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             return;
         }
         super.tick();
+        placeParts();
+        landingAssist = false;
         if (warnCooldown > 0) {
             warnCooldown--;
         }
@@ -790,22 +876,39 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     private boolean tickSurface(ServerLevel level) {
         double g = Environment.gravity(level);
         Vec3 dir = input();
-        double share = burn(thrust * dir.length(), TICK);
         Vec3 v = getDeltaMovement();
+        // landing assist: with flight assist on and the pilot not working the jump or sneak keys, near the ground the
+        // engine holds the descent slow; with nothing left in the tanks it gives up (no make-believe safety)
+        Player p = pilot();
+        boolean override = p != null && (p.jumping || p.isShiftKeyDown());
+        double accelMax = thrust / mass();
+        double height = getY() - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, getBlockX(), getBlockZ());
+        double assistUp = assist && !override && propellant > 0 && !onGround()
+                ? ShipRules.landingAssistThrottle(height, v.y * 20, g, accelMax) : 0;
+        landingAssist = assist && !override && !onGround() && height <= ShipRules.ASSIST_HEIGHT && propellant > 0;
+        Vec3 push = dir.add(0, assistUp, 0);
+        if (push.lengthSqr() > 1) {
+            push = push.normalize();
+        }
+        double share = burn(thrust * push.length(), TICK);
         // m/s² to blocks per tick per tick
-        Vec3 a = dir.scale(share > 0 ? thrust / mass() : 0).add(0, -g, 0).scale(TICK * TICK);
+        Vec3 thrustAccel = push.scale(share > 0 ? accelMax : 0);
+        Vec3 a = thrustAccel.add(0, -g, 0).scale(TICK * TICK);
         v = v.add(a);
         boolean air = Environment.body(level).map(c -> !Environment.isVacuum(level)).orElse(true);
         if (air) {
             v = v.scale(0.98);
-            if (v.y < -CHUTE_SPEED && share == 0) {
-                v = new Vec3(v.x, -CHUTE_SPEED, v.z);
+            // under parachutes: the fall settles at the chute speed, slower still while the engine pushes up
+            double terminal = CHUTE_SPEED * Math.max(0, 1 - Math.max(0, thrustAccel.y) / g);
+            if (v.y < -terminal) {
+                v = new Vec3(v.x, -terminal, v.z);
             }
         }
         if (onGround() && v.y < 0) {
             v = new Vec3(v.x * 0.6, 0, v.z * 0.6);
         }
         boolean airborne = !onGround();
+        v = limitByParts(v);
         setDeltaMovement(v);
         move(MoverType.SELF, v);
         if (airborne && onGround()) {
@@ -815,6 +918,13 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             takeOff(level);
         }
         return share > 0;
+    }
+
+    /** The landing assist is holding the descent this tick (for the HUD). */
+    private boolean landingAssist;
+
+    public boolean landingAssistActive() {
+        return landingAssist;
     }
 
     /** A touchdown faster than this hurts the crew, m/s (a landing leg's stroke takes up the rest). */
@@ -878,6 +988,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (assist && dir.lengthSqr() == 0) {
             v = v.scale(0.9);
         }
+        v = limitByParts(v);
         setDeltaMovement(v);
         move(MoverType.SELF, v);
         if (Math.hypot(getX(), getZ()) > POCKET_EXIT) {
@@ -1040,7 +1151,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level)));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist));
     }
 
     // ------------------------------------------------------------------ save

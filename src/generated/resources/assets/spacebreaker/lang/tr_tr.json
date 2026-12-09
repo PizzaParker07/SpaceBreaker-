@@ -1171,6 +1171,7 @@
   "hud.spacebreaker.rover.solar": "Güneş",
   "hud.spacebreaker.rover.solar_dusty": "Güneş (toz %%%s)",
   "hud.spacebreaker.rover.speed": "%s m/s",
+  "hud.spacebreaker.ship.landing_assist": "İNİŞ DESTEĞİ",
   "hud.spacebreaker.ship.pocket_ready": "İstasyon yörüngesi: %s tuşuna bas",
   "hud.spacebreaker.ship.warp": "Zaman ×%s",
   "hud.spacebreaker.speed": "Hız: %s",

@@ -27,7 +27,33 @@ public final class ShipRules {
     /** Largest deviation from a circular orbit that still drops into a station pocket, m/s. */
     public static final double POCKET_SPEED = 100;
 
+    /** Landing assist: works this close to the ground, m. */
+    public static final double ASSIST_HEIGHT = 40;
+    /** Landing assist: the fastest descent it allows, and the touchdown speed it aims for, m/s. */
+    public static final double ASSIST_DESCENT = 3;
+    public static final double ASSIST_TOUCHDOWN = 1.5;
+    /** Landing assist: how quickly it corrects the descent rate, s. */
+    public static final double ASSIST_RESPONSE = 0.4;
+
     private ShipRules() {
+    }
+
+    /**
+     * Landing assist: the share of full thrust (0..1, pointing up) that brings the descent rate towards
+     * {@link #ASSIST_DESCENT} high up and {@link #ASSIST_TOUCHDOWN} at the ground.
+     *
+     * @param height   above the ground, m
+     * @param vy       vertical velocity, m/s (negative going down)
+     * @param gravity  local gravity, m/s²
+     * @param accelMax the engine's full acceleration on the craft, m/s²
+     */
+    public static double landingAssistThrottle(double height, double vy, double gravity, double accelMax) {
+        if (accelMax <= 0 || height > ASSIST_HEIGHT || vy >= 0) {
+            return 0;
+        }
+        double want = -Math.max(ASSIST_TOUCHDOWN, Math.min(ASSIST_DESCENT, height * 0.1));
+        double accel = (want - vy) / ASSIST_RESPONSE + gravity;
+        return Math.max(0, Math.min(1, accel / accelMax));
     }
 
     public static int warpUp(int warp) {

@@ -1171,6 +1171,7 @@
   "hud.spacebreaker.rover.solar": "Solar",
   "hud.spacebreaker.rover.solar_dusty": "Solar (dust %s%%)",
   "hud.spacebreaker.rover.speed": "%s m/s",
+  "hud.spacebreaker.ship.landing_assist": "LANDING ASSIST",
   "hud.spacebreaker.ship.pocket_ready": "Station orbit: press %s",
   "hud.spacebreaker.ship.warp": "Time ×%s",
   "hud.spacebreaker.speed": "Speed: %s",

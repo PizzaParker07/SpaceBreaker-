@@ -69,7 +69,7 @@ public final class SpaceflightNet {
      */
     public record StatePayload(int entityId, int mode, double px, double py, double pz, double vx, double vy, double vz, double time,
                                float dv, float dvMax, boolean assist, int warp, float speed, float altitude, String body,
-                               boolean pocketReady)
+                               boolean pocketReady, boolean landingAssist)
             implements CustomPacketPayload {
         public static final Type<StatePayload> TYPE = new Type<>(Spacebreaker.id("ship_state"));
         public static final StreamCodec<FriendlyByteBuf, StatePayload> STREAM_CODEC = StreamCodec.of(StatePayload::write, StatePayload::read);
@@ -92,12 +92,13 @@ public final class SpaceflightNet {
             b.writeFloat(p.altitude);
             b.writeUtf(p.body, 64);
             b.writeBoolean(p.pocketReady);
+            b.writeBoolean(p.landingAssist);
         }
 
         static StatePayload read(FriendlyByteBuf b) {
             return new StatePayload(b.readVarInt(), b.readVarInt(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(),
                     b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(), b.readBoolean(), b.readVarInt(),
-                    b.readFloat(), b.readFloat(), b.readUtf(64), b.readBoolean());
+                    b.readFloat(), b.readFloat(), b.readUtf(64), b.readBoolean(), b.readBoolean());
         }
 
         @Override
