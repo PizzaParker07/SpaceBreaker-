@@ -84,6 +84,11 @@ public final class SpaceflightModule implements SbModule {
         lang.add("message.spacebreaker.ship.warp_limited", "Too close for faster time: ×%s at most", "Daha hızlı zaman için fazla yakın: en çok ×%s");
         lang.add("message.spacebreaker.ship.undocked", "Undocked", "Kenetten ayrıldı");
         lang.add("message.spacebreaker.ship.hard_landing", "Hard landing at %s m/s", "%s m/s ile sert iniş");
+        lang.add("hud.spacebreaker.ship.emergency_countdown", "Emergency return in %s s (keep holding sneak)",
+                "Acil dönüş: %s sn (çömelmeyi basılı tut)");
+        lang.add("message.spacebreaker.ship.emergency_return",
+                "Emergency return: brought home with what was left in the tanks (%s m/s). Refuel before flying out again.",
+                "Acil dönüş: tanklarda kalanla eve getirildin (%s m/s). Yeniden çıkmadan önce yakıt al.");
         lang.add("hud.spacebreaker.ship.landing_assist", "LANDING ASSIST", "İNİŞ DESTEĞİ");
         lang.add("hud.spacebreaker.ship.pocket_ready", "Station orbit: press %s", "İstasyon yörüngesi: %s tuşuna bas");
         lang.add("hud.spacebreaker.ship.warp", "Time ×%s", "Zaman ×%s");
