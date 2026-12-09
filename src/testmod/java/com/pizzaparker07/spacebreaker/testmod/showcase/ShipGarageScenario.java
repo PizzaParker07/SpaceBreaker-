@@ -122,6 +122,11 @@ final class ShipGarageScenario implements ShowcaseScenario {
         for (int k = 1; k < 10; k++) {
             s.add(ShowcaseDriver.Shot.stay(String.format(Locale.ROOT, "garage_assemble_%02d", k), 6000, true, CameraType.FIRST_PERSON, 7, null, null));
         }
+        // driven from the keyboard alone: down to the engine slot, open it, one module down (previewed); paint by keys
+        int down = org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, enter = org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, tab = org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,
+                right = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT;
+        s.add(keyed("garage_keys_engine", FIGHTER, down, down, down, down, enter, down));
+        s.add(keyed("garage_keys_paint", FIGHTER, tab, tab, down, down, down, down, right, right, down, right));
         // in flight: painted from the design tag, legs folded up, plumes out of every nozzle
         CraftDesign redFighter = FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1));
         CraftDesign blueExplorer = EXPLORER.withPaint(new ShipPaint(7, 0, 12, 2, 3, 2));
@@ -137,6 +142,22 @@ final class ShipGarageScenario implements ShowcaseScenario {
                     -28 + k * 45, 18, 1.1F));
         }
         return s;
+    }
+
+    /** The garage on a design, then these keys pressed in order (as a player at the keyboard would). */
+    private static ShowcaseDriver.Shot keyed(String name, CraftDesign design, int... keys) {
+        return new ShowcaseDriver.Shot(name, 6000, SHIP.x, SHIP.y + 40, SHIP.z, 0F, 0F, false, CameraType.FIRST_PERSON, 300, p -> {
+        }, () -> {
+            RocketryShowcaseClient.turkish();
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var screen = new com.pizzaparker07.spacebreaker.client.rocketry.GarageScreen(net.minecraft.core.BlockPos.ZERO, design);
+            mc.setScreen(screen);
+            screen.camera(-32, 16, 1);
+            for (int k : keys) {
+                screen.keyPressed(k, 0, 0);
+            }
+            mc.getToasts().clear();
+        });
     }
 
     /** True while the parked crafts are shown burning (set on the client). */

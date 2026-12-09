@@ -154,6 +154,9 @@ public class GarageScreen extends Screen {
         // what the pointer is on decides the preview before anything is drawn
         List<Row> rows = tab == Tab.PAINT ? List.of() : rows();
         Row hover = rowAt(rows, mouseX, mouseY);
+        if (hover == null && keys && !rows.isEmpty()) {
+            hover = rows.get(Mth.clamp(cursor, 0, rows.size() - 1));   // the keyboard's row stands in for the pointer
+        }
         if (hover != null && hover.preview != null) {
             preview = hover.preview;
         }
@@ -167,6 +170,20 @@ public class GarageScreen extends Screen {
         g.enableScissor(previewX(), 20, previewX() + previewW(), height - 6);
         drawCraft(g, shown(), partialTick);
         g.disableScissor();
+        // the keys, quietly under the craft
+        Component hint = Component.translatable(tab == Tab.PAINT ? "ship.spacebreaker.garage.keys_paint" : "ship.spacebreaker.garage.keys");
+        // small type, on as many lines as it takes (two at most)
+        var pose0 = g.pose();
+        float k = 0.7F;
+        List<FormattedCharSequence> hintLines = font.split(hint, (int) ((previewW() - 8) / k));
+        int lines = Math.min(2, hintLines.size());
+        for (int i = 0; i < lines; i++) {
+            pose0.pushPose();
+            pose0.translate(previewX() + previewW() / 2F, height - 8 - (lines - i) * 7, 0);
+            pose0.scale(k, k, 1);
+            g.drawCenteredString(font, hintLines.get(i), 0, 0, 0x808A96A4);
+            pose0.popPose();
+        }
         if (build != null) {
             build.active = design.problems().isEmpty();
         }
@@ -177,7 +194,9 @@ public class GarageScreen extends Screen {
             r.render(g, mouseX, mouseY, partialTick);
         }
         if (hover != null && hover.tooltip != null) {
-            g.renderComponentTooltip(font, hover.tooltip, mouseX, mouseY);
+            boolean byKeys = rowAt(rows, mouseX, mouseY) == null;
+            // beside the row when the keyboard picked it, else at the pointer
+            g.renderComponentTooltip(font, hover.tooltip, byKeys ? 6 + LW - 8 : mouseX, byKeys ? hover.y + ROW + 4 : mouseY);
         }
         statTooltip(g, mouseX, mouseY);
     }
@@ -360,7 +379,10 @@ public class GarageScreen extends Screen {
         int[] chosen = {p.primary(), p.secondary(), p.stripe()};
         for (int w = 0; w < 3; w++) {
             if (g != null) {
-                g.drawString(font, Component.translatable("ship.spacebreaker.paint." + which[w]), x, y, DIM, false);
+                g.drawString(font, Component.translatable("ship.spacebreaker.paint." + which[w]), x, y, keys && paintCursor == w ? ACCENT : DIM, false);
+                if (keys && paintCursor == w) {
+                    g.fill(x - 4, y, x - 2, y + 8, ACCENT);
+                }
             }
             y += 10;
             for (int i = 0; i < ShipPaint.PALETTE.length; i++) {
@@ -388,7 +410,11 @@ public class GarageScreen extends Screen {
         for (int k = 0; k < 3; k++) {
             int v = values[k];
             if (g != null) {
-                g.drawString(font, Component.translatable("ship.spacebreaker.paint." + keys[k]), x, y, DIM, false);
+                boolean focused = this.keys && paintCursor == 3 + k;
+                g.drawString(font, Component.translatable("ship.spacebreaker.paint." + keys[k]), x, y, focused ? ACCENT : DIM, false);
+                if (focused) {
+                    g.fill(x - 4, y, x - 2, y + 20, ACCENT);
+                }
                 g.drawCenteredString(font, Component.translatable("ship.spacebreaker.paint." + keys[k] + "." + names[k][v]), x + (LW - 8) / 2, y + 11, INK);
                 g.drawString(font, "‹", x, y + 11, mx >= x - 2 && mx < x + 14 && my >= y + 9 && my < y + 21 ? ACCENT : INK, false);
                 g.drawString(font, "›", x + LW - 18, y + 11, mx >= x + LW - 26 && mx < x + LW - 8 && my >= y + 9 && my < y + 21 ? ACCENT : INK, false);
@@ -582,6 +608,177 @@ public class GarageScreen extends Screen {
     private static void click() {
         Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                 com.pizzaparker07.spacebreaker.content.audio.SbSounds.UI_GARAGE_SELECT.get(), 1.0F, 0.6F));
+    }
+
+    // ---- keyboard (and anything that maps a controller onto keys) ---------------------------------------------------
+
+    /** True while the keyboard drives the list (the pointer moving hands it back). */
+    private boolean keys;
+    /** The keyboard's row in the left list, and its control on the paint tab (0–2 colours, 3–5 pattern, emblem, wear). */
+    private int cursor, paintCursor;
+
+    @Override
+    public void mouseMoved(double mx, double my) {
+        keys = false;
+        super.mouseMoved(mx, my);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        boolean ctrl = (mods & org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL) != 0, shift = (mods & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0;
+        switch (key) {
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_TAB -> {
+                // the three tabs in turn (Shift: backwards)
+                Tab[] t = Tab.values();
+                tab = t[Math.floorMod(tab.ordinal() + (shift ? -1 : 1), t.length)];
+                cursor = 0;
+                keys = true;
+                click();
+                return true;
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_S -> {
+                if (ctrl) {
+                    send(false);
+                    click();
+                    return true;
+                }
+                return turn(0, -6);
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER, org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE -> {
+                if (ctrl && key != org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE) {
+                    if (design.problems().isEmpty()) {
+                        send(true);
+                        onClose();
+                    }
+                    return true;
+                }
+                return activate();
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_UP, org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN -> {
+                int d = key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP ? -1 : 1;
+                if (tab == Tab.PAINT) {
+                    paintCursor = Mth.clamp(keys ? paintCursor + d : paintCursor, 0, 5);
+                } else {
+                    int n = rows().size();
+                    cursor = n == 0 ? 0 : Mth.clamp(keys ? cursor + d : cursor, 0, n - 1);
+                }
+                keys = true;
+                return true;
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT -> {
+                return tab == Tab.PAINT ? stepPaint(1) : activate();
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE -> {
+                if (tab == Tab.PAINT) {
+                    return key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT && stepPaint(-1);
+                }
+                if (open != null) {
+                    cursor = Mth.clamp(slotRowOf(open), 0, Math.max(0, rows().size() - 1));
+                    open = null;
+                    keys = true;
+                    click();
+                }
+                return true;
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_A -> {
+                return turn(-12, 0);
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_D -> {
+                return turn(12, 0);
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_W -> {
+                return turn(0, 6);
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_EQUAL, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ADD -> {
+                zoom = Mth.clamp(zoom * 1.12F, 0.5F, MAX_ZOOM);
+                return true;
+            }
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_MINUS, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_SUBTRACT -> {
+                zoom = Mth.clamp(zoom / 1.12F, 0.5F, MAX_ZOOM);
+                return true;
+            }
+            default -> {
+                return super.keyPressed(key, scan, mods);
+            }
+        }
+    }
+
+    private int bodies() {
+        return (int) design.modules().stream().filter(GarageSlot.BODY_1::fits).count();
+    }
+
+    /** Where a slot sits in the slot list (some body slots are hidden). */
+    private int slotRowOf(GarageSlot slot) {
+        int i = 0, b = bodies();
+        for (GarageSlot s : GarageSlot.values()) {
+            if (s.body() && s.ordinal() - GarageSlot.BODY_1.ordinal() > b) {
+                continue;
+            }
+            if (s == slot) {
+                return i;
+            }
+            i++;
+        }
+        return 0;
+    }
+
+    /** Turns the camera from the keyboard (degrees). */
+    private boolean turn(float dYaw, float dPitch) {
+        yaw += spin + dYaw;
+        spin = 0;
+        pitch = Mth.clamp(pitch + dPitch, -60, 80);
+        idleTicks = 0;
+        return true;
+    }
+
+    /** The keyboard's row: open a slot, choose a module, or go back. */
+    private boolean activate() {
+        if (tab == Tab.PAINT) {
+            return stepPaint(1);
+        }
+        List<Row> rows = rows();
+        if (rows.isEmpty()) {
+            return true;
+        }
+        Row r = rows.get(Mth.clamp(cursor, 0, rows.size() - 1));
+        GarageSlot before = open;
+        r.click.run();
+        if (open != before) {
+            if (open != null) {
+                // into a slot's list: start on the module it has (else the first choice)
+                List<Row> now = rows();
+                int on = 1;
+                for (int i = 0; i < now.size(); i++) {
+                    if (now.get(i).on) {
+                        on = i;
+                    }
+                }
+                cursor = Math.min(on, now.size() - 1);
+            } else {
+                cursor = slotRowOf(before);
+            }
+        }
+        keys = true;
+        click();
+        return true;
+    }
+
+    /** Changes the focused paint control by one step. */
+    private boolean stepPaint(int d) {
+        ShipPaint p = design.paint();
+        int n = ShipPaint.PALETTE.length;
+        ShipPaint np = switch (paintCursor) {
+            case 0 -> p.withPrimary(Math.floorMod(p.primary() + d, n));
+            case 1 -> p.withSecondary(Math.floorMod(p.secondary() + d, n));
+            case 2 -> p.withStripe(Math.floorMod(p.stripe() + d, n));
+            case 3 -> p.withPattern(Math.floorMod(p.pattern() + d, ShipPaint.PATTERNS.length));
+            case 4 -> p.withEmblem(Math.floorMod(p.emblem() + d, ShipPaint.EMBLEMS.length));
+            default -> p.withWear(Math.floorMod(p.wear() + d, ShipPaint.WEARS.length));
+        };
+        set(design.withPaint(np));
+        keys = true;
+        click();
+        return true;
     }
 
     @Override
