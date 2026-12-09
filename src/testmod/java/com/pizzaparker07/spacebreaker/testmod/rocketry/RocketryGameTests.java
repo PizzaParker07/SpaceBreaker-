@@ -1881,8 +1881,8 @@ public final class RocketryGameTests {
         helper.assertTrue(loaded != null && level.addFreshEntity(loaded), "the old craft loads");
         var tag = loaded.designTag();
         helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
-                && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT.equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)),
-                "a design tag in the factory paint: " + tag);
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.MILITARY_DEFAULT.equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)),
+                "a design tag in its line's factory paint (a military craft): " + tag);
         helper.assertTrue(loaded.nozzles().size() == 2 && loaded.seats().size() == design.stats().seats(), "nozzles and seats: " + loaded.nozzles() + " " + loaded.seats());
         var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
         helper.assertTrue(Math.abs(loaded.hullLength() - lay.length()) < 0.01, "the hull's length: " + loaded.hullLength());
@@ -1933,6 +1933,58 @@ public final class RocketryGameTests {
         var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER.modules());
         for (var p : fighter.parts()) {
             helper.assertTrue(p.lift() == 0 && p.scale() == 1, "a part on a military body is not moved: " + p);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void factoryPaintFollowsTheLineUntilChosen(GameTestHelper helper) {
+        // (a) a new design opens in its line's factory paint
+        var military = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.fresh(List.of("nose_fighter", "body_fighter", "engine_twin_box"));
+        var civil = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.fresh(List.of("nose_capsule", "tank_cylinder", "engine_single"));
+        helper.assertTrue(military.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.MILITARY_DEFAULT) && !military.paintChosen(),
+                "a military design in the military paint: " + military.paint());
+        helper.assertTrue(civil.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CIVIL_DEFAULT), "a civil design in the civil paint: " + civil.paint());
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER.paint()
+                .equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.MILITARY_DEFAULT), "the starter fighter in the military paint");
+        // with no nose the first spine module decides
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.fresh(List.of("tank_sphere", "engine_twin_box")).line()
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Line.CIVIL, "no nose: the first spine module's line");
+        // an untouched paint follows a new nose
+        var renosed = military.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.NOSE,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE));
+        helper.assertTrue(renosed.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CIVIL_DEFAULT), "a civil nose brings the civil paint: " + renosed.paint());
+        // (b) a paint the player chose stays, whatever the nose
+        var mine = new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 4, 11, 2, 1, 1);
+        var chosen = military.withPaint(mine).with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.NOSE,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE));
+        helper.assertTrue(chosen.paint().equals(mine) && chosen.paintChosen(), "the player's paint is kept: " + chosen.paint());
+        // the flag survives saving; a design saved before it keeps a non-factory paint as chosen
+        var nbt = net.minecraft.nbt.NbtOps.INSTANCE;
+        var back = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(nbt,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.encodeStart(nbt, chosen).getOrThrow()).getOrThrow();
+        helper.assertTrue(back.equals(chosen), "saved and loaded with its flag: " + back);
+        net.minecraft.nbt.CompoundTag older = new net.minecraft.nbt.CompoundTag();
+        net.minecraft.nbt.ListTag parts = new net.minecraft.nbt.ListTag();
+        List.of("nose_capsule", "tank_cylinder", "engine_single").forEach(n -> parts.add(net.minecraft.nbt.StringTag.valueOf(n)));
+        older.put("parts", parts);
+        older.put("paint", com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CODEC.encodeStart(nbt, mine).getOrThrow());
+        var olderMine = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(nbt, older).getOrThrow();
+        helper.assertTrue(olderMine.paintChosen() && olderMine.paint().equals(mine), "an older save's own paint counts as chosen");
+        older.put("paint", com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CODEC.encodeStart(nbt,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT).getOrThrow());
+        var olderFactory = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(nbt, older).getOrThrow();
+        helper.assertTrue(!olderFactory.paintChosen() && olderFactory.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CIVIL_DEFAULT),
+                "an older save in the first factory paint takes its line's paint: " + olderFactory.paint());
+        // (c) camouflage blots grow with the craft, more slowly than it (so a long craft has more of them)
+        double small = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.camoCell(10), big = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.camoCell(28);
+        helper.assertTrue(big > small && 28 / big > 10 / small, "blots: " + small + " on a 10-block craft, " + big + " on a 28-block one");
+        // camouflage uses the hull and trim colours only, never the stripe
+        var camo = new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(5, 6, 12, 5, 0, 0);
+        for (int zone = 1; zone <= 3; zone++) {
+            for (int i = 0; i < 50; i++) {
+                helper.assertTrue(camo.colourSlot(zone, i / 50.0, (i * 7 % 50) / 50.0, 14) != 2, "no stripe colour in camouflage");
+            }
         }
         helper.succeed();
     }

@@ -48,8 +48,17 @@ public record ShipPaint(int primary, int secondary, int stripe, int pattern, int
     /** Wear names (translation suffixes), in order. */
     public static final String[] WEARS = {"fresh", "chipped", "sooty"};
 
-    /** Factory paint: white hull, graphite trim, orange stripe. */
+    /** The first factory paint (white hull, graphite trim, orange stripe): what a design saved without paint loads with. */
     public static final ShipPaint DEFAULT = new ShipPaint(0, 3, 12, 1, 0, 1);
+    /** Each line's factory paint (change them here). Military: gunmetal over light grey, orange stripe, dark belly. */
+    public static final ShipPaint MILITARY_DEFAULT = new ShipPaint(2, 1, 12, 1, 0, 0);
+    /** Civil / science: white over light grey, blue stripe, a band round the middle. */
+    public static final ShipPaint CIVIL_DEFAULT = new ShipPaint(0, 1, 8, 4, 0, 0);
+
+    /** The factory paint of a line. */
+    public static ShipPaint defaultFor(ShipModule.Line line) {
+        return line == ShipModule.Line.CIVIL ? CIVIL_DEFAULT : MILITARY_DEFAULT;
+    }
 
     public static final Codec<ShipPaint> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.optionalFieldOf("primary", DEFAULT.primary).forGetter(ShipPaint::primary),
@@ -113,6 +122,17 @@ public record ShipPaint(int primary, int secondary, int stripe, int pattern, int
      * stripe). Pure arithmetic, so the server and any test agree with what the client draws.
      */
     public int colourSlot(int zone, double along, double around) {
+        return colourSlot(zone, along, around, 12);
+    }
+
+    /**
+     * As above for a craft {@code length} blocks long (the camouflage's blots are sized by it). Camouflage uses only
+     * the hull and trim colours, on the stripe zone too.
+     */
+    public int colourSlot(int zone, double along, double around, double length) {
+        if ("camo".equals(PATTERNS[pattern])) {
+            return zone == 2 ? 1 : camo(along * length, around, camoCell(length)) ? 1 : 0;
+        }
         if (zone == 3) {
             return 2;
         }
@@ -126,14 +146,23 @@ public record ShipPaint(int primary, int secondary, int stripe, int pattern, int
             case "stripes" -> Math.abs(Math.sin(around * Math.PI * 2 * 2)) < 0.22 ? 2 : 0;   // racing stripes along the hull
             case "chevron" -> Math.floorMod((int) Math.floor((along * 6 + Math.abs(up) * 1.5)), 2) == 0 ? 0 : 1;
             case "band" -> along > 0.42 && along < 0.58 ? 2 : 0;                  // one wide band round the middle
-            case "camo" -> camo(along, around) ? 1 : 0;
             default -> 0;
         };
     }
 
-    private static boolean camo(double along, double around) {
-        // a few soft blobs from summed waves: the same everywhere for the same texel
-        double v = Math.sin(along * 17.0 + around * 9.0) + Math.sin(along * 7.0 - around * 23.0 + 1.3) + Math.sin(around * 41.0 + 0.7);
-        return v > 0.6;
+    /**
+     * The size of a camouflage blot on a craft this long, blocks: it grows with the craft, but more slowly, so a short
+     * craft wears a few big blots and a long one more of them (a fixed number would look like noise on a small hull).
+     */
+    public static double camoCell(double length) {
+        return 1.5 * Math.sqrt(Math.max(4, length));
+    }
+
+    /** Whether a point {@code blocks} along the hull and {@code around} (0..1) its axis is in a blot. */
+    private static boolean camo(double blocks, double around, double cell) {
+        // round the hull, about nine blocks of skin for a craft of these sizes
+        double u = blocks / cell, v = around * 9.0 / cell;
+        double w = Math.sin(u * 2.1 + v * 1.3) + Math.sin(u * 1.2 - v * 2.4 + 1.7) + 0.6 * Math.sin(u * 3.3 + v * 0.7 + 0.4);
+        return w > 0.35;
     }
 }

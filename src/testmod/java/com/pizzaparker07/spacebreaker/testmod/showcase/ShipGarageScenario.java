@@ -143,6 +143,15 @@ final class ShipGarageScenario implements ShowcaseScenario {
         s.add(view("radial_civil_front", civilKit, 35, 12, 3));
         s.add(view("radial_civil_side", civilKit, 90, 13, 0.5));
         s.add(view("radial_civil_below", civilKit, 120, 11, -4));
+        // camouflage on a short craft and a long one (olive and tan, orange stripe colour that camouflage leaves out)
+        ShipPaint camo = new ShipPaint(5, 6, 12, 5, 0, 0);
+        s.add(flight("camo_fighter", FIGHTER.withPaint(camo), 140, 13, 4));
+        s.add(flight("camo_freighter", FREIGHTER.withPaint(camo), 140, 17, 5));
+        // each line's factory paint (fresh designs: the paint follows the line)
+        s.add(flight("default_military", CraftDesign.fresh(FIGHTER.parts()), 140, 13, 4));
+        s.add(flight("default_military_freighter", CraftDesign.fresh(FREIGHTER.parts()), 140, 17, 5));
+        s.add(flight("default_civil", CraftDesign.fresh(List.of("nose_capsule", "tank_cylinder", "tank_sphere", "engine_quad", "rcs_pods", "sensor_dish")),
+                140, 16, 5));
         // driven from the keyboard alone: down to the engine slot, open it, one module down (previewed); paint by keys
         int down = org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, enter = org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, tab = org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,
                 right = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT;
@@ -290,6 +299,8 @@ final class ShipGarageScenario implements ShowcaseScenario {
             "sensor_dish", "legs_skids"), ShipPaint.DEFAULT);
     private static final CraftDesign SHUTTLE = new CraftDesign(List.of("nose_capsule", "tank_cylinder", "engine_quad", "rcs_pods", "sensor_dish"),
             new ShipPaint(0, 2, 8, 4, 1, 0));
+    private static final CraftDesign FREIGHTER = new CraftDesign(List.of("nose_command", "body_cargo", "body_cargo", "engine_quad_box", "rcs_quads",
+            "sensor_mast", "legs_hydraulic"), ShipPaint.DEFAULT);
     private static final CraftDesign HYBRID = new CraftDesign(List.of("nose_fighter", "tank_sphere", "engine_quad_box", "rcs_quads"), ShipPaint.DEFAULT);
 
     /** The garage screen open on a design: a tab, a slot's list (null: the slots), a pointed-at preview, the camera. */

@@ -18,10 +18,12 @@ import java.util.Optional;
  * the assembler puts a collar where two lines meet. Unknown module names (a module dropped from the catalog) are
  * skipped, so an old save still loads.
  *
- * @param parts module names, kept in that order (nose, bodies tail-ward, engine, hanging parts by slot)
- * @param paint the paint job
+ * @param parts       module names, kept in that order (nose, bodies tail-ward, engine, hanging parts by slot)
+ * @param paint       the paint job
+ * @param paintChosen whether the player picked this paint; while not, the paint follows the craft's line (its
+ *                    factory paint, {@link ShipPaint#defaultFor}) as modules change. A chosen paint is never replaced.
  */
-public record CraftDesign(List<String> parts, ShipPaint paint) {
+public record CraftDesign(List<String> parts, ShipPaint paint, boolean paintChosen) {
     /** Most body sections between the nose and the engine. */
     public static final int MAX_BODIES = 3;
     /** The garage's slots, in the order the screen lists them. Bodies are three slots of their own. */
@@ -58,18 +60,48 @@ public record CraftDesign(List<String> parts, ShipPaint paint) {
     }
 
     /** A first craft for an empty console: the angular fighter. */
-    public static final CraftDesign STARTER = new CraftDesign(List.of("nose_fighter", "body_fighter", "engine_twin_box", "wings_delta",
-            "rcs_quads", "legs_hydraulic"), ShipPaint.DEFAULT);
-    public static final CraftDesign EMPTY = new CraftDesign(List.of(), ShipPaint.DEFAULT);
+    public static final CraftDesign STARTER = fresh(List.of("nose_fighter", "body_fighter", "engine_twin_box", "wings_delta",
+            "rcs_quads", "legs_hydraulic"));
+    public static final CraftDesign EMPTY = fresh(List.of());
 
     public static final Codec<CraftDesign> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.listOf().fieldOf("parts").forGetter(CraftDesign::parts),
-            ShipPaint.CODEC.optionalFieldOf("paint", ShipPaint.DEFAULT).forGetter(CraftDesign::paint)
-    ).apply(i, CraftDesign::new));
+            ShipPaint.CODEC.optionalFieldOf("paint").forGetter(d -> java.util.Optional.of(d.paint())),
+            Codec.BOOL.optionalFieldOf("paint_chosen").forGetter(d -> java.util.Optional.of(d.paintChosen()))
+    ).apply(i, CraftDesign::load));
     public static final StreamCodec<ByteBuf, CraftDesign> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.stringUtf8(64).apply(ByteBufCodecs.list(32)), CraftDesign::parts,
             ShipPaint.STREAM_CODEC, CraftDesign::paint,
+            ByteBufCodecs.BOOL, CraftDesign::paintChosen,
             CraftDesign::new);
+
+    /** A design with a paint given outright: counted as chosen. */
+    public CraftDesign(List<String> parts, ShipPaint paint) {
+        this(parts, paint, true);
+    }
+
+    /** A new design in its line's factory paint (not chosen, so it follows the line as modules change). */
+    public static CraftDesign fresh(List<String> parts) {
+        CraftDesign d = new CraftDesign(parts, ShipPaint.MILITARY_DEFAULT, false);
+        return new CraftDesign(d.parts(), ShipPaint.defaultFor(d.line()), false);
+    }
+
+    /**
+     * A saved design. One saved before the flag: a paint other than the first factory paint was the player's; the
+     * first factory paint, or none, was never touched and follows the line.
+     */
+    private static CraftDesign load(List<String> parts, java.util.Optional<ShipPaint> paint, java.util.Optional<Boolean> chosen) {
+        boolean picked = chosen.orElseGet(() -> paint.isPresent() && !paint.get().equals(ShipPaint.DEFAULT));
+        return picked ? new CraftDesign(parts, paint.orElse(ShipPaint.DEFAULT), true) : fresh(parts);
+    }
+
+    /** The craft's line: its nose's, or with no nose its first spine module's (military for an empty design). */
+    public ShipModule.Line line() {
+        List<ShipModule> mods = modules();
+        return mods.stream().filter(m -> m.slot() == ShipModule.Slot.NOSE).findFirst()
+                .or(() -> mods.stream().filter(m -> m.slot().spine).findFirst())
+                .map(ShipModule::line).orElse(ShipModule.Line.MILITARY);
+    }
 
     /**
      * An older section design (from the first shipyard screen) as modules of the civil line: the cockpit as the
@@ -96,7 +128,7 @@ public record CraftDesign(List<String> parts, ShipPaint paint) {
         if (old.solarWings() > 0) {
             out.add("wings_delta");
         }
-        return new CraftDesign(out, ShipPaint.DEFAULT);
+        return fresh(out);
     }
 
     public CraftDesign {
@@ -209,11 +241,13 @@ public record CraftDesign(List<String> parts, ShipPaint paint) {
             out.add(engine.id());
         }
         hanging.forEach(h -> out.add(h.id()));
-        return new CraftDesign(out, paint);
+        // a paint the player never picked follows the craft's line (a new nose can change it)
+        return paintChosen ? new CraftDesign(out, paint, true) : fresh(out);
     }
 
+    /** This design in a paint the player picked. */
     public CraftDesign withPaint(ShipPaint p) {
-        return new CraftDesign(parts, p);
+        return new CraftDesign(parts, p, true);
     }
 
     public ShipStats stats() {
