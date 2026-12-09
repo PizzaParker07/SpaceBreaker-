@@ -104,6 +104,19 @@ public final class ShaderSkyPass {
         return spaceViewAmount() > 0.002F;
     }
 
+    /**
+     * Whether the pack's own sky is not seen at all right now: our sky replaces it fully (a space world, or a space
+     * view at full strength). While a space view is only partly in, ours is laid over the pack's, which must then still
+     * be drawn underneath.
+     */
+    public static boolean replacesPackSkyFully() {
+        if (!active()) {
+            return false;
+        }
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && (SpaceSky.kind(level).ownSky() || spaceViewAmount() >= 0.999F);
+    }
+
     /** Whether the pack's sky must be replaced in the current world right now. */
     public static boolean active() {
         CompatConfig.SkyMode mode = CompatConfig.skyMode();
