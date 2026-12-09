@@ -395,6 +395,29 @@ public final class SpaceflightGameTests {
         helper.succeed();
     }
 
+    /** In a station pocket even a heavy, low-thrust design moves briskly on its thrusters; a design can set its own. */
+    @GameTest(template = "empty")
+    public static void pocketThrustersAreBriskEvenOnLowThrustDesigns(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        // an explorer-like design: 1 m/s² from its main engine, 0.1 m/s² from 10 % of it
+        ship.setSpec(20_000, 10_000, 30_000, 900);
+        helper.assertTrue(ship.rcsAcceleration() >= ShipEntity.RCS_MIN_ACCEL - 1e-9, "sluggish: " + ship.rcsAcceleration() + " m/s²");
+        // the default craft keeps its 10 % share when that is brisker
+        ShipEntity standard = place(helper, new Vec3(4, 2, 4));
+        helper.assertTrue(Math.abs(standard.rcsThrust() - Math.max(0.1 * ShipEntity.DEFAULT_THRUST,
+                ShipEntity.RCS_MIN_ACCEL * standard.mass())) < 1e-6, "default thrusters changed");
+        ship.setRcs(50_000, 250);
+        helper.assertTrue(ship.rcsThrust() == 50_000, "a design's thrusters ignored");
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        ship.saveWithoutId(saved);
+        ShipEntity copy = SpaceflightModule.SPACECRAFT.get().create(helper.getLevel());
+        copy.load(saved);
+        helper.assertTrue(copy.rcsThrust() == 50_000, "thrusters not saved");
+        ship.discard();
+        standard.discard();
+        helper.succeed();
+    }
+
     /** Fuel warnings at 50, 25 and 10 %, once each, given again after refuelling; and the controls hint only once. */
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void fuelWarningsAndTheFirstBoardingHint(GameTestHelper helper) {

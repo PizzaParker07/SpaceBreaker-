@@ -1183,6 +1183,9 @@ There are two layers, so the station never has to move:
   the craft back, so it can never pass 256 on its own. Pressing the key at the edge enters the scene on the 400 km
   equatorial station orbit. In the scene, the same key drops back into the pocket when `ShipRules.pocketReady`
   (the HUD says so).
+- **Pocket thrusters.** In a pocket the craft moves on its attitude thrusters, never slower than 4 m/s² even for
+  low-thrust designs: by default the larger of 10 % of the engine and 4 m/s² × mass, at Isp 220 s from the main
+  tank. A design can set its own with `ShipEntity.setRcs(thrustN, isp)` (saved with the craft).
 - **Emergency return.** In the scene, holding sneak for 3 s (with a countdown on the HUD) brings craft and crew to
   the station pocket's arrival point, with the tanks as they are. Without a pocket, the crew goes to their respawn
   point and the craft parks beside the world spawn. Nobody can be shut in.
