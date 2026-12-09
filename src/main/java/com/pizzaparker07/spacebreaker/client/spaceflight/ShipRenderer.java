@@ -46,43 +46,45 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot())));
             h.render(ship, parts, pose, buffers, light, partialTick);
-            plumes(ship, pose, buffers, partialTick);
+            plumes(ship, pose, buffers, partialTick, false);
             pose.popPose();
             return;
         }
         super.render(ship, yaw, partialTick, pose, buffers, light);
+        // the standard hull's plume, in the same frame as the model (yaw, then pitch in space)
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot())));
+        if (ship.mode() != ShipEntity.SURFACE) {
+            pose.translate(0, 1.5, 0);
+            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, ship.xRotO, ship.getXRot())));
+            pose.translate(0, -1.5, 0);
+        }
+        plumes(ship, pose, buffers, partialTick, true);
+        pose.popPose();
     }
 
+    /** Where the standard hull's bell ends, craft frame (feet at the origin, nose +z), and its plume size. */
+    static final net.minecraft.world.phys.Vec3 STANDARD_NOZZLE = new net.minecraft.world.phys.Vec3(0, 1.5, -3.25);
+    static final float STANDARD_NOZZLE_SCALE = 1.35F;
+
     /**
-     * Exhaust plumes for a designed hull: one out of each nozzle the shipyard gave ({@link ShipEntity#nozzles()}),
-     * pointing back (−z), as long as the throttle, full-bright. The standard hull has its own plume in the model.
+     * Exhaust plumes ({@link PlumeRenderer}): out of each nozzle the shipyard gave a designed hull
+     * ({@link ShipEntity#nozzles()}), or out of the standard hull's bell. The pose is the craft's frame turned by yaw.
      */
-    private static void plumes(ShipEntity ship, PoseStack pose, MultiBufferSource buffers, float partialTick) {
+    private static void plumes(ShipEntity ship, PoseStack pose, MultiBufferSource buffers, float partialTick, boolean standard) {
         float throttle = ship.throttle(partialTick);
         if (throttle <= 0.01F) {
             return;
         }
-        var blocks = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
-        var state = net.minecraft.world.level.block.Blocks.SHROOMLIGHT.defaultBlockState();
-        float flicker = 0.9F + 0.15F * (float) Math.sin((ship.tickCount + partialTick) * 2.3);
+        boolean vacuum = com.pizzaparker07.spacebreaker.core.env.Environment.isVacuum(ship.level());
+        float time = ship.tickCount + partialTick;
+        if (standard) {
+            PlumeRenderer.render(pose, buffers, STANDARD_NOZZLE, new net.minecraft.world.phys.Vec3(0, 0, -1), STANDARD_NOZZLE_SCALE,
+                    throttle, vacuum, time);
+            return;
+        }
         for (ShipEntity.Nozzle n : ship.nozzles()) {
-            pose.pushPose();
-            pose.translate(n.pos().x, n.pos().y, n.pos().z);
-            // turn the plume's local -z onto the nozzle's direction
-            org.joml.Vector3f from = new org.joml.Vector3f(0, 0, -1);
-            org.joml.Vector3f to = new org.joml.Vector3f((float) n.dir().x, (float) n.dir().y, (float) n.dir().z);
-            pose.mulPose(new org.joml.Quaternionf().rotationTo(from, to));
-            float len = 2.5F * n.scale() * throttle * flicker;
-            for (int k = 0; k < 3; k++) {
-                float w = (0.9F - 0.25F * k) * n.scale(), l = len * (0.45F + 0.3F * k);
-                pose.pushPose();
-                pose.translate(-w / 2, -w / 2, -l);
-                pose.scale(w, w, l);
-                blocks.renderSingleBlock(state, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-                pose.popPose();
-            }
-            pose.popPose();
+            PlumeRenderer.render(pose, buffers, n.pos(), n.dir(), n.scale(), throttle, vacuum, time);
         }
     }
 

@@ -1144,6 +1144,11 @@ There are two layers, so the station never has to move:
   solar wings, and an engine bell. A glowing plume shows while the engine fires. In space the hull pitches with the
   pilot's view; on a surface it stays level. A shipyard design gives its part list with `ShipEntity.setLayout`,
   and the shipyard's client draws it through `ShipRenderer.setHullRenderer`.
+- **Exhaust plumes** (`client/spaceflight/PlumeRenderer`): light, not blocks. Each plume is three nested tapering
+  cones of vertex colour, blended additively with no depth writes: a short white-blue core, an orange body, and a
+  long red sheath that fades out at the tip. The length follows `throttle(partialTick)` and the thickness the
+  nozzle's scale. In vacuum the plume spreads wide and faint; in air it stays narrow. The standard hull and every
+  designed hull's nozzles use it. Before/after: `docs/screenshots/spaceflight/plume_before_after.jpg`.
 - **Shipyard hooks** (for rocketry's garage):
   - `setDesignTag(CompoundTag)`: synced and saved, opaque to the craft.
   - `setHullSize(length, width, height)`: clamped to 29 × 13 × 13. The hitbox is width × height, because Minecraft
