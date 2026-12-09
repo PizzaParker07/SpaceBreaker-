@@ -131,6 +131,8 @@ final class ShipGarageScenario implements ShowcaseScenario {
         // proof that a garage design builds: the fighter put in a shipyard berth by the real build step
         s.add(built("garage_build_berth", 12, 6, 17));
         s.add(built("garage_build_berth_close", 3, 3, 9));
+        // the garage at the yard's console with the docked craft a third full and the depot dry: its fuel bar
+        s.add(berthFuel("garage_berth_fuel"));
         // the design as a hologram in the berth, then the build: parts seat one by one (frames a few ticks apart)
         s.add(yard("garage_holo", 3, 3, 9, 300, false));
         s.add(yard("garage_assemble_00", 3, 3, 9, 6, true));
@@ -186,6 +188,30 @@ final class ShipGarageScenario implements ShowcaseScenario {
             for (int k : keys) {
                 screen.keyPressed(k, 0, 0);
             }
+            mc.getToasts().clear();
+        });
+    }
+
+    private static ShowcaseDriver.Shot berthFuel(String name) {
+        ShowcaseDriver.Shot built = yard(name, 3, 3, 9, 200, true);
+        net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST;
+        net.minecraft.core.BlockPos mouth = YARD.relative(east, 3).above(2);
+        net.minecraft.core.BlockPos console = mouth.relative(east).below().relative(east.getClockWise(), -2);
+        return new ShowcaseDriver.Shot(name, built.time(), built.x(), built.y(), built.z(), built.yaw(), built.pitch(), false, built.camera(), 200, p -> {
+            built.serverSetup().accept(p);
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);   // (a creative player beside it would fill it at once)
+            p.getAbilities().flying = true;
+            p.onUpdateAbilities();
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity ship : level.getEntitiesOfClass(ShipEntity.class, new AABB(Vec3.atCenterOf(YARD), Vec3.atCenterOf(YARD)).inflate(80))) {
+                ship.setPropellant(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.capacity(ship) * 0.3);
+            }
+        }, () -> {
+            RocketryShowcaseClient.turkish();
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var screen = new com.pizzaparker07.spacebreaker.client.rocketry.GarageScreen(console, FIGHTER);
+            screen.camera(-32, 16, 1);
+            mc.setScreen(screen);
             mc.getToasts().clear();
         });
     }

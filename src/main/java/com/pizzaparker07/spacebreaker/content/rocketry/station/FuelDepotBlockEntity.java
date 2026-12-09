@@ -125,6 +125,16 @@ public class FuelDepotBlockEntity extends BlockEntity {
         return energy;
     }
 
+    /** Ports this depot serves (found every few seconds). */
+    List<BlockPos> ports() {
+        return ports;
+    }
+
+    /** One of the four tanks (0 RP-1, 1 liquid oxygen, 2 liquid methane, 3 liquid hydrogen). */
+    FluidTank tank(int i) {
+        return tanks[i];
+    }
+
     public int stored(int tank) {
         return tanks[tank].getFluidAmount();
     }
@@ -149,10 +159,18 @@ public class FuelDepotBlockEntity extends BlockEntity {
         }
         be.sincePump = 0;
         int cost = PUMP_FE_PER_TICK * PUMP_INTERVAL;
-        if (be.energy.getEnergyStored() < cost || be.ports.isEmpty()) {
+        if (be.ports.isEmpty()) {
             return;
         }
-        boolean moved = false;
+        boolean powered = be.energy.getEnergyStored() >= cost;
+        boolean movedToShips = ShipRefuel.serve(level, pos, be, powered);
+        if (!powered) {
+            if (movedToShips) {
+                be.setChanged();
+            }
+            return;
+        }
+        boolean moved = movedToShips;
         List<RocketEntity> served = new ArrayList<>();
         for (BlockPos port : be.ports) {
             RocketEntity rocket = DockingPortBlockEntity.dockedAt(level, port);

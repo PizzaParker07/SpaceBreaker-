@@ -57,6 +57,10 @@ Design, build and fly a spacecraft of your own.
 {image spacebreaker:textures/gui/guide/berth_hologram.png 144 81}
 
 **Flying:** board with {key key.use}. Your view turns the craft; {key key.forward}/{key key.back} push along it, {key key.left}/{key key.right} sideways and {key key.jump} up. Firing in the berth lets go of the clamps. {key key.spacebreaker.ship_assist} turns flight assist on and off; while it is on, the descent is held slow near the ground. In space {key key.spacebreaker.ship_warp_up}/{key key.spacebreaker.ship_warp_down} speed time up and down; in the station band {key key.spacebreaker.ship_pocket} joins the station's orbit. {key key.sneak} to get out.
+
+**Refuelling:** docked in its berth, the craft takes propellant from the shipyard's {item spacebreaker:fuel_depot}: methane and liquid oxygen, or liquid hydrogen for a nuclear engine. Fill the depot by pipe or bucket and give it power. If it is dry or unpowered the pilot is told, and the garage shows the docked craft's fuel bar. In creative a docked craft fills at once, for free.
+
+**Emergency return:** if you run out of propellant and cannot get down, hold {key key.sneak} for **3 seconds**: the emergency return starts.
 {recipe spacebreaker:rocketry/shipyard_module}
 
 ## Habitat module kit
