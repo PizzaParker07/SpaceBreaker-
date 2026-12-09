@@ -58,6 +58,10 @@ Kendi uzay aracını burada tasarlar, inşa eder ve uçurursun.
 {image spacebreaker:textures/gui/guide/berth_hologram.png 144 81}
 
 **Uçmak:** araca {key key.use} ile bin. Bakış yönü aracı çevirir; {key key.forward}/{key key.back} bakış yönünde, {key key.left}/{key key.right} yana, {key key.jump} yukarı iter. Yuvadayken itici ateşlemek kenetleri bırakır. {key key.spacebreaker.ship_assist} uçuş desteğini açar ve kapatır; açıkken yere yaklaşınca iniş yavaş tutulur. Uzayda {key key.spacebreaker.ship_warp_up}/{key key.spacebreaker.ship_warp_down} zamanı hızlandırır ve yavaşlatır; istasyon kuşağındaysan {key key.spacebreaker.ship_pocket} istasyon yörüngesine girer. İnmek için {key key.sneak}.
+
+**Yakıt ikmali:** araç yuvaya kenetliyken tersanenin {item spacebreaker:fuel_depot}'sundan yakıt alır: metan ve sıvı oksijen, nükleer motorda sıvı hidrojen. Depoyu boru ya da kovayla doldur, ona enerji ver. Depo boşsa ya da enerjisi yoksa pilot uyarılır; garajda yuvadaki aracın yakıt çubuğu görünür. Yaratıcı modda kenetli araç anında ve bedava dolar.
+
+**Acil dönüş:** yakıtın biter de inemezsen {key key.sneak}'i **3 saniye** basılı tut: acil dönüş başlar.
 {recipe spacebreaker:rocketry/shipyard_module}
 
 ## Yaşam modülü kiti
