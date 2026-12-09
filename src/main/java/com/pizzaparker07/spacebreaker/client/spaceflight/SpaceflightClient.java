@@ -171,6 +171,7 @@ public final class SpaceflightClient {
             return;
         }
         last = p;
+        cockpit = cockpitOf(p);
         long now = mc.level.getGameTime();
         // states come every tick; the orbit prediction behind the readout is redone a few times a second
         if (readout == null || now - lastAt >= 5 || now < lastAt) {
@@ -187,6 +188,42 @@ public final class SpaceflightClient {
             // on a surface: the vertical speed (negative going down) and the height above the ground
             return CockpitReadout.of(new FlightReadout(p.body(), p.vy(), Math.max(0, p.altitude()), true, p.dv(), p.dvMax(), p.assist(),
                     List.of(), Double.NaN, Double.NaN));
+        }
+        Relative relative = relative(p);
+        if (relative == null) {
+            return null;
+        }
+        BodySystem sys = relative.sys();
+        AstroBody earth = sys.require(SpaceScene.CENTRAL);
+        AstroBody target = relative.body();
+        Vec3 cp = relative.centre();
+        StateVector rel = relative.state();
+        double r = rel.position().length();
+        double radial = rel.velocity().dot(rel.position()) / Math.max(r, 1);
+        List<OrbitPredictor.Segment> path;
+        try {
+            path = OrbitPredictor.predict(sys, target, rel, p.time(), HORIZON, STEP, 3);
+        } catch (RuntimeException e) {
+            path = List.of();
+        }
+        CockpitReadout out = CockpitReadout.of(new FlightReadout(target.id(), radial, r - target.radius(), true, p.dv(), p.dvMax(), p.assist(),
+                path, Double.NaN, Double.NaN));
+        if (target != earth) {
+            var centre = SpaceScene.toBlocks(cp);
+            double drawn = SpaceScene.SCALE.displayRadius(target.radius(), Math.max(cp.length(), earth.radius()), SpaceSceneLayout.minRadius(target.id()));
+            out = out.withTarget(centre, drawn);
+        }
+        return out;
+    }
+
+    /** The craft's state about the body whose sphere of influence it is in (scene only), and where that body is. */
+    record Relative(BodySystem sys, AstroBody body, Vec3 centre, StateVector state) {
+    }
+
+    static Relative relative(SpaceflightNet.StatePayload p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (p.mode() != ShipEntity.SCENE || mc.level == null) {
+            return null;
         }
         var sysOpt = SpaceScene.system(mc.level);
         if (sysOpt.isEmpty()) {
@@ -209,23 +246,62 @@ public final class SpaceflightClient {
                 cv = sys.velocity(b, p.time()).sub(sys.velocity(earth, p.time()));
             }
         }
-        StateVector rel = new StateVector(pos.sub(cp), vel.sub(cv));
-        double r = rel.position().length();
-        double radial = rel.velocity().dot(rel.position()) / Math.max(r, 1);
-        List<OrbitPredictor.Segment> path;
-        try {
-            path = OrbitPredictor.predict(sys, target, rel, p.time(), HORIZON, STEP, 3);
-        } catch (RuntimeException e) {
-            path = List.of();
+        return new Relative(sys, target, cp, new StateVector(pos.sub(cp), vel.sub(cv)));
+    }
+
+    /**
+     * Everything a cockpit's instruments show, from the last state the server sent.
+     *
+     * @param mode          {@link ShipEntity#SCENE}, {@link ShipEntity#POCKET} or {@link ShipEntity#SURFACE}
+     * @param body          the body flown about (scene) or the world's body id (elsewhere; may be empty)
+     * @param fuel          propellant left, share of the tanks (0 to 1)
+     * @param dv            delta-v left and with full tanks, m/s
+     * @param speed         speed, m/s (scene: about the body flown about; elsewhere: in the world)
+     * @param verticalSpeed climb rate, m/s (negative going down; scene: the radial speed)
+     * @param altitude      height, m (scene: above the body's surface; elsewhere: above the ground below)
+     * @param apoapsis      highest and lowest points of the orbit above the surface, m (scene only; NaN otherwise,
+     * @param periapsis     and the apoapsis NaN on an escape path)
+     * @param throttle      engine throttle, 0 to 1
+     * @param gear          landing gear down
+     * @param assist        flight computer on
+     * @param landingAssist the landing assist is flying the descent
+     * @param warp          time warp (scene; 1 elsewhere)
+     */
+    public record Cockpit(int mode, String body, double fuel, double dv, double dvMax, double speed, double verticalSpeed,
+                          double altitude, double apoapsis, double periapsis, double throttle, boolean gear, boolean assist,
+                          boolean landingAssist, int warp, boolean pocketReady, boolean pocketEdge, int emergencyTicks) {
+    }
+
+    private static volatile Cockpit cockpit;
+
+    /** The cockpit's instruments while the player is aboard a craft (null otherwise, or before the first state). */
+    public static Cockpit cockpit() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.player.getVehicle() instanceof ShipEntity ? cockpit : null;
+    }
+
+    static Cockpit cockpitOf(SpaceflightNet.StatePayload p) {
+        String body = p.body();
+        double speed = p.speed(), vertical = p.vy(), altitude = p.altitude();
+        double apo = Double.NaN, peri = Double.NaN;
+        Relative r = relative(p);
+        if (r != null) {
+            body = r.body().id();
+            StateVector s = r.state();
+            double radius = s.position().length();
+            speed = s.velocity().length();
+            vertical = s.velocity().dot(s.position()) / Math.max(radius, 1);
+            altitude = radius - r.body().radius();
+            try {
+                var el = com.pizzaparker07.spacebreaker.core.astro.Kepler.elementsFromState(s, r.body().mu());
+                peri = el.periapsis() - r.body().radius();
+                apo = el.eccentricity() < 1 ? el.apoapsis() - r.body().radius() : Double.NaN;
+            } catch (RuntimeException e) {
+                // a degenerate state (at the centre, or still): no orbit to show
+            }
         }
-        CockpitReadout out = CockpitReadout.of(new FlightReadout(target.id(), radial, r - target.radius(), true, p.dv(), p.dvMax(), p.assist(),
-                path, Double.NaN, Double.NaN));
-        if (target != earth) {
-            var centre = SpaceScene.toBlocks(cp);
-            double drawn = SpaceScene.SCALE.displayRadius(target.radius(), Math.max(cp.length(), earth.radius()), SpaceSceneLayout.minRadius(target.id()));
-            out = out.withTarget(centre, drawn);
-        }
-        return out;
+        return new Cockpit(p.mode(), body, p.fuel(), p.dv(), p.dvMax(), speed, vertical, altitude, apo, peri, p.throttle(), p.gear(),
+                p.assist(), p.landingAssist(), p.warp(), p.pocketReady(), p.pocketEdge(), p.emergencyTicks());
     }
 
     /** The last state the server sent for the craft the player flies (null when none). */

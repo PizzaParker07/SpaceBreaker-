@@ -1093,6 +1093,12 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         rcsIsp = Math.max(1, ispS);
     }
 
+    /** Propellant left as a share of the tanks, 0 to 1. */
+    public double fuelFraction() {
+        double cap = propellantCapacity();
+        return cap > 0 ? Mth.clamp(propellant / cap, 0, 1) : 0;
+    }
+
     /** Thrust of the attitude thrusters, N: the design's, or enough for {@link #RCS_MIN_ACCEL} (at least 10 % of the engine). */
     public double rcsThrust() {
         return rcsThrust >= 0 ? rcsThrust : Math.max(RCS_SHARE * thrust, RCS_MIN_ACCEL * mass());
@@ -1495,7 +1501,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks, atPocketEdge()));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks, atPocketEdge(),
+                (float) fuelFraction(), throttle(), gearDown()));
     }
 
     // ------------------------------------------------------------------ save
