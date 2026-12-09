@@ -36,6 +36,8 @@ public final class DhCompat {
     private static boolean fogRequested;
     private static boolean lodsRequested;
     private static boolean lodsAuto;
+    /** After leaving an orbit world: the LODs stay held back until this time or the next {@link #hideLods} call. */
+    private static long lodsAutoHoldUntil;
     private static boolean fogAuto;
     private static boolean fogWarned;
     private static Method worldLoaded;
@@ -270,6 +272,10 @@ public final class DhCompat {
      */
     public static void hideLods(boolean hide) {
         lodsRequested = hide;
+        if (lodsAuto && lodsAutoHoldUntil != 0) {
+            lodsAuto = false; // left an orbit world and the flight has decided for the new one
+            lodsAutoHoldUntil = 0;
+        }
         applyLods();
     }
 
@@ -280,6 +286,22 @@ public final class DhCompat {
      */
     private static void autoLods(Minecraft mc) {
         boolean orbit = mc.level != null && SpaceSky.kind(mc.level) == com.pizzaparker07.spacebreaker.compat.SpaceWorlds.Kind.ORBIT;
+        // Leaving an orbit world (a re-entry starts high over the planet, LODs hidden behind the ball): keep them back
+        // for a second or until the flight's own view says otherwise with hideLods, so the first frames of the new
+        // world do not flash the LOD terrain before the flight has had its first tick there.
+        long now = System.nanoTime();
+        if (orbit) {
+            lodsAutoHoldUntil = 0;
+        } else if (lodsAuto) {
+            if (lodsAutoHoldUntil == 0) {
+                lodsAutoHoldUntil = now + 1_000_000_000L;
+                return;
+            }
+            if (now < lodsAutoHoldUntil) {
+                return;
+            }
+            lodsAutoHoldUntil = 0;
+        }
         if (orbit != lodsAuto) {
             lodsAuto = orbit;
             applyLods();
@@ -399,6 +421,7 @@ public final class DhCompat {
     public static void reset() {
         lodsRequested = false;
         lodsAuto = false;
+        lodsAutoHoldUntil = 0;
         applyLods();
         PROBE.reset(DhCompat::dropColumnCache);
         columnLevel = null;
