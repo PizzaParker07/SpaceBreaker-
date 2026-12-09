@@ -60,7 +60,7 @@ Design, build and fly a spacecraft of your own.
 
 **Refuelling:** docked in its berth, the craft takes propellant from the shipyard's {item spacebreaker:fuel_depot}: methane and liquid oxygen, or liquid hydrogen for a nuclear engine. Fill the depot by pipe or bucket and give it power. If it is dry or unpowered the pilot is told, and the garage shows the docked craft's fuel bar. In creative a docked craft fills at once, for free.
 
-**Emergency return:** if you run out of propellant and cannot get down, hold {key key.sneak} for **3 seconds**: the emergency return starts.
+**Emergency return:** if you run out of propellant and cannot get down, hold {key key.sneak} for **3 seconds** while travelling in the space scene; a countdown shows in the middle of the screen, and letting go cancels it. When it runs out, the craft and crew are moved to the home planet's station orbit; the tanks stay as they were and the chat tells you the Δv left: refuel there. With no station orbit you go back to your respawn point, and the craft is parked on the ground beside the world spawn. In a station orbit and on a surface {key key.sneak} gets you out as usual.
 {recipe spacebreaker:rocketry/shipyard_module}
 
 ## Habitat module kit

@@ -61,7 +61,7 @@ Kendi uzay aracını burada tasarlar, inşa eder ve uçurursun.
 
 **Yakıt ikmali:** araç yuvaya kenetliyken tersanenin {item spacebreaker:fuel_depot}'sundan yakıt alır: metan ve sıvı oksijen, nükleer motorda sıvı hidrojen. Depoyu boru ya da kovayla doldur, ona enerji ver. Depo boşsa ya da enerjisi yoksa pilot uyarılır; garajda yuvadaki aracın yakıt çubuğu görünür. Yaratıcı modda kenetli araç anında ve bedava dolar.
 
-**Acil dönüş:** yakıtın biter de inemezsen {key key.sneak}'i **3 saniye** basılı tut: acil dönüş başlar.
+**Acil dönüş:** yakıtın biter de inemezsen, yolculuk sahnesindeyken {key key.sneak}'i **3 saniye** basılı tut; ekranın ortasında geri sayım çıkar, bırakırsan iptal olur. Süre dolunca araç ve mürettebat merkez gezegenin istasyon cebine taşınır; tanklar olduğu gibi kalır ve sohbete kalan Δv yazılır: orada yakıt ikmali yap. Cep yoksa sen yeniden doğma noktana dönersin, araç da spawn'ın yanında yüzeye park edilir. İstasyon cebinde ve yüzeyde {key key.sneak} her zamanki gibi araçtan indirir.
 {recipe spacebreaker:rocketry/shipyard_module}
 
 ## Yaşam modülü kiti
