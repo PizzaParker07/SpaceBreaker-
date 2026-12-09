@@ -176,6 +176,11 @@ public final class Berths extends SavedData {
         }
     }
 
+    /** The port a craft is docked at, if it is. */
+    public static Optional<BlockPos> dockedPort(Entity ship) {
+        return ship.level() instanceof ServerLevel server ? Optional.ofNullable(get(server).docked.get(ship.getUUID())) : Optional.empty();
+    }
+
     /** Whether a craft is docked at a berth. */
     public static boolean isDocked(Entity ship) {
         return ship.level() instanceof ServerLevel server && get(server).docked.containsKey(ship.getUUID());

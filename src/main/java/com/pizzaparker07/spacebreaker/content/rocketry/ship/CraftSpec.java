@@ -173,4 +173,23 @@ public final class CraftSpec {
         ship.setSeats(seats(layout, design.stats().seats()));
         return true;
     }
+
+    /** What a craft's engines burn: liquid hydrogen for a nuclear engine, else methane and oxygen. */
+    public static com.pizzaparker07.spacebreaker.content.rocketry.part.Propellant propellantOf(ShipEntity ship) {
+        boolean nuclear = ShipAssembler.modules(ship.layout()).contains(ShipModule.ENGINE_NUCLEAR);
+        return nuclear ? com.pizzaparker07.spacebreaker.content.rocketry.part.Propellant.NUCLEAR
+                : com.pizzaparker07.spacebreaker.content.rocketry.part.Propellant.METHALOX;
+    }
+
+    /**
+     * How much propellant a craft's tanks hold, kg. (The craft keeps its full load to itself; setting more than that
+     * is held at it, so it is read back that way and the load put back.)
+     */
+    public static double capacity(ShipEntity ship) {
+        double now = ship.propellant();
+        ship.setPropellant(Double.MAX_VALUE);
+        double full = ship.propellant();
+        ship.setPropellant(now);
+        return full;
+    }
 }

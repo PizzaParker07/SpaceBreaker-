@@ -1244,6 +1244,81 @@ public final class RocketryGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "rocketry_station_shipyard_refuel")
+    public static void berthDepotRefuelsDockedCraft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = helper.absolutePos(new BlockPos(4, 110, 4));
+        // the shipyard frame reaches below the core's floor: clear deeper than the other station tests do
+        for (BlockPos q : BlockPos.betweenClosed(centre.offset(-16, -9, -16), centre.offset(16, 14, 44))) {
+            if (!level.getBlockState(q).isAir()) {
+                level.removeBlockEntity(q);
+                level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+        }
+        Direction forward = Direction.SOUTH;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, centre, forward, "tester"), "the core unfolds");
+        BlockPos mouth = centre.relative(forward, 3).above(2);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "tester"), "the shipyard attaches");
+        BlockPos wall = mouth.relative(forward);
+        BlockPos console = wall.below().relative(forward.getClockWise(), -2), depotPos = wall.below().relative(forward.getClockWise(), 2);
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);   // the build itself is free in creative
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "the craft builds");
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var berth = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+        var ship = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds()).get(0);
+        double full = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.capacity(ship);
+        helper.assertTrue(full > 1000 && Math.abs(ship.propellant() - full) < 1, "built full: " + ship.propellant() + " of " + full);
+        ship.setPropellant(0);
+        var depot = (com.pizzaparker07.spacebreaker.content.rocketry.station.FuelDepotBlockEntity) level.getBlockEntity(depotPos);
+        helper.assertTrue(depot != null, "the shipyard's fuel depot beside the mouth");
+        var yard = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) level.getBlockEntity(console);
+        for (int i = 0; i < 20; i++) {
+            depot.energy().receiveEnergy(1000, false);
+        }
+        var execute = net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+        // a dry depot fills nothing, and the console says so
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(ship.propellant() < 1, "a dry depot fills nothing: " + ship.propellant());
+            helper.assertTrue(yard.berthFill() == 0 && yard.depotEmpty(), "the console shows the craft empty and the depot dry");
+            // with methane and oxygen it fills, in the engines' mixture
+            depot.fluids().fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_METHANE.stack(20_000), execute);
+            depot.fluids().fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_OXYGEN.stack(20_000), execute);
+            int energyBefore = depot.energy().getEnergyStored();
+            helper.runAfterDelay(40, () -> {
+                double got = ship.propellant();
+                int ch4 = 20_000 - depot.stored(2), lox = 20_000 - depot.stored(1);
+                helper.assertTrue(got > 100, "the docked craft fills: " + got);
+                var m = com.pizzaparker07.spacebreaker.content.rocketry.part.Propellant.METHALOX;
+                helper.assertTrue(Math.abs(ch4 - m.fuelMillibuckets(got)) <= 10 && Math.abs(lox - m.loxMillibuckets(got)) <= 10,
+                        "methane and oxygen in the engines' mixture: " + ch4 + " mB and " + lox + " mB for " + got + " kg");
+                helper.assertTrue(depot.energy().getEnergyStored() < energyBefore, "pumping uses power");
+                helper.assertTrue(yard.berthFill() > 0 && !yard.depotEmpty(), "the console shows it filling");
+                // undocked, it no longer fills
+                com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.undock(ship);
+                ship.setPropellant(full / 2);   // half empty, so filling would show
+                double loose = ship.propellant();
+                helper.runAfterDelay(40, () -> {
+                    // (loose, it may burn some of its own on the way: it only must not gain any)
+                    helper.assertTrue(ship.propellant() <= loose + 1e-6, "an undocked craft is not filled: " + loose + " -> " + ship.propellant());
+                    // docked again with a creative player beside it: full at once, for nothing
+                    com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.dock(ship, berth);
+                    int ch4Left = depot.stored(2);
+                    player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    player.moveTo(ship.position().add(0, 2, 0));
+                    helper.runAfterDelay(15, () -> {
+                        helper.assertTrue(Math.abs(ship.propellant() - full) < 1, "creative: full at once: " + ship.propellant());
+                        helper.assertTrue(depot.stored(2) == ch4Left, "and free");
+                        ship.discard();
+                        helper.succeed();
+                    });
+                });
+            });
+        });
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "rocketry_station_shipyard")
     public static void shipyardBerthDocksACraft(GameTestHelper helper) {
         var level = helper.getLevel();

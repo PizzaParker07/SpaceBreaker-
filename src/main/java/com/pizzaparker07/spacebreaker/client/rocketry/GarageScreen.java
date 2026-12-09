@@ -493,6 +493,20 @@ public class GarageScreen extends Screen {
         }
         // the bill, on hover
         int by = height - 38;
+        // the craft docked in the berth: how full its tanks are, and whether the depot has run dry
+        if (Minecraft.getInstance().level != null && console != null
+                && Minecraft.getInstance().level.getBlockEntity(console) instanceof com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity yard
+                && yard.berthFill() >= 0) {
+            List<FormattedCharSequence> dry = yard.depotEmpty() ? font.split(Component.translatable("message.spacebreaker.depot_empty"), w) : List.of();
+            int fy = by - 24 - 9 * Math.min(2, dry.size()) - (dry.isEmpty() ? 0 : 2);
+            g.drawString(font, Component.translatable("ship.spacebreaker.berth_fuel"), x, fy, DIM, false);
+            int fill = (int) (w * Mth.clamp(yard.berthFill(), 0, 1));
+            g.fill(x, fy + 10, x + w, fy + 15, 0x40FFFFFF);
+            g.fill(x, fy + 10, x + fill, fy + 15, yard.depotEmpty() ? RED : 0xFFE8C443);
+            for (int i = 0; i < Math.min(2, dry.size()); i++) {
+                g.drawString(font, dry.get(i), x, fy + 18 + 9 * i, RED, false);
+            }
+        }
         int pieces = ShipCost.of(shown()).stream().mapToInt(ShipCost.Line::count).sum();
         Component bill = Component.translatable("ship.spacebreaker.garage.bill", pieces);
         boolean over = mouseX >= x && mouseX < x + w && mouseY >= by - 1 && mouseY < by + 10;
