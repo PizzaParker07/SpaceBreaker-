@@ -237,6 +237,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return propellant;
     }
 
+    /** What the tanks hold when full, kg (for refuelling). */
+    public double propellantCapacity() {
+        return fullPropellant;
+    }
+
     public void setPropellant(double kg) {
         propellant = Mth.clamp(kg, 0, fullPropellant);
     }
@@ -827,7 +832,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             double share = burn(thrust * dir.length(), dt);
             burn = share > 0;
             rel = flight.step(rel, SpaceScene.toEcliptic(dir).scale(thrust * share), mass(), t0, dt);
-            if (assist && dir.lengthSqr() == 0 && ShipRules.thrustAllowed(warp)) {
+            if (assist && pilot() != null && dir.lengthSqr() == 0 && ShipRules.thrustAllowed(warp)) {
                 ShipFlight.Assist a = flight.circularize(rel, t, RCS_SHARE * thrust / mass() * dt);
                 if (a.deltaV() > 1e-6 && spend(a.deltaV())) {
                     rel = a.state();
@@ -886,9 +891,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         boolean override = p != null && (p.jumping || p.isShiftKeyDown());
         double accelMax = thrust / mass();
         double height = getY() - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, getBlockX(), getBlockZ());
-        double assistUp = assist && !override && propellant > 0 && !onGround()
+        // only for a pilot aboard: an empty or parked craft never burns on its own
+        boolean flown = p != null;
+        double assistUp = flown && assist && !override && propellant > 0 && !onGround()
                 ? ShipRules.landingAssistThrottle(height, v.y * 20, g, accelMax) : 0;
-        landingAssist = assist && !override && !onGround() && height <= ShipRules.ASSIST_HEIGHT && propellant > 0;
+        landingAssist = flown && assist && !override && !onGround() && height <= ShipRules.ASSIST_HEIGHT && propellant > 0;
         Vec3 push = dir.add(0, assistUp, 0);
         if (push.lengthSqr() > 1) {
             push = push.normalize();

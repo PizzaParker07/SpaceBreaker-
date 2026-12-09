@@ -242,7 +242,7 @@ public final class SpaceflightGameTests {
     }
 
     /**
-     * Landing assist on (the default), nobody aboard: a craft coming down under parachutes over Earth's ground touches
+     * Landing assist on (the default), a pilot aboard who leaves the controls alone: a craft coming down under parachutes over Earth's ground touches
      * down slower than a bare parachute fall, with fuel spent. (A full craft cannot hover on Earth, 3.2 m/s² against
      * 9.8, so the assist slows the chute fall rather than stopping it; on the Moon it holds 3 m/s, LandingAssistTest.)
      */
@@ -254,9 +254,13 @@ public final class SpaceflightGameTests {
                 helper.setBlock(x, 0, z, stone);
             }
         }
-        // inside the 8-block test space: arriving under parachutes, 8 m/s, a few blocks up
+        // inside the 8-block test space: arriving under parachutes, 8 m/s, a few blocks up, a pilot aboard who
+        // leaves the controls alone (the assist only flies for a pilot)
         ShipEntity ship = place(helper, new Vec3(4, 6, 4));
         ship.setDeltaMovement(0, -ShipEntity.CHUTE_SPEED, 0);
+        var pilot = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        pilot.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(pilot.startRiding(ship, true), "pilot not seated");
         double fuel = ship.propellant();
         double[] worst = {0, ship.getY()};
         helper.onEachTick(() -> {
@@ -341,6 +345,29 @@ public final class SpaceflightGameTests {
             if (craft.isAlive()) {
                 craft.discard();
             }
+            helper.succeed();
+        });
+    }
+
+    /** A craft with nobody aboard never burns on its own: parked on the ground, or hanging in the air above it. */
+    @GameTest(template = "empty", timeoutTicks = 260)
+    public static void unpilotedCraftNeverBurns(GameTestHelper helper) {
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(x, 0, z, stone);
+            }
+        }
+        ShipEntity parked = place(helper, new Vec3(4, 1, 4));
+        ShipEntity falling = place(helper, new Vec3(4, 6, 4));
+        falling.setDeltaMovement(0, -ShipEntity.CHUTE_SPEED, 0);
+        double a = parked.propellant(), b = falling.propellant();
+        helper.runAtTickTime(200, () -> {
+            helper.assertTrue(parked.propellant() == a, "a parked craft burned " + (a - parked.propellant()) + " kg");
+            helper.assertTrue(falling.propellant() == b, "an empty falling craft burned " + (b - falling.propellant()) + " kg");
+            helper.assertTrue(parked.throttle() == 0 && falling.throttle() == 0, "engine shown burning");
+            parked.discard();
+            falling.discard();
             helper.succeed();
         });
     }
