@@ -9,7 +9,7 @@ import software.bernie.geckolib.model.GeoModel;
 /**
  * The standard spacecraft hull (geo/block/spacecraft.geo.json, atlas and glow mask built by
  * tools/models/modules/geo_spacecraft.py): capsule, service module with RCS quads and solar wings, engine bell. The
- * exhaust plume and the RCS puffs show only while the engine fires.
+ * RCS puffs show only while the engine fires; the exhaust plume is drawn by PlumeRenderer.
  */
 public class ShipGeoModel extends GeoModel<ShipEntity> {
     private static final ResourceLocation MODEL = Spacebreaker.id("geo/block/spacecraft.geo.json");
@@ -35,12 +35,8 @@ public class ShipGeoModel extends GeoModel<ShipEntity> {
     public void setCustomAnimations(ShipEntity ship, long instanceId, AnimationState<ShipEntity> state) {
         super.setCustomAnimations(ship, instanceId, state);
         boolean burning = ship.burning();
-        getBone("flame").ifPresent(b -> {
-            b.setHidden(!burning);
-            // a flickering plume
-            float f = 0.9F + 0.15F * (float) Math.sin((ship.tickCount + state.getPartialTick()) * 2.3);
-            b.setScaleZ(f);
-        });
+        // the exhaust is drawn as light by PlumeRenderer; the model's block plume stays hidden
+        getBone("flame").ifPresent(b -> b.setHidden(true));
         getBone("rcs_glow").ifPresent(b -> b.setHidden(!burning));
     }
 }

@@ -38,12 +38,49 @@ final class SpacecraftModelScenario implements ShowcaseScenario {
         }, null);
     }
 
+    private static boolean firing;
+
+    private static ShowcaseDriver.Shot burning(ShowcaseDriver.Shot shot) {
+        return new ShowcaseDriver.Shot(shot.name(), shot.time(), shot.x(), shot.y(), shot.z(), shot.yaw(), shot.pitch(), shot.hideGui(),
+                shot.camera(), shot.minTicks(), shot.serverSetup(), () -> {
+            if (!firing) {
+                firing = true;
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                        (net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> fullThrottle());
+            }
+        });
+    }
+
+    /** Client side: every craft in view at full throttle. */
+    private static void fullThrottle() {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        try {
+            var f = ShipEntity.class.getDeclaredField("THROTTLE");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var key = (net.minecraft.network.syncher.EntityDataAccessor<Float>) f.get(null);
+            for (var e : level.entitiesForRendering()) {
+                if (e instanceof ShipEntity ship) {
+                    ship.getEntityData().set(key, 1F);
+                }
+            }
+        } catch (ReflectiveOperationException ex) {
+            firing = false;
+        }
+    }
+
     @Override
     public List<ShowcaseDriver.Shot> shots() {
         return List.of(
                 from("spacecraft_01_front", -9, 162, 15),
                 from("spacecraft_02_side", -15, 160.5, 0.5),
                 from("spacecraft_03_rear", 9, 162.5, -16),
-                from("spacecraft_04_above", 6, 170, 6));
+                from("spacecraft_04_above", 6, 170, 6),
+                // the engine at full throttle (set on the client: nobody flies it), from behind and from the side
+                burning(from("spacecraft_05_burn_rear", 7, 162, -18)),
+                burning(from("spacecraft_06_burn_side", -16, 161, -4)));
     }
 }
