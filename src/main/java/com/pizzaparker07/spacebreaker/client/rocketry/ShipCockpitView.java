@@ -5,7 +5,6 @@ import com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData;
 import com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec;
 import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler;
 import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule;
-import com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats;
 import com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -39,29 +38,23 @@ final class ShipCockpitView {
         if (spec == null) {
             return none;
         }
-        ShipModuleRenderer.setInterior(spec, data(ship, modules, partialTick));
-        // where the camera is in the craft's frame, against where this seat's eyes are
-        List<net.minecraft.world.phys.Vec3> seats = ship.seats();
-        int i = Math.max(0, Math.min(seats.size() - 1, ship.getPassengers().indexOf(mc.player)));
-        net.minecraft.world.phys.Vec3 eye = seats.get(i).add(0, CockpitSpec.EYE_ABOVE_SEAT, 0);
+        ShipModuleRenderer.setInterior(spec, data(ship, modules, partialTick).withPitch(ship.hullPitch(partialTick)));
+        // where the camera is against this seat's eyes, turned back into the hull's frame (yaw, and pitch in space)
         net.minecraft.world.phys.Vec3 shipAt = new net.minecraft.world.phys.Vec3(net.minecraft.util.Mth.lerp(partialTick, ship.xo, ship.getX()),
                 net.minecraft.util.Mth.lerp(partialTick, ship.yo, ship.getY()), net.minecraft.util.Mth.lerp(partialTick, ship.zo, ship.getZ()));
-        net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.getMainCamera().getPosition().subtract(shipAt);
-        float yaw = net.minecraft.util.Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot());
-        org.joml.Vector3f local = new org.joml.Vector3f((float) cam.x, (float) cam.y, (float) cam.z)
-                .rotateY((float) Math.toRadians(yaw));
-        return local.sub((float) eye.x, (float) eye.y, (float) eye.z);
+        net.minecraft.world.phys.Vec3 eyeAt = shipAt.add(ship.toWorld(ship.eyeOf(mc.player), partialTick));
+        net.minecraft.world.phys.Vec3 off = mc.gameRenderer.getMainCamera().getPosition().subtract(eyeAt);
+        float yaw = ship.hullYaw(partialTick), pitch = ship.hullPitch(partialTick);
+        net.minecraft.world.phys.Vec3 local = off.yRot(yaw * net.minecraft.util.Mth.DEG_TO_RAD).xRot(pitch * net.minecraft.util.Mth.DEG_TO_RAD);
+        return new org.joml.Vector3f((float) local.x, (float) local.y, (float) local.z);
     }
 
-    /** The screens' figures: the pilot's state from the server, the throttle and gear from the craft itself. */
+    /** The screens' figures: the pilot's readout from the server, else (a passenger) the throttle and gear of the craft itself. */
     static CockpitData data(ShipEntity ship, List<ShipModule> modules, float partialTick) {
-        float throttle = ship.throttle(partialTick);
-        boolean gear = ship.gearDown();
-        var state = SpaceflightClient.lastState();
-        if (state == null || state.entityId() != ship.getId() || ship.pilot() != Minecraft.getInstance().player) {
-            return CockpitData.passenger(throttle, gear);
+        var c = SpaceflightClient.cockpit();
+        if (c == null || ship.pilot() != Minecraft.getInstance().player) {
+            return CockpitData.passenger(ship.throttle(partialTick), ship.gearDown());
         }
-        double isp = ShipStats.of(modules).isp();
-        return CockpitData.of(state.dv(), state.dvMax(), isp, state.speed(), state.altitude(), throttle, gear, state.assist(), state.landingAssist());
+        return CockpitData.of(c.fuel(), c.dv(), c.speed(), c.altitude(), c.throttle(), c.gear(), c.assist(), c.landingAssist());
     }
 }

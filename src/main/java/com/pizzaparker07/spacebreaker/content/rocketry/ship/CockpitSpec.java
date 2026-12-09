@@ -23,8 +23,10 @@ import java.util.Optional;
  * @param nose    the nose module's name
  * @param seats   seat points (a seated crew member's eyes are {@link #EYE_ABOVE_SEAT} above)
  * @param screens the live screens
+ * @param glass   the window panes, each four corners (drawn as faintly tinted glass)
+ * @param hud     the head-up display's glass, if the cockpit has one (null otherwise)
  */
-public record CockpitSpec(String nose, List<Vec3> seats, List<Screen> screens) {
+public record CockpitSpec(String nose, List<Vec3> seats, List<Screen> screens, List<List<Vec3>> glass, Hud hud) {
     /** How far a seated crew member's eyes are above the seat point (the player's vehicle attachment under its eye height). */
     public static final double EYE_ABOVE_SEAT = 1.02;
 
@@ -36,6 +38,10 @@ public record CockpitSpec(String nose, List<Vec3> seats, List<Screen> screens) {
      * up: to the sky).
      */
     public record Screen(Show show, Vec3 centre, float width, float height, String facing) {
+    }
+
+    /** A head-up display's glass: its centre and size (it faces the seats). */
+    public record Hud(Vec3 centre, float width, float height) {
     }
 
     private static final Map<String, Optional<CockpitSpec>> CACHE = new HashMap<>();
@@ -67,7 +73,23 @@ public record CockpitSpec(String nose, List<Vec3> seats, List<Screen> screens) {
                 screens.add(new Screen(Show.valueOf(s.get("show").getAsString().toUpperCase(java.util.Locale.ROOT)),
                         vec(s.getAsJsonArray("centre")), size.get(0).getAsFloat(), size.get(1).getAsFloat(), s.get("facing").getAsString()));
             }
-            return Optional.of(new CockpitSpec(nose, List.copyOf(seats), List.copyOf(screens)));
+            List<List<Vec3>> glass = new ArrayList<>();
+            if (o.has("glass")) {
+                for (var e : o.getAsJsonArray("glass")) {
+                    List<Vec3> pane = new ArrayList<>();
+                    for (var c : e.getAsJsonArray()) {
+                        pane.add(vec(c.getAsJsonArray()));
+                    }
+                    glass.add(List.copyOf(pane));
+                }
+            }
+            Hud hud = null;
+            if (o.has("hud")) {
+                JsonObject h = o.getAsJsonObject("hud");
+                JsonArray size = h.getAsJsonArray("size");
+                hud = new Hud(vec(h.getAsJsonArray("centre")), size.get(0).getAsFloat(), size.get(1).getAsFloat());
+            }
+            return Optional.of(new CockpitSpec(nose, List.copyOf(seats), List.copyOf(screens), List.copyOf(glass), hud));
         } catch (Exception e) {
             com.pizzaparker07.spacebreaker.Spacebreaker.LOGGER.warn("Could not read the cockpit of {}", nose, e);
             return Optional.empty();

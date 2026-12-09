@@ -2107,8 +2107,15 @@ public final class RocketryGameTests {
         var d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(dvFull / 2, dvFull, isp, 42, 1200, 0.75, true, true, false);
         helper.assertTrue(d.pilot() && d.speed() == 42 && d.altitude() == 1200 && d.throttle() == 0.75 && d.gearDown() && d.assist() && !d.landing()
                 && d.fuel() > 0 && d.fuel() < 1, "the pilot's figures: " + d);
+        // the fuel bar: half the load, half the bar, whether the share comes from Δv or from the craft's own count
+        double dvHalf = isp * g0 * Math.log((dry + full / 2) / dry);
+        var half = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(dvHalf, dvFull, isp, 0, 0, 0, false, false, false);
+        helper.assertTrue(Math.abs(half.barFill() - 0.5) < 1e-6, "half the fuel lights half the bar: " + half.barFill());
+        var counted = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(0.5, dvHalf, 0, 0, 0, false, false, false);
+        helper.assertTrue(Math.abs(counted.barFill() - 0.5) < 1e-6 && counted.warning() == 0, "and from the craft's count: " + counted.barFill());
         var passenger = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.passenger(0.4, false);
-        helper.assertTrue(!passenger.pilot() && Double.isNaN(passenger.deltaV()) && passenger.throttle() == 0.4 && passenger.warning() == 0,
+        helper.assertTrue(!passenger.pilot() && Double.isNaN(passenger.deltaV()) && passenger.throttle() == 0.4 && passenger.warning() == 0
+                && passenger.barFill() == 0,
                 "a passenger's screens: " + passenger);
         helper.succeed();
     }

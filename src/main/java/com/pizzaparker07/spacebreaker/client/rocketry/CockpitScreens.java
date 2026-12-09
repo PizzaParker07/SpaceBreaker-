@@ -50,7 +50,7 @@ final class CockpitScreens {
             if ("north".equals(s.facing())) {
                 pose.mulPose(Axis.YP.rotationDegrees(180));
             }
-            pose.translate(0, 0, 0.004);
+            // (in this frame +z points back at the seats: every layer below is set off the glass towards the eyes)
             pose.scale(scale, -scale, scale);
             float w = s.width() / scale, h = UNITS_TALL;
             pose.translate(-w / 2, -h / 2, 0);
@@ -62,6 +62,73 @@ final class CockpitScreens {
             }
             pose.popPose();
         }
+        // the panes and the head-up display write no depth: under a shader pack with our sky they are drawn after it
+        com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers, (p, b) -> {
+            glass(spec, p, b, u, v);
+            if (spec.hud() != null) {
+                hud(spec.hud(), data, p, b, u, v, ms);
+            }
+        });
+    }
+
+    /** The window panes: a faint blue tint, and a few thin brighter streaks near their corners (reflections). */
+    private static void glass(CockpitSpec spec, PoseStack pose, MultiBufferSource buffers, float u, float v) {
+        VertexConsumer vc = buffers.getBuffer(QUADS);
+        for (var pane : spec.glass()) {
+            var a = pane.get(0);
+            var b = pane.get(1);
+            var c = pane.get(2);
+            var d = pane.get(3);
+            quad(vc, pose, a, b, c, d, 0x1A9CC8E8, u, v);
+            // two streaks across a corner: from a quarter of the way along one edge to a quarter along the next
+            for (float k : new float[]{0.16F, 0.24F}) {
+                var s0 = lerp(a, b, k);
+                var s1 = lerp(a, d, k);
+                var s2 = lerp(a, d, k + 0.025F);
+                var s3 = lerp(a, b, k + 0.025F);
+                quad(vc, pose, s0, s1, s2, s3, 0x2CFFFFFF, u, v);
+            }
+        }
+    }
+
+    /** The head-up display: its glass, a reticle in the middle and a horizon line that moves with the hull's pitch. */
+    private static void hud(CockpitSpec.Hud h, CockpitData d, PoseStack pose, MultiBufferSource buffers, float u, float v, long ms) {
+        pose.pushPose();
+        pose.translate(h.centre().x, h.centre().y, h.centre().z);
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        float scale = h.height() / UNITS_TALL;
+        pose.scale(scale, -scale, scale);
+        float w = h.width() / scale, hh = UNITS_TALL;
+        Quads q = new Quads(buffers, u, v);
+        q.rect(pose, -w / 2, -hh / 2, w / 2, hh / 2, 0x1E70E0C8);
+        int green = 0xC870F0B4;
+        // the reticle: a ring of four ticks and a dot
+        float r = 7;
+        q.front(pose, -0.6F, -0.6F, 0.6F, 0.6F, green);
+        q.front(pose, -r - 4, -0.4F, -r, 0.4F, green);
+        q.front(pose, r, -0.4F, r + 4, 0.4F, green);
+        q.front(pose, -0.4F, -r - 4, 0.4F, -r, green);
+        q.front(pose, -0.4F, r, 0.4F, r + 4, green);
+        // the horizon: level with the eyes when the hull is level; a nose-down hull sees it higher (on screen)
+        float dist = 17.2F / 16F / scale;   // the glass's distance from the eyes, in its own units
+        float y = (float) (-Math.tan(Math.toRadians(d.pitch())) * dist);
+        if (Math.abs(y) < hh / 2 - 1) {
+            q.front(pose, -w / 2 + 2, y - 0.35F, -r - 6, y + 0.35F, green);
+            q.front(pose, r + 6, y - 0.35F, w / 2 - 2, y + 0.35F, green);
+        }
+        pose.popPose();
+    }
+
+    private static net.minecraft.world.phys.Vec3 lerp(net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b, float k) {
+        return a.add(b.subtract(a).scale(k));
+    }
+
+    private static void quad(VertexConsumer vc, PoseStack pose, net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b,
+                             net.minecraft.world.phys.Vec3 c, net.minecraft.world.phys.Vec3 d, int argb, float u, float v) {
+        for (var p : new net.minecraft.world.phys.Vec3[]{a, b, c, d}) {
+            vc.addVertex(pose.last(), (float) p.x, (float) p.y, (float) p.z).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
+        }
     }
 
     private static void fuel(Font font, Quads q, PoseStack pose, MultiBufferSource buffers, CockpitData d, float w, float h, boolean blinkOn) {
@@ -70,7 +137,7 @@ final class CockpitScreens {
         text(font, pose, buffers, Component.translatable("cockpit.spacebreaker.fuel"), 2, 2, level == 0 ? DIM : colour);
         q.rect(pose, 2, 13, w - 2, 20, TRACK);
         if (d.pilot()) {
-            q.rect(pose, 2, 13, 2 + (w - 4) * (float) d.fuel(), 20, colour);
+            q.front(pose, 2, 13, 2 + (w - 4) * (float) d.barFill(), 20, colour);
             text(font, pose, buffers, Component.literal("Δv " + Fmt.ms(d.deltaV())), 2, 24, TEXT);
         } else {
             text(font, pose, buffers, Component.literal("—"), 2, 24, DIM);
@@ -95,7 +162,7 @@ final class CockpitScreens {
     private static void status(Font font, Quads q, PoseStack pose, MultiBufferSource buffers, CockpitData d, float w) {
         text(font, pose, buffers, Component.translatable("cockpit.spacebreaker.throttle"), 2, 2, DIM);
         q.rect(pose, 2, 12, w - 2, 17, TRACK);
-        q.rect(pose, 2, 12, 2 + (w - 4) * (float) Math.max(0, Math.min(1, d.throttle())), 17, AMBER);
+        q.front(pose, 2, 12, 2 + (w - 4) * (float) Math.max(0, Math.min(1, d.throttle())), 17, AMBER);
         // three lamps: gear, flight assist, landing assist
         lamp(font, q, pose, buffers, 2, 22, d.gearDown() ? GREEN : DIM, "cockpit.spacebreaker.gear");
         lamp(font, q, pose, buffers, 2, 31, d.assist() ? CYAN : DIM, "cockpit.spacebreaker.assist");
@@ -105,13 +172,13 @@ final class CockpitScreens {
     }
 
     private static void lamp(Font font, Quads q, PoseStack pose, MultiBufferSource buffers, float x, float y, int colour, String key) {
-        q.rect(pose, x, y + 1, x + 5, y + 6, colour);
+        q.front(pose, x, y + 1, x + 5, y + 6, colour);
         text(font, pose, buffers, Component.translatable(key), x + 7, y, colour);
     }
 
     private static void text(Font font, PoseStack pose, MultiBufferSource buffers, Component c, float x, float y, int colour) {
         pose.pushPose();
-        pose.translate(0, 0, -0.02);
+        pose.translate(0, 0, 1.2F);
         font.drawInBatch(c, x, y, colour, false, pose.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }
@@ -127,23 +194,33 @@ final class CockpitScreens {
             this.v = v;
         }
 
+        /** A rectangle on the back layer (bar tracks). */
         void rect(PoseStack pose, float x0, float y0, float x1, float y1, int argb) {
+            rect(pose, x0, y0, x1, y1, argb, 0.3F);
+        }
+
+        /** A rectangle on the front layer (what lies on a track: fills, lamps, frames): nearer the eye, so it always shows. */
+        void front(PoseStack pose, float x0, float y0, float x1, float y1, int argb) {
+            rect(pose, x0, y0, x1, y1, argb, 0.8F);
+        }
+
+        private void rect(PoseStack pose, float x0, float y0, float x1, float y1, int argb, float z) {
             VertexConsumer vc = buffers.getBuffer(QUADS);
-            vertex(vc, pose, x0, y0, argb);
-            vertex(vc, pose, x0, y1, argb);
-            vertex(vc, pose, x1, y1, argb);
-            vertex(vc, pose, x1, y0, argb);
+            vertex(vc, pose, x0, y0, z, argb);
+            vertex(vc, pose, x0, y1, z, argb);
+            vertex(vc, pose, x1, y1, z, argb);
+            vertex(vc, pose, x1, y0, z, argb);
         }
 
         void frame(PoseStack pose, float x0, float y0, float x1, float y1, float t, int argb) {
-            rect(pose, x0, y0, x1, y0 + t, argb);
-            rect(pose, x0, y1 - t, x1, y1, argb);
-            rect(pose, x0, y0, x0 + t, y1, argb);
-            rect(pose, x1 - t, y0, x1, y1, argb);
+            front(pose, x0, y0, x1, y0 + t, argb);
+            front(pose, x0, y1 - t, x1, y1, argb);
+            front(pose, x0, y0, x0 + t, y1, argb);
+            front(pose, x1 - t, y0, x1, y1, argb);
         }
 
-        private void vertex(VertexConsumer vc, PoseStack pose, float x, float y, int argb) {
-            vc.addVertex(pose.last(), x, y, -0.01F).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+        private void vertex(VertexConsumer vc, PoseStack pose, float x, float y, float z, int argb) {
+            vc.addVertex(pose.last(), x, y, z).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 0, -1);
         }
     }

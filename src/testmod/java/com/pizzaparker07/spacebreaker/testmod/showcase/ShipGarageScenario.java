@@ -148,6 +148,7 @@ final class ShipGarageScenario implements ShowcaseScenario {
                 }
             }));
         }
+        s.add(cockpit("cockpit_fighter_up", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, -30F));
         s.add(cockpit("cockpit_fighter_down", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, 35F));
         // the garage at the yard's console with the docked craft a third full and the depot dry: its fuel bar
         s.add(berthFuel("garage_berth_fuel"));
@@ -234,6 +235,7 @@ final class ShipGarageScenario implements ShowcaseScenario {
             p.setXRot(pitch);
             p.startRiding(ship, true);
         }, () -> {
+            RocketryShowcaseClient.turkish();
             var mc = net.minecraft.client.Minecraft.getInstance();
             mc.setScreen(null);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
