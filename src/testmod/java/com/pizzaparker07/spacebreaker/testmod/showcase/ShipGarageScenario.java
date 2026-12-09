@@ -67,13 +67,22 @@ final class ShipGarageScenario implements ShowcaseScenario {
 
     /** As above, looking at a point {@code along} blocks forward of the craft's middle (negative: toward the tail). */
     private static ShowcaseDriver.Shot view(String name, List<ShipModule> modules, double angle, double dist, double up, double along) {
-        Vec3 centre = SHIP.add(0, 2.6, along);
+        return view(name, modules, angle, dist, up, along, 2.6);
+    }
+
+    /** Looking at the craft's middle at {@code height} blocks above its feet. */
+    private static ShowcaseDriver.Shot viewAt(String name, List<ShipModule> modules, double angle, double dist, double up, double height) {
+        return view(name, modules, angle, dist, up, 0, height);
+    }
+
+    private static ShowcaseDriver.Shot view(String name, List<ShipModule> modules, double angle, double dist, double up, double along, double height) {
+        Vec3 centre = SHIP.add(0, height, along);
         double a = Math.toRadians(angle);
         Vec3 eye = centre.add(Math.sin(a) * dist, up, Math.cos(a) * dist);
         Vec3 d = centre.subtract(eye).normalize();
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) Math.toDegrees(Math.asin(-d.y));
-        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y - 1.62, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 40,
+        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 40,
                 p -> park(p, modules), null);
     }
 
@@ -81,8 +90,14 @@ final class ShipGarageScenario implements ShowcaseScenario {
     public List<ShowcaseDriver.Shot> shots() {
         List<ShowcaseDriver.Shot> s = new ArrayList<>();
         for (ShipModule m : ShipModule.all()) {
-            s.add(m.slot() == ShipModule.Slot.WINGS ? view("ship_module_" + m.id(), List.of(m), 25, 7.5, 4)
-                    : view("ship_module_" + m.id(), List.of(m), 70, 6.5, 2));
+            // framed by the module's own size: its longest side fills about two thirds of the picture
+            var one = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(m));
+            float[] size = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.size(one);
+            double span = Math.max(size[0], Math.max(size[1], size[2]));
+            double d = Math.max(2.4, 0.95 * span + 0.6);
+            double aim = one.axisY() + (m.slot() == ShipModule.Slot.SENSOR ? 1.5 : 0);   // the module's axis (a sensor stands above it)
+            s.add(m.slot() == ShipModule.Slot.WINGS ? viewAt("ship_module_" + m.id(), List.of(m), 25, d, 0.35 * d, aim)
+                    : viewAt("ship_module_" + m.id(), List.of(m), 70, d, 0.3 * d, aim));
         }
         for (int i = 0; i < CRAFTS.size(); i++) {
             List<ShipModule> c = CRAFTS.get(i);

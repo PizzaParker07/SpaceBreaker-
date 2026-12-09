@@ -26,6 +26,9 @@ final class ShipGear {
 
     /** How far down the gear is, 0 (up) .. 1 (down). */
     static float amount(ShipEntity ship, float partialTick) {
+        if (ship.designTag().isEmpty()) {
+            return 1;   // not a built craft (a parked preview): legs shown as drawn
+        }
         State s = STATES.computeIfAbsent(ship, k -> new State());
         float target = ship.gearDown() ? 1 : 0;
         if (s.now < 0) {
