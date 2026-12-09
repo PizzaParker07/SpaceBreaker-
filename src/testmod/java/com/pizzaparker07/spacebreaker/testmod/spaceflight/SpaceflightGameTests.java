@@ -2,6 +2,7 @@ package com.pizzaparker07.spacebreaker.testmod.spaceflight;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
 import com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity;
+import com.pizzaparker07.spacebreaker.content.spaceflight.ShipPart;
 import com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -186,6 +187,57 @@ public final class SpaceflightGameTests {
         var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
         helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
         helper.assertTrue(got.pocketReady(), "pocket flag lost");
+        helper.succeed();
+    }
+
+    /**
+     * A 29-block hull 5 wide: segments cover its length, and pushed slowly nose-first at a wall, the nose stops at the
+     * wall instead of passing through it (the craft's own box alone would let 12 blocks of nose through).
+     */
+    @GameTest(template = "rover_strip", timeoutTicks = 200)
+    public static void longHullNoseStopsAtAWall(GameTestHelper helper) {
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = 0; x <= 9; x++) {
+            for (int z = 0; z <= 33; z++) {
+                helper.setBlock(x, 0, z, stone);
+            }
+            for (int y = 1; y <= 6; y++) {
+                helper.setBlock(x, y, 33, stone);
+            }
+        }
+        ShipEntity ship = place(helper, new Vec3(5.0, 1, 16.0));
+        ship.setYRot(0);
+        ship.setHullSize(29, 5, 4);
+        helper.assertTrue(ship.activeParts().size() == 2 * ShipEntity.SEGMENTS_PER_END, "no segments for a long hull");
+        var pilot = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        pilot.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(pilot.startRiding(ship, true), "pilot not seated");
+        pilot.setYRot(0);
+        pilot.setXRot(0);
+        double wall = helper.absoluteVec(new Vec3(0, 0, 33)).z;
+        helper.onEachTick(() -> pilot.zza = 1);
+        helper.runAtTickTime(150, () -> {
+            double nose = ship.getZ() + ship.hullLength() / 2;
+            helper.assertTrue(ship.getZ() > helper.absoluteVec(new Vec3(0, 0, 16.5)).z, "did not move forward at all");
+            helper.assertTrue(nose <= wall + 0.05, "nose went through the wall: " + (nose - wall) + " blocks");
+            for (ShipPart p : ship.activeParts()) {
+                helper.assertTrue(helper.getLevel().noCollision(p, p.getBoundingBox().deflate(0.01)), "a segment is inside a block");
+            }
+            ship.discard();
+            helper.succeed();
+        });
+    }
+
+    /** A short hull (the standard one) has no segments: it collides exactly as before. */
+    @GameTest(template = "empty")
+    public static void shortHullHasNoSegments(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(1.5, 2, 1.5));
+        ship.tick();
+        helper.assertTrue(ship.activeParts().isEmpty(), "segments on the standard hull");
+        ship.setHullSize(5, 6, 3);
+        ship.tick();
+        helper.assertTrue(ship.activeParts().isEmpty(), "segments on a hull wider than long");
+        ship.discard();
         helper.succeed();
     }
 }

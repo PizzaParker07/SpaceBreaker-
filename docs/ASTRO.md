@@ -1152,7 +1152,10 @@ There are two layers, so the station never has to move:
 - **Shipyard hooks** (for rocketry's garage):
   - `setDesignTag(CompoundTag)`: synced and saved, opaque to the craft.
   - `setHullSize(length, width, height)`: clamped to 29 × 13 × 13. The hitbox is width × height, because Minecraft
-    boxes are square across. The length sets the drawing bounds and the third-person camera distance.
+    boxes are square across. A hull longer than it is wide also gets three square `ShipPart` segments at each end,
+    covering its length. Segments are not saved, have no packets of their own and pass hits and clicks to the craft.
+    They are swept through the blocks with the craft's own box, so a long nose stops at a wall. The standard hull
+    has no segments. The length also sets the drawing bounds and the third-person camera distance.
   - `setNozzles(List<Nozzle(pos, dir, scale)>)`: the plumes come out of these on a designed hull, drawn here.
   - `setSeats(List<Vec3>)`: the crew seats, from the cockpit part. The number of seats is the crew.
   - `throttle()` (with `throttle(partialTick)` eased on the client), `landed()` and `gearDown()` (on a surface,
