@@ -129,6 +129,15 @@ public final class RocketStackRenderer {
                 pose.popPose();
                 continue;
             }
+            if (vacuum) {
+                // in vacuum the same plume as the spacecraft's: glowing cones that spread wide and fade, no texture
+                // (in air the textured flame stays: an added glow would vanish against a bright day sky)
+                com.pizzaparker07.spacebreaker.client.spaceflight.PlumeRenderer.render(pose, buffers, net.minecraft.world.phys.Vec3.ZERO,
+                        new net.minecraft.world.phys.Vec3(0, -1, 0), r / com.pizzaparker07.spacebreaker.client.spaceflight.PlumeRenderer.RADIUS,
+                        strength, true, time);
+                pose.popPose();
+                continue;
+            }
             VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(PLUME));
             for (int k = 0; k < 4; k++) {
                 pose.pushPose();
