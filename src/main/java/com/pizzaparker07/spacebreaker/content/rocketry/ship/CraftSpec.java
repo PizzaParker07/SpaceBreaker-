@@ -74,9 +74,11 @@ public final class CraftSpec {
         return extent(m).top();
     }
 
-    /** Gives a freshly built craft everything about its design. */
+    /** Gives a freshly built craft everything about its design: its figures (tanks full), shape, paint, size, nozzles and seats. */
     public static void apply(ShipEntity ship, CraftDesign design) {
         ShipAssembler.Layout layout = ShipAssembler.layout(design.modules());
+        ShipStats stats = design.stats();
+        ship.setSpec(stats.dryKg(), stats.propKg(), stats.thrustKn() * 1000.0, stats.isp());   // (fills the tanks)
         ship.setLayout(design.layout());
         ship.setDesignTag(tag(design, layout));
         float[] size = size(layout);
@@ -136,11 +138,19 @@ public final class CraftSpec {
         return out;
     }
 
-    /** The crew seats: side by side in the nose, a little ahead of its middle, low in the cabin. */
+    /** The crew seats: the nose's cockpit's, else side by side in the nose, a little ahead of its middle, low in the cabin. */
     public static List<Vec3> seats(ShipAssembler.Layout layout, int count) {
         ShipAssembler.Placed nose = layout.parts().stream().filter(p -> p.module().slot() == ShipModule.Slot.NOSE).findFirst().orElse(null);
         List<Vec3> out = new ArrayList<>();
         if (nose == null) {
+            return out;
+        }
+        // a nose with a cockpit: its own seats, where the crew sit in it
+        var cockpit = CockpitSpec.of(nose.module());
+        if (cockpit.isPresent()) {
+            for (Vec3 s : cockpit.get().seats()) {
+                out.add(new Vec3(s.x, nose.axisY() + nose.lift() + s.y, nose.z() + s.z));
+            }
             return out;
         }
         int n = Math.max(1, count);
@@ -191,5 +201,27 @@ public final class CraftSpec {
         double full = ship.propellant();
         ship.setPropellant(now);
         return full;
+    }
+
+    /**
+     * Puts a garage craft's seats where its nose's cockpit has them (crafts built before the cockpits sat elsewhere).
+     * Does nothing when they are there already, or for a craft without a module layout. Returns whether it moved them.
+     */
+    public static boolean fitSeats(ShipEntity ship) {
+        List<ShipModule> modules = ShipAssembler.modules(ship.layout());
+        if (modules.isEmpty()) {
+            return false;
+        }
+        List<Vec3> want = seats(ShipAssembler.layout(modules), ShipStats.of(modules).seats());
+        List<Vec3> have = ship.seats();
+        boolean same = want.size() == have.size();
+        for (int i = 0; same && i < want.size(); i++) {
+            same = want.get(i).distanceToSqr(have.get(i)) < 1e-4;
+        }
+        if (same || want.isEmpty()) {
+            return false;
+        }
+        ship.setSeats(want);
+        return true;
     }
 }

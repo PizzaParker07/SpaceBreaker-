@@ -159,6 +159,13 @@ final class RocketryLang {
         l.add("ship.spacebreaker.garage.tab.civil", "Civil/Sci", "Sivil/Bilim");
         l.add("ship.spacebreaker.garage.tab.paint", "Paint", "Boya");
         l.add("ship.spacebreaker.garage.save", "Save", "Kaydet");
+        l.add("cockpit.spacebreaker.fuel", "FUEL", "YAKIT");
+        l.add("cockpit.spacebreaker.speed", "SPEED", "HIZ");
+        l.add("cockpit.spacebreaker.altitude", "ALTITUDE", "İRTİFA");
+        l.add("cockpit.spacebreaker.throttle", "THROTTLE", "GAZ");
+        l.add("cockpit.spacebreaker.gear", "GEAR", "TAKIM");
+        l.add("cockpit.spacebreaker.assist", "ASSIST", "DESTEK");
+        l.add("cockpit.spacebreaker.landing", "LANDING", "İNİŞ");
         l.add("ship.spacebreaker.berth_fuel", "Docked craft: propellant", "Yuvadaki araç: yakıt");
         l.add("message.spacebreaker.depot_empty", "Depot empty: bring fuel and liquid oxygen", "Depo boş: yakıt ve sıvı oksijen getir");
         l.add("message.spacebreaker.depot_empty_hydrogen", "Depot empty: bring liquid hydrogen", "Depo boş: sıvı hidrojen getir");

@@ -39,8 +39,7 @@ public final class ShipBuild {
     public static Result build(ServerPlayer player, BlockPos console, CraftDesign design) {
         ShipStats stats = design.stats();
         return build(player, console, design.problems().isEmpty(), ShipCost.of(design), ship -> {
-            ship.setSpec(stats.dryKg(), stats.propKg(), stats.thrustKn() * 1000.0, stats.isp());
-            CraftSpec.apply(ship, design);   // layout, design tag with the paint, hull size, nozzles, seats
+            CraftSpec.apply(ship, design);   // figures, layout, design tag with the paint, hull size, nozzles, seats
         }, true);
     }
 

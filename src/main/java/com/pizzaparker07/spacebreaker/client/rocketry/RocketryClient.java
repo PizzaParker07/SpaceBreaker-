@@ -72,6 +72,10 @@ public final class RocketryClient {
             // a garage craft: its paint from the design tag, its landing gear up or down
             var paint = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(ship.designTag());
             ShipModuleRenderer.setGear(ShipGear.amount(ship, partialTick));
+            // the player aboard, looking out in first person: the nose's cockpit and its screens instead of the nose
+            org.joml.Vector3f shift = ShipCockpitView.begin(ship, parts, partialTick);
+            pose.pushPose();
+            pose.translate(shift.x, shift.y, shift.z);
             try {
                 if (ShipAssembly.render(ship, parts, paint, pose, buffers, light, partialTick)) {
                     return;   // just built: still being put together
@@ -80,7 +84,9 @@ public final class RocketryClient {
                     return;
                 }
             } finally {
+                pose.popPose();
                 ShipModuleRenderer.setGear(1);
+                ShipModuleRenderer.setInterior(null, null);
             }
             ShipHullRenderer.render(parts, pose, buffers, light);   // an older layout of whole sections
         });
