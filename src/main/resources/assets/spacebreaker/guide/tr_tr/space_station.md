@@ -37,14 +37,27 @@ Bunlar da çekirdek ve kenetlenme modülü gibi bağlanır ve teslim edilir.
 {recipe spacebreaker:rocketry/airlock_module}
 {recipe spacebreaker:rocketry/solar_wings}
 
-## Tersane (taslak) {#shipyard}
-{items spacebreaker:shipyard_module}
-{item spacebreaker:shipyard_module} öteki modüller gibi bir ağza bağlanır ama gövdenin dışına kurulur: bir uzay aracı için yuvası (en fazla **13 × 13 × 29**) olan açık **15 × 15 × 31**'lik bir çerçeve, ağızda bir yanaşma portu, bir yakıt deposu ve projektörler. {item spacebreaker:shipyard_console} tasarım ekranını açar.
-- Bölümleri burundan kıça doğru ekle: **kokpit** (burun yanaşma portuyla), kabin, kargo bölmesi, küçük ya da büyük tank ve en sonda bir **metan** ya da **nükleer** motor. RCS kümelerini ve güneş kanadı çiftlerini say.
-- Yandan ve üstten görünümler aracı yuvanın içinde gösterir; panelde boyutu, kütlesi, yakıtı, itkisi, Isp'si, dolu tankla Δv'si ve ivmesi yazar.
-- Yapılmasını engelleyen her şey açıkça listelenir: kokpit başta ve tek olmalı, motor sonda, en az bir tank ve iki RCS kümesi gerekir, araç yuvaya sığmalıdır. Her şey yolundaysa **İnşaya hazır ✔** der. Tasarımı konsolda saklamak için **Tasarımı kaydet**'e bas.
+## Tersane {#shipyard}
+{items spacebreaker:shipyard_module spacebreaker:shipyard_console}
+Kendi uzay aracını burada tasarlar, inşa eder ve uçurursun.
 
-> Şimdilik tersane yalnız aracı tasarlar ve kaydeder; inşa etmek ve uçurmak sonraki bir sürümde gelecek.
+**Kurulum:** {item spacebreaker:shipyard_module}'ü çekirdeğin bir ağzına kullan. Gövdenin dışında açık bir **15 × 15 × 31** çerçeve kurulur: içinde bir araçlık yuva (en fazla **13 × 13 × 29**), ağızda bir yanaşma portu, bir yakıt deposu, projektörler ve ağzın yanında {item spacebreaker:shipyard_console}.
+
+**Garaj:** konsola {key key.use} ile bak. Araç ortada döner; sürükleyerek çevir, tekerlekle yakınlaş.
+{image spacebreaker:textures/gui/guide/garage.png 144 81}
+- **Askeri** ve **Sivil/Bilim** sekmeleri iki hattın modüllerini listeler: köşeli zırhlı gövdeler ya da yuvarlak kapsül ve tanklar. İki hat karışabilir; aralarına kendiliğinden bir bağlantı bileziği girer.
+- Yuvalar: **burun**, üç taneye kadar **gövde**, **motor**, sonra **kanatlar**, **RCS**, **sensör**, **iniş takımı** ve **bağlantı noktaları**. Bir yuvaya tıkla, modül seç.
+- Bir modülün üstüne gelmek onu hemen araçta gösterir. Sağdaki çubuklar ne değişeceğini söyler: **yeşil** daha iyi, **kırmızı** daha kötü. En üstte dolu tankla **Δv** yazar; sayıların kendisi çubuğun ipucundadır.
+- Gerekenler: bir **burun** (kokpit ve yanaşma portu onda), bir **motor**, yakıtlı bir **gövde**, **RCS** ve en fazla **29 blok** uzunluk. Eksik olan kırmızıyla yazar; hepsi tamamsa **İnşaya hazır ✔** der.
+
+**Boya:** **Boya** sekmesinde ana, ikincil ve şerit rengini 16 renklik paletten seç; sonra **desen** (düz, koyu karın, yarış şeritleri, ok, orta bant, kamuflaj), **amblem** ve **yıpranma**. Boyaya dokunmadıkça araç hattının fabrika boyasını taşır (askeri: koyu gri ve turuncu şerit; sivil: beyaz ve mavi şerit), burun değişirse o da değişir. Seçtiğin boya hiç değişmez.
+
+**Klavye:** Tab sekme değiştirir, ↑↓ seçer, Enter ya da → uygular, ← geri gider; boya sekmesinde ←→ değeri değiştirir. A/D ve W/S aracı çevirir, +/- yakınlaştırır. **Ctrl+S** kaydeder, **Ctrl+Enter** inşa eder.
+
+**İnşa:** **İnşa et**'e bas. Malzemeler envanterinden alınır; listesi alttaki **Maliyet** satırının ipucundadır. Yaratıcı modda bedavadır. Kaydedilen tasarım yuvada soluk bir **hologram** olarak durur; inşa edilince parçalar kuyruktan buruna birer birer yerine oturur ve araç burnundan porta kenetlenir.
+{image spacebreaker:textures/gui/guide/berth_hologram.png 144 81}
+
+**Uçmak:** araca {key key.use} ile bin. Bakış yönü aracı çevirir; {key key.forward}/{key key.back} bakış yönünde, {key key.left}/{key key.right} yana, {key key.jump} yukarı iter. Yuvadayken itici ateşlemek kenetleri bırakır. {key key.spacebreaker.ship_assist} uçuş desteğini açar ve kapatır; açıkken yere yaklaşınca iniş yavaş tutulur. Uzayda {key key.spacebreaker.ship_warp_up}/{key key.spacebreaker.ship_warp_down} zamanı hızlandırır ve yavaşlatır; istasyon kuşağındaysan {key key.spacebreaker.ship_pocket} istasyon yörüngesine girer. İnmek için {key key.sneak}.
 {recipe spacebreaker:rocketry/shipyard_module}
 
 ## Yaşam modülü kiti
