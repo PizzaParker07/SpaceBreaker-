@@ -74,7 +74,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     /** From here a soft wall eases the craft back; it can never pass {@link #POCKET_EXIT} on its own, blocks. */
     public static final double POCKET_WALL = 225;
     /** Where a craft entering a pocket appears (and faces the origin from). */
-    public static final Vec3 POCKET_ARRIVAL = new Vec3(0, 160, 200);
+    public static final Vec3 POCKET_ARRIVAL = new Vec3(0, 160, 120);
     /** Altitude of a station's orbit (the pocket's), m. */
     public static final double STATION_ALTITUDE = 400_000;
     /** Surface map scale for landing spots: blocks per degree of longitude. */

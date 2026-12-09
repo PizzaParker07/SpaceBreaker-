@@ -469,6 +469,15 @@ public final class SpaceflightGameTests {
         });
     }
 
+    /** The pocket's arrival point is well inside the pocket: arriving does not put the craft at its edge. */
+    @GameTest(template = "empty")
+    public static void pocketArrivalIsInsideThePocket(GameTestHelper helper) {
+        Vec3 at = ShipEntity.POCKET_ARRIVAL;
+        double r = Math.hypot(at.x, at.z);
+        helper.assertTrue(r < ShipEntity.POCKET_EDGE - 50, "arrival " + r + " blocks out, edge at " + ShipEntity.POCKET_EDGE);
+        helper.succeed();
+    }
+
     /** The fuel gauge reads the tanks' share left, 0 to 1. */
     @GameTest(template = "empty")
     public static void fuelGaugeReadsTheTanks(GameTestHelper helper) {
