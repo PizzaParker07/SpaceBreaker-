@@ -1002,10 +1002,45 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(this);
     }
 
+    /** In a station pocket the thrusters move the craft at least this briskly, m/s² (low-thrust designs too). */
+    public static final double RCS_MIN_ACCEL = 4;
+    /** Default specific impulse of the attitude thrusters, s (they draw on the main tank). */
+    public static final double RCS_ISP = 220;
+    private double rcsThrust = -1;
+    private double rcsIsp = RCS_ISP;
+
+    /** The attitude thrusters' own figures from a design (N, s); without them the defaults apply. */
+    public void setRcs(double thrustN, double ispS) {
+        rcsThrust = Math.max(0, thrustN);
+        rcsIsp = Math.max(1, ispS);
+    }
+
+    /** Thrust of the attitude thrusters, N: the design's, or enough for {@link #RCS_MIN_ACCEL} (at least 10 % of the engine). */
+    public double rcsThrust() {
+        return rcsThrust >= 0 ? rcsThrust : Math.max(RCS_SHARE * thrust, RCS_MIN_ACCEL * mass());
+    }
+
+    /** Acceleration the attitude thrusters give the craft as it is, m/s². */
+    public double rcsAcceleration() {
+        return rcsThrust() / mass();
+    }
+
+    /** Spends propellant for the attitude thrusters over a tick; returns the share of the burn the tanks allowed. */
+    private double burnRcs(double force) {
+        if (force <= 0 || propellant <= 0) {
+            return 0;
+        }
+        double need = force / (rcsIsp * G0) * TICK;
+        double share = Math.min(1, propellant / need);
+        propellant = Math.max(0, propellant - need * share);
+        return share;
+    }
+
     private boolean tickPocket(ServerLevel level) {
         Vec3 dir = input();
-        double share = burn(RCS_SHARE * thrust * dir.length(), TICK);
-        Vec3 v = getDeltaMovement().add(dir.scale(share > 0 ? RCS_SHARE * thrust / mass() * TICK * TICK : 0));
+        double accel = rcsAcceleration();
+        double share = burnRcs(rcsThrust() * dir.length());
+        Vec3 v = getDeltaMovement().add(dir.scale(share > 0 ? accel * share * TICK * TICK : 0));
         if (assist && dir.lengthSqr() == 0) {
             v = v.scale(0.9);
         }
@@ -1402,6 +1437,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         }
         assist = !tag.contains("assist") || tag.getBoolean("assist");
         fuelWarned = tag.contains("fuel_warned") ? tag.getDouble("fuel_warned") : 1;
+        rcsThrust = tag.contains("rcs_thrust") ? tag.getDouble("rcs_thrust") : -1;
+        rcsIsp = tag.contains("rcs_isp") ? tag.getDouble("rcs_isp") : RCS_ISP;
         if (tag.contains("px")) {
             rel = new StateVector(new com.pizzaparker07.spacebreaker.core.astro.Vec3(tag.getDouble("px"), tag.getDouble("py"), tag.getDouble("pz")),
                     new com.pizzaparker07.spacebreaker.core.astro.Vec3(tag.getDouble("vx"), tag.getDouble("vy"), tag.getDouble("vz")));
@@ -1422,6 +1459,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         tag.putDouble("isp", isp);
         tag.putBoolean("assist", assist);
         tag.putDouble("fuel_warned", fuelWarned);
+        tag.putDouble("rcs_thrust", rcsThrust);
+        tag.putDouble("rcs_isp", rcsIsp);
         if (rel != null) {
             tag.putDouble("px", rel.position().x());
             tag.putDouble("py", rel.position().y());
