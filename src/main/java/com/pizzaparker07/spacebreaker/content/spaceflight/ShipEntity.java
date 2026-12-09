@@ -778,6 +778,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                     player.displayClientMessage(Component.translatable("message.spacebreaker.ship.warp", next), true);
                 }
             }
+            case SpaceflightNet.ControlPayload.EMERGENCY -> holdEmergency();
             case SpaceflightNet.ControlPayload.POCKET -> {
                 if (atPocketEdge() && level() instanceof ServerLevel here) {
                     leavePocket(here);
@@ -1314,9 +1315,23 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
      * orbit the pocket key does not work either. Holding sneak for {@link #EMERGENCY_HOLD} ticks counts down (the HUD
      * shows it), then {@link #emergencyReturn} brings craft and crew home.
      */
+    /** The tick the pilot's client last said sneak was held (the server's own sneak flag is reset while riding). */
+    private int emergencyHeldAt = Integer.MIN_VALUE / 2;
+
+    /** Whether the pilot holds sneak now: their client says so every tick (a tick or two late is still held). */
+    public boolean emergencyHeld() {
+        Player p = pilot();
+        return p != null && (p.isShiftKeyDown() || tickCount - emergencyHeldAt <= 3);
+    }
+
+    /** Counts a tick of the pilot holding sneak, as their client reports it (for tests and the client's packet). */
+    public void holdEmergency() {
+        emergencyHeldAt = tickCount;
+    }
+
     private boolean tickEmergency(ServerLevel level) {
         Player p = pilot();
-        if (mode() != SCENE || p == null || !p.isShiftKeyDown()) {
+        if (mode() != SCENE || p == null || !emergencyHeld()) {
             emergencyTicks = 0;
             return false;
         }

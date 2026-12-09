@@ -154,6 +154,11 @@ public final class SpaceflightClient {
         send(ship, WARP_UP, SpaceflightNet.ControlPayload.WARP_UP);
         send(ship, WARP_DOWN, SpaceflightNet.ControlPayload.WARP_DOWN);
         send(ship, POCKET, SpaceflightNet.ControlPayload.POCKET);
+        // sneak held: say so every tick (vanilla's own sneak flag flickers on the server while riding)
+        SpaceflightNet.StatePayload st = last;
+        if (mc.options.keyShift.isDown() && st != null && st.mode() == ShipEntity.SCENE) {
+            PacketDistributor.sendToServer(new SpaceflightNet.ControlPayload(ship.getId(), SpaceflightNet.ControlPayload.EMERGENCY));
+        }
         if (readout != null && mc.level != null && Math.abs(mc.level.getGameTime() - lastAt) > 60) {
             readout = null;
         }

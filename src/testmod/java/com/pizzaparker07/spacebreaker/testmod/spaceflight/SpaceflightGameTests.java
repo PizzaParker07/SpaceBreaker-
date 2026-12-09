@@ -430,6 +430,27 @@ public final class SpaceflightGameTests {
         helper.succeed();
     }
 
+    /**
+     * The emergency hold is what the pilot's client reports each tick, not the server's sneak flag (which riding
+     * resets): held while reported, let go a few ticks after the reports stop.
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void emergencyHoldFollowsTheClientsReports(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        var crew = helper.makeMockServerPlayerInLevel();
+        crew.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(crew.startRiding(ship, true), "crew not seated");
+        helper.assertFalse(ship.emergencyHeld(), "held before anything was pressed");
+        ship.holdEmergency();
+        helper.assertTrue(ship.emergencyHeld(), "a report did not count as held");
+        helper.runAfterDelay(10, () -> {
+            helper.assertFalse(ship.emergencyHeld(), "still held long after the reports stopped");
+            crew.stopRiding();
+            ship.discard();
+            helper.succeed();
+        });
+    }
+
     /** The fuel gauge reads the tanks' share left, 0 to 1. */
     @GameTest(template = "empty")
     public static void fuelGaugeReadsTheTanks(GameTestHelper helper) {
