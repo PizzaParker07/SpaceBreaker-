@@ -38,8 +38,64 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
         this.shadowRadius = 1.5F;
     }
 
+    /** How far behind the eyes the hull is still drawn for a first-person crew member, blocks. */
+    static final double EYE_CLEARANCE = 0.25;
+
+    /** While drawing the standard hull around a first-person crew member: cubes reaching past this z are left out. */
+    private double hideBeyond = Double.NaN;
+
+    /**
+     * True while this client's camera is a first-person crew member of the craft. A hull renderer should then leave
+     * out what is around and ahead of {@link #cameraEye the eyes} (the nose, the cockpit's walls), so the view is clear.
+     */
+    public static boolean cameraInside(ShipEntity ship) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var camera = mc.getCameraEntity();
+        return mc.options.getCameraType().isFirstPerson() && camera != null && camera.getVehicle() == ship;
+    }
+
+    /** The first-person crew member's eyes in the craft frame (blocks, nose +z), or null when the camera is outside. */
+    @Nullable
+    public static net.minecraft.world.phys.Vec3 cameraEye(ShipEntity ship) {
+        return cameraInside(ship) ? ship.eyeOf(net.minecraft.client.Minecraft.getInstance().getCameraEntity()) : null;
+    }
+
+    /** How far forward (craft frame z, blocks) a cube of the standard model reaches. */
+    static double front(software.bernie.geckolib.cache.object.GeoCube cube) {
+        double z = Double.NEGATIVE_INFINITY;
+        for (var quad : cube.quads()) {
+            if (quad == null) {
+                continue;   // a face the model leaves out
+            }
+            for (var v : quad.vertices()) {
+                // the model's z runs from the nose backwards
+                z = Math.max(z, -v.position().z());
+            }
+        }
+        return z;
+    }
+
+    @Override
+    public void renderCube(PoseStack pose, software.bernie.geckolib.cache.object.GeoCube cube, com.mojang.blaze3d.vertex.VertexConsumer buffer,
+                           int light, int overlay, int colour) {
+        if (!Double.isNaN(hideBeyond) && front(cube) > hideBeyond) {
+            return;   // around or ahead of a first-person crew member's eyes
+        }
+        super.renderCube(pose, cube, buffer, light, overlay, colour);
+    }
+
     @Override
     public void render(ShipEntity ship, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        net.minecraft.world.phys.Vec3 eye = cameraEye(ship);
+        hideBeyond = eye == null ? Double.NaN : eye.z - EYE_CLEARANCE;
+        try {
+            draw(ship, yaw, partialTick, pose, buffers, light);
+        } finally {
+            hideBeyond = Double.NaN;
+        }
+    }
+
+    private void draw(ShipEntity ship, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         List<ResourceLocation> parts = ship.layout();
         HullRenderer h = hull;
         if (h != null && !parts.isEmpty()) {
