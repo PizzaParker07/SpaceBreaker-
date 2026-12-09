@@ -141,4 +141,38 @@ public final class SpaceflightGameTests {
         ship.discard();
         helper.succeed();
     }
+
+    /**
+     * A craft parked in a trench walled on both sides: the crew steps out at an open end of the trench, on its floor,
+     * never into a wall or onto the roof.
+     */
+    @GameTest(template = "rover_strip", timeoutTicks = 60)
+    public static void crewStepsOutOfATrench(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var floor = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        // inside the 10 x 34 template: floor at y=0, walls 6 high either side of a 5-wide trench (x 3..7)
+        for (int x = 0; x <= 9; x++) {
+            for (int z = 0; z <= 33; z++) {
+                helper.setBlock(x, 0, z, floor);
+                for (int y = 1; y <= 6; y++) {
+                    helper.setBlock(x, y, z, x < 3 || x > 7 ? floor : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        ShipEntity ship = place(helper, new Vec3(5.5, 1, 17.5));
+        ship.setYRot(0);
+        var crew = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        crew.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(crew.startRiding(ship, true), "crew not seated");
+        helper.runAtTickTime(5, () -> {
+            Vec3 out = ship.getDismountLocationForPassenger(crew);
+            Vec3 rel = out.subtract(helper.absoluteVec(Vec3.ZERO));
+            helper.assertTrue(rel.x > 3 && rel.x < 8, "stepped into a wall: " + rel);
+            helper.assertTrue(Math.abs(rel.y - 1) < 0.01, "not on the trench floor: y " + rel.y);
+            helper.assertTrue(Math.abs(out.z - ship.getZ()) > ship.getBbWidth() / 2, "still under the hull: z " + rel.z);
+            helper.assertTrue(level.noCollision(crew, crew.getBoundingBox().move(out.subtract(crew.position()))), "inside a block");
+            ship.discard();
+            helper.succeed();
+        });
+    }
 }
