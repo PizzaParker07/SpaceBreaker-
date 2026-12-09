@@ -66,7 +66,7 @@ public final class SpaceflightClient {
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, Spacebreaker.id("ship_warp"), SpaceflightClient::renderWarp);
     }
 
-    /** The scene's time warp, top centre, while flying a craft there. */
+    /** The scene's time warp, top centre, while flying a craft there; below it, when the station pocket is in reach. */
     static void renderWarp(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         SpaceflightNet.StatePayload s = last;
@@ -78,6 +78,14 @@ public final class SpaceflightClient {
         int x = (g.guiWidth() - w) / 2, y = 6;
         g.fill(x - 4, y - 3, x + w + 4, y + 11, 0x90000000);
         g.drawString(mc.font, text, x, y, s.warp() > 1 ? 0xFFE0B040 : 0xFF9FE3EA, false);
+        if (s.pocketReady()) {
+            // the key as the player has bound it
+            var ready = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.pocket_ready", POCKET.getTranslatedKeyMessage());
+            int w2 = mc.font.width(ready);
+            int x2 = (g.guiWidth() - w2) / 2, y2 = y + 14;
+            g.fill(x2 - 4, y2 - 3, x2 + w2 + 4, y2 + 11, 0x90000000);
+            g.drawString(mc.font, ready, x2, y2, 0xFF7CE08A, false);
+        }
     }
 
     @SubscribeEvent
