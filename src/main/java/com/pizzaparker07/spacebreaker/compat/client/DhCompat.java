@@ -291,6 +291,9 @@ public final class DhCompat {
         if (hide == hiding) {
             return;
         }
+        Minecraft mc = Minecraft.getInstance();
+        Spacebreaker.LOGGER.info("DH state: LODs {} (asked {}, orbit world {}, dimension {})", hide ? "held back" : "shown",
+                lodsRequested, lodsAuto, mc.level == null ? "none" : mc.level.dimension().location());
         resolve();
         if (loader == null || configs == null) {
             hiding = false;
