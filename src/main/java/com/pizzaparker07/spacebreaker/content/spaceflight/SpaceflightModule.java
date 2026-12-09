@@ -91,6 +91,15 @@ public final class SpaceflightModule implements SbModule {
                 "Acil dönüş: tanklarda kalanla eve getirildin (%s m/s). Yeniden çıkmadan önce yakıt al.");
         lang.add("hud.spacebreaker.ship.pocket_edge", "Edge of the station's orbit: press %s to set out on a journey",
                 "İstasyon yörüngesinin sınırı: yolculuğa çıkmak için %s tuşuna bas");
+        lang.add("message.spacebreaker.ship.fuel_low", "Fuel at %s%%: %s m/s of Δv left", "Yakıt %%%s: %s m/s Δv kaldı");
+        lang.add("message.spacebreaker.ship.fuel_low_return", "Fuel at %s%%: %s m/s of Δv left; getting back to the station takes about %s m/s",
+                "Yakıt %%%s: %s m/s Δv kaldı; istasyona dönüş yaklaşık %s m/s ister");
+        lang.add("message.spacebreaker.ship.hint_move", "Spacecraft: %s/%s thrust along your view, %s/%s sideways, %s up",
+                "Uzay aracı: %s/%s bakış yönünde itki, %s/%s yana, %s yukarı");
+        lang.add("message.spacebreaker.ship.hint_assist", "%s flight assist (landing help near the ground), %s/%s time warp",
+                "%s uçuş desteği (yere yakınken iniş yardımı), %s/%s zaman hızı");
+        lang.add("message.spacebreaker.ship.hint_orbit", "%s: set out at the station orbit's edge / back into it from space; hold %s 3 s in space: emergency return",
+                "%s: istasyon yörüngesinin sınırında yolculuğa çık / uzaydan geri dön; uzayda %s 3 sn: acil dönüş");
         lang.add("hud.spacebreaker.ship.landing_assist", "LANDING ASSIST", "İNİŞ DESTEĞİ");
         lang.add("hud.spacebreaker.ship.pocket_ready", "Station orbit: press %s", "İstasyon yörüngesi: %s tuşuna bas");
         lang.add("hud.spacebreaker.ship.warp", "Time ×%s", "Zaman ×%s");

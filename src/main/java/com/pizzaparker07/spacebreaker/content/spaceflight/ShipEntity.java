@@ -758,6 +758,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (tickEmergency(server)) {
             return;
         }
+        tickFuelWarnings(server);
         int should = modeFor(server);
         if (should != mode()) {
             setMode(should);
@@ -1068,6 +1069,116 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return pocketExists && sysOpt.isPresent() && ShipRules.pocketReady(sysOpt.get().require(SpaceScene.CENTRAL), rel);
     }
 
+    // ------------------------------------------------------------------ fuel warnings and the first-boarding hint
+
+    /** Tank levels that warn the crew, as shares of a full tank, highest first. */
+    public static final double[] FUEL_WARNINGS = {0.5, 0.25, 0.1};
+    /** The lowest warning level already given (1 = none yet); refuelling above a level re-arms it. */
+    private double fuelWarned = 1;
+
+    /** The lowest tank level the crew has been warned of (1 when none). */
+    public double fuelWarned() {
+        return fuelWarned;
+    }
+
+    private void tickFuelWarnings(ServerLevel level) {
+        double share = fullPropellant <= 0 ? 0 : propellant / fullPropellant;
+        // refuelled: the warnings above the new level may come again
+        while (fuelWarned < 1 && share > nextHigher(fuelWarned) - 1e-9) {
+            fuelWarned = nextHigher(fuelWarned);
+        }
+        for (double w : FUEL_WARNINGS) {
+            if (w < fuelWarned && share <= w) {
+                fuelWarned = w;
+                Component msg = w <= 0.25 + 1e-9 && w > 0.1 + 1e-9
+                        ? Component.translatable("message.spacebreaker.ship.fuel_low_return", Math.round(w * 100),
+                        Math.round(deltaV()), Math.round(returnDeltaV(level)))
+                        : Component.translatable("message.spacebreaker.ship.fuel_low", Math.round(w * 100), Math.round(deltaV()));
+                for (Entity e : getPassengers()) {
+                    if (e instanceof Player p) {
+                        p.displayClientMessage(msg.copy().withStyle(w <= 0.1 + 1e-9 ? ChatFormatting.RED : ChatFormatting.GOLD), true);
+                        p.sendSystemMessage(msg.copy().withStyle(w <= 0.1 + 1e-9 ? ChatFormatting.RED : ChatFormatting.GOLD));
+                    }
+                }
+            }
+        }
+    }
+
+    private static double nextHigher(double level) {
+        double up = 1;
+        for (double w : FUEL_WARNINGS) {
+            if (w > level + 1e-9) {
+                up = Math.min(up, w);
+            }
+        }
+        return up;
+    }
+
+    /**
+     * A rough Δv to get back to the station's orbit from where the craft is (shown with the 25 % warning): in the
+     * scene, matching a circular orbit here and a Hohmann transfer to the station's height; on a world's surface, the
+     * climb to orbit (plus the way home from the Moon); in the pocket, nothing.
+     */
+    public double returnDeltaV(ServerLevel level) {
+        Optional<BodySystem> sysOpt = SpaceScene.system(level);
+        if (sysOpt.isEmpty()) {
+            return 0;
+        }
+        BodySystem sys = sysOpt.get();
+        if (mode() == SCENE && rel != null) {
+            AstroBody earth = sys.require(SpaceScene.CENTRAL);
+            double r = rel.position().length(), r2 = earth.radius() + STATION_ALTITUDE;
+            var radial = rel.position().normalize();
+            var v = rel.velocity();
+            var horizontal = v.sub(radial.scale(v.dot(radial)));
+            double vc = Math.sqrt(earth.mu() / r);
+            double match = horizontal.length() < 1 ? v.length() + vc
+                    : v.sub(horizontal.normalize().scale(vc)).length();
+            double a = (r + r2) / 2;
+            double hohmann = Math.abs(Math.sqrt(earth.mu() * (2 / r - 1 / a)) - vc)
+                    + Math.abs(Math.sqrt(earth.mu() / r2) - Math.sqrt(earth.mu() * (2 / r2 - 1 / a)));
+            return match + hohmann;
+        }
+        if (mode() == SURFACE) {
+            String id = Bodies.forLevel(level).flatMap(c -> Bodies.registry(level.registryAccess()).flatMap(r -> r.getResourceKey(c)))
+                    .map(k -> k.location().toString()).orElse("");
+            Optional<AstroBody> b = sys.get(id);
+            if (b.isEmpty()) {
+                return 0;
+            }
+            double climb = ShipRules.ascentDeltaV(b.get());
+            // from the Moon, the way back to Earth and down through its air too
+            return SpaceScene.CENTRAL.equals(id) ? climb : climb + MOON_HOMEWARD;
+        }
+        return 0;
+    }
+
+    /** Rough Δv from low lunar orbit back to Earth's station orbit, m/s (trans-Earth injection and capture). */
+    public static final double MOON_HOMEWARD = 1_400;
+
+    /**
+     * The first time a player boards a spacecraft: three lines on the controls, from the player's own key bindings
+     * (they fade with the chat).
+     */
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if (passenger instanceof ServerPlayer sp && !sp.getPersistentData().getBoolean(HINT_SHOWN)) {
+            sp.getPersistentData().putBoolean(HINT_SHOWN, true);
+            sp.sendSystemMessage(Component.translatable("message.spacebreaker.ship.hint_move",
+                    Component.keybind("key.forward"), Component.keybind("key.back"), Component.keybind("key.left"),
+                    Component.keybind("key.right"), Component.keybind("key.jump")).withStyle(ChatFormatting.AQUA));
+            sp.sendSystemMessage(Component.translatable("message.spacebreaker.ship.hint_assist",
+                    Component.keybind("key.spacebreaker.ship_assist"), Component.keybind("key.spacebreaker.ship_warp_down"),
+                    Component.keybind("key.spacebreaker.ship_warp_up")).withStyle(ChatFormatting.AQUA));
+            sp.sendSystemMessage(Component.translatable("message.spacebreaker.ship.hint_orbit",
+                    Component.keybind("key.spacebreaker.ship_pocket"), Component.keybind("key.sneak")).withStyle(ChatFormatting.AQUA));
+        }
+    }
+
+    /** Persistent player flag: the controls hint has been shown. */
+    public static final String HINT_SHOWN = "spacebreaker.ship_hint_shown";
+
     // ------------------------------------------------------------------ emergency return
 
     /** Holding sneak this long in the travel scene (where stepping out is impossible) brings the craft home, ticks. */
@@ -1190,7 +1301,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     private @Nullable ShipEntity handOff(ServerLevel target, Vec3 pos, Vec3 speed, int newMode) {
         List<Entity> crew = new ArrayList<>(getPassengers());
         for (Entity e : crew) {
-            if (e instanceof ServerPlayer sp) {
+            if (e instanceof ServerPlayer sp && sp.connection.hasChannel(SpaceflightNet.HandOffPayload.TYPE)) {
                 PacketDistributor.sendToPlayer(sp, new SpaceflightNet.HandOffPayload(getId()));
             }
         }
@@ -1242,7 +1353,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     }
 
     private void sendState(ServerLevel level) {
-        if (!(pilot() instanceof ServerPlayer sp)) {
+        // only to a client that speaks the mod's channel (not a fake player or a bare client)
+        if (!(pilot() instanceof ServerPlayer sp) || !sp.connection.hasChannel(SpaceflightNet.StatePayload.TYPE)) {
             return;
         }
         var zero = com.pizzaparker07.spacebreaker.core.astro.Vec3.ZERO;
@@ -1289,6 +1401,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             isp = tag.getDouble("isp");
         }
         assist = !tag.contains("assist") || tag.getBoolean("assist");
+        fuelWarned = tag.contains("fuel_warned") ? tag.getDouble("fuel_warned") : 1;
         if (tag.contains("px")) {
             rel = new StateVector(new com.pizzaparker07.spacebreaker.core.astro.Vec3(tag.getDouble("px"), tag.getDouble("py"), tag.getDouble("pz")),
                     new com.pizzaparker07.spacebreaker.core.astro.Vec3(tag.getDouble("vx"), tag.getDouble("vy"), tag.getDouble("vz")));
@@ -1308,6 +1421,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         tag.putDouble("thrust", thrust);
         tag.putDouble("isp", isp);
         tag.putBoolean("assist", assist);
+        tag.putDouble("fuel_warned", fuelWarned);
         if (rel != null) {
             tag.putDouble("px", rel.position().x());
             tag.putDouble("py", rel.position().y());

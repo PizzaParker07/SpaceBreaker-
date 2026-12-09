@@ -33,11 +33,15 @@ public final class SpaceflightNet {
     }
 
     static void sendClock(ServerLevel scene, com.pizzaparker07.spacebreaker.core.astro.flight.SceneClock a) {
-        PacketDistributor.sendToPlayersInDimension(scene, new ClockPayload(a.tick(), a.time(), a.warp()));
+        for (ServerPlayer p : scene.players()) {
+            sendClock(p, a);
+        }
     }
 
     static void sendClock(ServerPlayer player, com.pizzaparker07.spacebreaker.core.astro.flight.SceneClock a) {
-        PacketDistributor.sendToPlayer(player, new ClockPayload(a.tick(), a.time(), a.warp()));
+        if (player.connection.hasChannel(ClockPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new ClockPayload(a.tick(), a.time(), a.warp()));
+        }
     }
 
     /** A pilot's command: flight assist, time warp, drop into the station pocket. */

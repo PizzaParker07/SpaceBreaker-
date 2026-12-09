@@ -394,4 +394,30 @@ public final class SpaceflightGameTests {
         helper.assertTrue(ShipEntity.pocketWall(50, 50, calm).equals(calm), "the wall reached in");
         helper.succeed();
     }
+
+    /** Fuel warnings at 50, 25 and 10 %, once each, given again after refuelling; and the controls hint only once. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void fuelWarningsAndTheFirstBoardingHint(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        var pilot = helper.makeMockServerPlayerInLevel();
+        pilot.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(pilot.startRiding(ship, true), "pilot not seated");
+        helper.assertTrue(pilot.getPersistentData().getBoolean(ShipEntity.HINT_SHOWN), "no controls hint on first boarding");
+        double full = ship.propellantCapacity();
+        ship.setPropellant(full * 0.6);
+        ship.tick();
+        helper.assertTrue(ship.fuelWarned() == 1, "warned at 60 %");
+        ship.setPropellant(full * 0.45);
+        ship.tick();
+        helper.assertTrue(ship.fuelWarned() == 0.5, "no 50 % warning");
+        ship.setPropellant(full * 0.05);
+        ship.tick();
+        helper.assertTrue(ship.fuelWarned() == 0.1, "skipped down to the lowest warning: " + ship.fuelWarned());
+        ship.setPropellant(full);
+        ship.tick();
+        helper.assertTrue(ship.fuelWarned() == 1, "refuelling did not re-arm the warnings: " + ship.fuelWarned());
+        helper.assertTrue(ship.returnDeltaV(helper.getLevel()) >= 0, "return estimate");
+        ship.discard();
+        helper.succeed();
+    }
 }
