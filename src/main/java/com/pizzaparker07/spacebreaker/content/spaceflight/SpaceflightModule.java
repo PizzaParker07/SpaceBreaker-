@@ -84,6 +84,7 @@ public final class SpaceflightModule implements SbModule {
         lang.add("message.spacebreaker.ship.warp_limited", "Too close for faster time: ×%s at most", "Daha hızlı zaman için fazla yakın: en çok ×%s");
         lang.add("message.spacebreaker.ship.undocked", "Undocked", "Kenetten ayrıldı");
         lang.add("message.spacebreaker.ship.hard_landing", "Hard landing at %s m/s", "%s m/s ile sert iniş");
+        lang.add("hud.spacebreaker.ship.pocket_ready", "Station orbit: press %s", "İstasyon yörüngesi: %s tuşuna bas");
         lang.add("hud.spacebreaker.ship.warp", "Time ×%s", "Zaman ×%s");
     }
 }

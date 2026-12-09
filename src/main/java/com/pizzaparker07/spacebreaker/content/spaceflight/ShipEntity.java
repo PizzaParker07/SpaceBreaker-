@@ -906,6 +906,17 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         toScene(scene, ShipFlight.equatorialOrbit(earth, look.spinAxis(), look.primeMeridian(), STATION_ALTITUDE, phase));
     }
 
+    /** Whether the pilot can drop into the station pocket now (the same test {@link #tryPocket} makes). */
+    private boolean pocketReady(ServerLevel scene) {
+        if (mode() != SCENE || rel == null) {
+            return false;
+        }
+        Optional<BodySystem> sysOpt = SpaceScene.system(scene);
+        boolean pocketExists = Bodies.registry(scene.registryAccess()).flatMap(r -> r.getOptional(ResourceLocation.parse(SpaceScene.CENTRAL)))
+                .flatMap(CelestialBody::orbitDimension).map(scene.getServer()::getLevel).isPresent();
+        return pocketExists && sysOpt.isPresent() && ShipRules.pocketReady(sysOpt.get().require(SpaceScene.CENTRAL), rel);
+    }
+
     private void tryPocket(ServerPlayer player) {
         if (mode() != SCENE || rel == null || !(level() instanceof ServerLevel scene)) {
             return;
@@ -1029,7 +1040,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level)));
     }
 
     // ------------------------------------------------------------------ save

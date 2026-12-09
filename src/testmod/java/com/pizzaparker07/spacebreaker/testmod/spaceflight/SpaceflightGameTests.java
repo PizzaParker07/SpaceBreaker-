@@ -175,4 +175,17 @@ public final class SpaceflightGameTests {
             helper.succeed();
         });
     }
+
+    /** The pilot's state reaches the client whole, the station-pocket flag included (it drives the HUD hint). */
+    @GameTest(template = "empty")
+    public static void pilotStateCarriesThePocketFlag(GameTestHelper helper) {
+        var sent = new com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload(7, ShipEntity.SCENE, 1, 2, 3, 4, 5, 6,
+                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true);
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.encode(buf, sent);
+        var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
+        helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
+        helper.assertTrue(got.pocketReady(), "pocket flag lost");
+        helper.succeed();
+    }
 }

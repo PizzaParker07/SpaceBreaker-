@@ -65,10 +65,11 @@ public final class SpaceflightNet {
     /**
      * What the pilot's cockpit needs, sent every tick: in the scene, the craft's state relative to the scene's central
      * body (ecliptic, m and m/s); on a surface or in a pocket, its world position (blocks) and velocity (m/s) in
-     * Minecraft's frame. Plus the time, Δv and mode.
+     * Minecraft's frame. Plus the time, Δv, mode, and whether the craft may drop into the station pocket now.
      */
     public record StatePayload(int entityId, int mode, double px, double py, double pz, double vx, double vy, double vz, double time,
-                               float dv, float dvMax, boolean assist, int warp, float speed, float altitude, String body)
+                               float dv, float dvMax, boolean assist, int warp, float speed, float altitude, String body,
+                               boolean pocketReady)
             implements CustomPacketPayload {
         public static final Type<StatePayload> TYPE = new Type<>(Spacebreaker.id("ship_state"));
         public static final StreamCodec<FriendlyByteBuf, StatePayload> STREAM_CODEC = StreamCodec.of(StatePayload::write, StatePayload::read);
@@ -90,12 +91,13 @@ public final class SpaceflightNet {
             b.writeFloat(p.speed);
             b.writeFloat(p.altitude);
             b.writeUtf(p.body, 64);
+            b.writeBoolean(p.pocketReady);
         }
 
         static StatePayload read(FriendlyByteBuf b) {
             return new StatePayload(b.readVarInt(), b.readVarInt(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(),
                     b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(), b.readBoolean(), b.readVarInt(),
-                    b.readFloat(), b.readFloat(), b.readUtf(64));
+                    b.readFloat(), b.readFloat(), b.readUtf(64), b.readBoolean());
         }
 
         @Override
