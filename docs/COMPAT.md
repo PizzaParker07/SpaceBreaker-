@@ -272,8 +272,12 @@ are far below a real GPU; the relative numbers matter) and GL timer queries (`-D
 - Optimisations: the duplicate sky inside the pack's world pass is skipped (`SkipPackSkyMixin`), but only while
   ours replaces it fully (`ShaderSkyPass.replacesPackSkyFully()`: a space world, or the space view at full strength);
   during a partial hand-over of the seamless ascent ours is blended over the pack's, which is then still drawn
-  (3fd0468b; checked by the integrator with DH + Complementary, k 0.05–0.89: no cut or black band. Not checked: packs
-  that draw the sky through `gbuffers_skybasic`, such as BSL or MakeUp, where the difference is larger); the haze pass only
+  (3fd0468b; checked by the integrator with DH + Complementary, k 0.05–0.89: no cut or black band. Also checked without DH
+  under BSL v10.1.9 and MakeUp UltraFast 9.6b, which draw the sky through `gbuffers_skybasic`: the whole climb and
+  the re-entry blend smoothly from the pack's day sky into ours, no cut, no black band, no second sun; the night pad's
+  floodlight beams keep their fades; the Moon's sky is black with the Earth in place. Contact sheets
+  `docs/screenshots/compat/skybasic_{bsl,makeup}_ascent_pad_moon.jpg`. Pack look, not ours: MakeUp lights the rocket
+  in the mid climb almost black from behind and washes the ball in its teal fog until the space view is in); the haze pass only
   runs where it changes something and can be switched off (`atmosphereHaze`). Further steps if needed on real
   hardware: half-resolution sky target, merging the two haze draws.
 
