@@ -269,7 +269,11 @@ are far below a real GPU; the relative numbers matter) and GL timer queries (`-D
 - Sodium is slower than vanilla on llvmpipe (it is tuned for GPUs); not a mod issue. Chunk generation is the same with
   and without Sodium/Iris (server side), Mars being the most expensive terrain.
 - `GhostBlocks`: 16 ghost blocks ≈ 0.15–0.23 ms/frame GPU (vanilla, llvmpipe).
-- Optimisations: the duplicate sky inside the pack's world pass is skipped (`SkipPackSkyMixin`); the haze pass only
+- Optimisations: the duplicate sky inside the pack's world pass is skipped (`SkipPackSkyMixin`), but only while
+  ours replaces it fully (`ShaderSkyPass.replacesPackSkyFully()`: a space world, or the space view at full strength);
+  during a partial hand-over of the seamless ascent ours is blended over the pack's, which is then still drawn
+  (3fd0468b; checked by the integrator with DH + Complementary, k 0.05–0.89: no cut or black band. Not checked: packs
+  that draw the sky through `gbuffers_skybasic`, such as BSL or MakeUp, where the difference is larger); the haze pass only
   runs where it changes something and can be switched off (`atmosphereHaze`). Further steps if needed on real
   hardware: half-resolution sky target, merging the two haze draws.
 
