@@ -20,7 +20,7 @@ import java.util.Map;
  * on the craft, kept while in use (a few dozen at most).
  */
 final class ShipPaintTextures {
-    private record Key(String module, ShipPaint paint, int along0, int span, boolean emblem) {
+    private record Key(String module, ShipPaint paint, int along0, int span, boolean emblem, int length) {
     }
 
     /** A module's source images and the mean brightness of each paint zone in them. */
@@ -58,7 +58,8 @@ final class ShipPaintTextures {
      * @param emblem whether this module carries the emblem
      */
     static ResourceLocation get(ShipModule module, ShipPaint paint, float along0, float span, boolean emblem) {
-        Key key = new Key(module.id(), paint, Math.round(along0 * 256), Math.round(span * 256), emblem && paint.emblem() != 0);
+        Key key = new Key(module.id(), paint, Math.round(along0 * 256), Math.round(span * 256), emblem && paint.emblem() != 0,
+                Math.round(span > 0 ? module.length() / span : module.length()));
         ResourceLocation rl = TEXTURES.get(key);
         if (rl != null) {
             return rl;
@@ -67,7 +68,7 @@ final class ShipPaintTextures {
         if (src == NONE) {
             return base(module);
         }
-        NativeImage out = paint(src, paint, key.along0 / 256F, key.span / 256F, key.emblem, module.length());
+        NativeImage out = paint(src, paint, key.along0 / 256F, key.span / 256F, key.emblem, module.length(), key.length);
         rl = Spacebreaker.id("ship_paint/" + module.id() + "_" + (serial++));
         Minecraft.getInstance().getTextureManager().register(rl, new DynamicTexture(out));
         TEXTURES.put(key, rl);
@@ -143,7 +144,7 @@ final class ShipPaintTextures {
         return (0.2126F * r + 0.7152F * g + 0.0722F * b) / 255F;
     }
 
-    private static NativeImage paint(Source src, ShipPaint paint, float along0, float span, boolean emblem, float length) {
+    private static NativeImage paint(Source src, ShipPaint paint, float along0, float span, boolean emblem, float length, float craftLength) {
         int w = src.base.getWidth(), h = src.base.getHeight();
         NativeImage out = new NativeImage(w, h, false);
         out.copyFrom(src.base);
@@ -160,7 +161,7 @@ final class ShipPaintTextures {
                 double along = along0 + local * span;
                 int px = src.base.getPixelRGBA(x, y);
                 float shade = Math.max(0.35F, Math.min(1.35F, light(px) / src.zoneLight[zone]));
-                int rgb = colours[paint.colourSlot(zone, along, around)];
+                int rgb = colours[paint.colourSlot(zone, along, around, craftLength)];
                 if (emblem && zone == 1 && emblemAt(paint.emblem(), local, around, length)) {
                     rgb = emblemColour;
                 }

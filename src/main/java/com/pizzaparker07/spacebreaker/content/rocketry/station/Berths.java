@@ -140,6 +140,10 @@ public final class Berths extends SavedData {
      * modules, its nose ring there and its long axis level with the port), the craft turned to face the port (back
      * along {@code portFacing}), and it stops moving. It counts as docked until {@link #undock}.
      */
+    // Where a craft sits in its berth (decided December 2026): nose to the port, long axis level with it, floating
+    // above the cradle's floor rather than standing on it. In orbit the craft docks the way it boards, through the nose
+    // port, so the crew walks straight from the station into the cockpit; its landing gear is folded, as in flight.
+    // Standing it on the floor would put the nose port out of line with the station's port.
     public static void dock(Entity ship, Berth berth) {
         if (!(ship.level() instanceof ServerLevel server)) {
             return;
