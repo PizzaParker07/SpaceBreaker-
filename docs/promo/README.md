@@ -10,13 +10,13 @@ the stills side by side.
 | `electrolysis` | The electrolyser's live screen | `flagship` / `flagship_06_close_screen`, camera drift |
 | `moon_earth` | Earth low over the Moon | `moon` / `10c_earthshine_full`, telephoto (fov 30) drift |
 | `mars_rover` | A rover on Mars, close | `rover_mars` / `mars_01_rover`, camera drift |
-| `io_lava` | Io's lava lakes from low down | `io` / `04_lava_lake`, camera drift |
+| `rocket_night` | The rocket on the night pad under its floodlights | `rocketry` / `73_pad_hero_night`, camera drift |
+| `io_lava` | Io's crusted lava lakes from low down | `io` / `04_lava_lake`, camera drift |
 | `saturn_rings` | Saturn from Enceladus | `enceladus` / `01_saturn_over_enceladus`, camera drift |
 | `tablet` | The mission tablet: start-up and pages | `research` / `3[03458]_*`, slideshow right of the title |
 | `reentry` | The capsule under its main canopy, close | `rocketry` / `68_chute_third_person`, filmed riding the capsule, first 17 frames |
 
-Held back: the space station (until the station modules get their new look) and the rocket on the night pad (until
-the floodlight beams are final); both lines are in `shoot.sh`.
+Held back: the space station (until the station modules get their new look); its line is in `shoot.sh`.
 
 ## Making them again
 
