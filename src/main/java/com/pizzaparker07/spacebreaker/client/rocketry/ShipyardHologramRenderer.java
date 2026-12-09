@@ -63,7 +63,9 @@ public class ShipyardHologramRenderer implements BlockEntityRenderer<ShipyardCon
         Vec3 rel = origin.subtract(Vec3.atLowerCornerOf(be.getBlockPos()));
         pose.translate(rel.x, rel.y, rel.z);
         pose.mulPose(Axis.YP.rotationDegrees(-f.getOpposite().toYRot()));
-        ShipModuleRenderer.renderHologram(layout, pose, buffers, alpha, partialTick);
+        // it writes no depth: under a shader pack with our sky it is drawn after the sky, or the sky would cover it
+        com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers,
+                (p, b) -> ShipModuleRenderer.renderHologram(layout, p, b, alpha, partialTick));
         pose.popPose();
         HologramHum.keep(be.getBlockPos(), origin.add(0, layout.axisY(), 0));
     }
