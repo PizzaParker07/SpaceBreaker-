@@ -280,7 +280,9 @@ public final class ShipModuleRenderer {
             float k = (t - i * SEAT_GAP) / SEAT_TIME;
             ShipAssembler.Layout one = new ShipAssembler.Layout(List.of(p), layout.length(), layout.axisY(), layout.radius());
             if (k <= 0) {
-                renderHologram(one, pose, buffers, 0.35F, partialTick);
+                // (no depth written: under a shader pack with our sky it is drawn after the sky)
+                com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers,
+                        (pp, bb) -> renderHologram(one, pp, bb, 0.35F, partialTick));
                 continue;
             }
             float e = k >= 1 ? 1 : 1 - (1 - k) * (1 - k) * (1 - k);   // ease out: fast, then settling
