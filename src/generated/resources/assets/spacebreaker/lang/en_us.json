@@ -1173,6 +1173,7 @@
   "hud.spacebreaker.rover.speed": "%s m/s",
   "hud.spacebreaker.ship.emergency_countdown": "Emergency return in %s s (keep holding sneak)",
   "hud.spacebreaker.ship.landing_assist": "LANDING ASSIST",
+  "hud.spacebreaker.ship.pocket_edge": "Edge of the station's orbit: press %s to set out on a journey",
   "hud.spacebreaker.ship.pocket_ready": "Station orbit: press %s",
   "hud.spacebreaker.ship.warp": "Time ×%s",
   "hud.spacebreaker.speed": "Speed: %s",

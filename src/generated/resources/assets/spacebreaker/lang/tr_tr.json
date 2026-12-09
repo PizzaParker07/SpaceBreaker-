@@ -1173,6 +1173,7 @@
   "hud.spacebreaker.rover.speed": "%s m/s",
   "hud.spacebreaker.ship.emergency_countdown": "Acil dönüş: %s sn (çömelmeyi basılı tut)",
   "hud.spacebreaker.ship.landing_assist": "İNİŞ DESTEĞİ",
+  "hud.spacebreaker.ship.pocket_edge": "İstasyon yörüngesinin sınırı: yolculuğa çıkmak için %s tuşuna bas",
   "hud.spacebreaker.ship.pocket_ready": "İstasyon yörüngesi: %s tuşuna bas",
   "hud.spacebreaker.ship.warp": "Zaman ×%s",
   "hud.spacebreaker.speed": "Hız: %s",

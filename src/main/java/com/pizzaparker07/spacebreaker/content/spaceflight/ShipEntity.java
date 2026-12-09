@@ -69,6 +69,10 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     public static final double RCS_SHARE = 0.1;
     /** Distance from the pocket's origin past which an undocked craft leaves for the travel scene, blocks. */
     public static final double POCKET_EXIT = 256;
+    /** From here the HUD offers the way out (the pocket key), blocks from the pocket origin. */
+    public static final double POCKET_EDGE = 200;
+    /** From here a soft wall eases the craft back; it can never pass {@link #POCKET_EXIT} on its own, blocks. */
+    public static final double POCKET_WALL = 225;
     /** Where a craft entering a pocket appears (and faces the origin from). */
     public static final Vec3 POCKET_ARRIVAL = new Vec3(0, 160, 200);
     /** Altitude of a station's orbit (the pocket's), m. */
@@ -699,7 +703,13 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                     player.displayClientMessage(Component.translatable("message.spacebreaker.ship.warp", next), true);
                 }
             }
-            case SpaceflightNet.ControlPayload.POCKET -> tryPocket(player);
+            case SpaceflightNet.ControlPayload.POCKET -> {
+                if (atPocketEdge() && level() instanceof ServerLevel here) {
+                    leavePocket(here);
+                } else {
+                    tryPocket(player);
+                }
+            }
             default -> {
             }
         }
@@ -998,13 +1008,33 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (assist && dir.lengthSqr() == 0) {
             v = v.scale(0.9);
         }
+        // leaving for the travel scene is a decision (the pocket key at the edge), never an accident: a soft wall
+        v = pocketWall(getX(), getZ(), v);
         v = limitByParts(v);
         setDeltaMovement(v);
         move(MoverType.SELF, v);
-        if (Math.hypot(getX(), getZ()) > POCKET_EXIT) {
-            leavePocket(level);
-        }
         return share > 0;
+    }
+
+    /**
+     * The pocket's soft wall: past {@link #POCKET_WALL} blocks from the origin the outward part of the velocity is
+     * taken away and a push back grows towards {@link #POCKET_EXIT}, so a craft drifts back in by itself.
+     */
+    public static Vec3 pocketWall(double x, double z, Vec3 v) {
+        double r = Math.hypot(x, z);
+        if (r <= POCKET_WALL || r < 1e-6) {
+            return v;
+        }
+        Vec3 out = new Vec3(x / r, 0, z / r);
+        double vr = v.dot(out);
+        double depth = Math.min(1, (r - POCKET_WALL) / (POCKET_EXIT - POCKET_WALL));
+        Vec3 kept = vr > 0 ? v.subtract(out.scale(vr)) : v;
+        return kept.subtract(out.scale(0.02 + 0.08 * depth));
+    }
+
+    /** At the pocket's edge: the pocket key now leaves for the travel scene. */
+    public boolean atPocketEdge() {
+        return mode() == POCKET && Math.hypot(getX(), getZ()) >= POCKET_EDGE;
     }
 
     /** Far enough from the station: out into the travel scene, on the station's orbit. */
@@ -1240,7 +1270,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks, atPocketEdge()));
     }
 
     // ------------------------------------------------------------------ save
