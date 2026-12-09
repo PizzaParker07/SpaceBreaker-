@@ -181,12 +181,12 @@ public final class SpaceflightGameTests {
     @GameTest(template = "empty")
     public static void pilotStateCarriesThePocketFlag(GameTestHelper helper) {
         var sent = new com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload(7, ShipEntity.SCENE, 1, 2, 3, 4, 5, 6,
-                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true);
+                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true);
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.encode(buf, sent);
         var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
         helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
-        helper.assertTrue(got.pocketReady(), "pocket flag lost");
+        helper.assertTrue(got.pocketReady() && got.landingAssist(), "flags lost");
         helper.succeed();
     }
 
@@ -239,5 +239,74 @@ public final class SpaceflightGameTests {
         helper.assertTrue(ship.activeParts().isEmpty(), "segments on a hull wider than long");
         ship.discard();
         helper.succeed();
+    }
+
+    /**
+     * Landing assist on (the default), nobody aboard: a craft coming down under parachutes over Earth's ground touches
+     * down slower than a bare parachute fall, with fuel spent. (A full craft cannot hover on Earth, 3.2 m/s² against
+     * 9.8, so the assist slows the chute fall rather than stopping it; on the Moon it holds 3 m/s, LandingAssistTest.)
+     */
+    @GameTest(template = "empty", timeoutTicks = 500)
+    public static void landingAssistSetsTheCraftDownGently(GameTestHelper helper) {
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(x, 0, z, stone);
+            }
+        }
+        // inside the 8-block test space: arriving under parachutes, 8 m/s, a few blocks up
+        ShipEntity ship = place(helper, new Vec3(4, 6, 4));
+        ship.setDeltaMovement(0, -ShipEntity.CHUTE_SPEED, 0);
+        double fuel = ship.propellant();
+        double[] worst = {0, ship.getY()};
+        helper.onEachTick(() -> {
+            // fall speed from the position, tick to tick, over the last 4 blocks
+            double h = ship.getY() - helper.absoluteVec(new Vec3(0, 1, 0)).y;
+            double speed = (worst[1] - ship.getY()) * 20;
+            worst[1] = ship.getY();
+
+            if (h < 4 && speed > 0) {
+                worst[0] = Math.max(worst[0], speed);
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ship.onGround(), "still coming down");
+            helper.assertTrue(worst[0] > 0.5, "never measured the fall");
+            helper.assertTrue(worst[0] < 6.5 && worst[0] < ShipEntity.SAFE_TOUCHDOWN, "came in at " + worst[0] + " m/s");
+            helper.assertTrue(ship.propellant() < fuel, "the assist spent nothing");
+            ship.discard();
+        });
+    }
+
+    /** With empty tanks the assist gives up: the craft falls at the bare parachute speed (no make-believe safety). */
+    @GameTest(template = "empty", timeoutTicks = 500)
+    public static void landingAssistNeedsFuel(GameTestHelper helper) {
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(x, 0, z, stone);
+            }
+        }
+        // inside the 8-block test space: arriving under parachutes, 8 m/s, a few blocks up
+        ShipEntity ship = place(helper, new Vec3(4, 6, 4));
+        ship.setDeltaMovement(0, -ShipEntity.CHUTE_SPEED, 0);
+        ship.setPropellant(0);
+        double[] worst = {0, ship.getY()};
+        helper.onEachTick(() -> {
+            // fall speed from the position, tick to tick, over the last 4 blocks
+            double h = ship.getY() - helper.absoluteVec(new Vec3(0, 1, 0)).y;
+            double speed = (worst[1] - ship.getY()) * 20;
+            worst[1] = ship.getY();
+            if (h < 4 && speed > 0) {
+                worst[0] = Math.max(worst[0], speed);
+            }
+            helper.assertTrue(!ship.landingAssistActive(), "assist claimed with empty tanks");
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ship.onGround(), "still coming down");
+            helper.assertTrue(worst[0] > 7, "slowed without fuel: " + worst[0] + " m/s");
+            helper.assertTrue(ship.propellant() == 0, "fuel appeared");
+            ship.discard();
+        });
     }
 }

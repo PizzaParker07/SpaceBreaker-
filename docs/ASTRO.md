@@ -1160,6 +1160,12 @@ There are two layers, so the station never has to move:
   - `setSeats(List<Vec3>)`: the crew seats, from the cockpit part. The number of seats is the crew.
   - `throttle()` (with `throttle(partialTick)` eased on the client), `landed()` and `gearDown()` (on a surface,
     within 40 blocks of the ground): for the engine glow and the landing legs.
+- **Landing assist.** On a surface with flight assist (V) on, and the pilot not on the jump or sneak keys, within
+  40 blocks of the ground: the engine holds the descent at 3 m/s at most and aims for 1.5 m/s at touchdown
+  (`ShipRules.landingAssistThrottle`, run on the server from its own height and speed, so FPS does not matter). The
+  HUD shows "LANDING ASSIST". It honestly spends propellant, and with empty tanks it gives up silently. Under
+  parachutes on a world with air, engine thrust also slows the chute fall. A full default craft cannot hover on
+  Earth (3.2 m/s² against 9.8), so there it slows the chute fall to about 5 m/s instead of holding 3.
 - **Flight computer.** `LunarAutopilot` flies low Earth orbit → Moon surface using only the pilot's controls:
   1. departure burn until the apoapsis reaches the Moon;
   2. Lambert mid-course correction after 4 h;

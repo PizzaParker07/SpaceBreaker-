@@ -70,7 +70,17 @@ public final class SpaceflightClient {
     static void renderWarp(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         SpaceflightNet.StatePayload s = last;
-        if (mc.options.hideGui || mc.player == null || !(mc.player.getVehicle() instanceof ShipEntity) || s == null || s.mode() != ShipEntity.SCENE) {
+        if (mc.options.hideGui || mc.player == null || !(mc.player.getVehicle() instanceof ShipEntity) || s == null) {
+            return;
+        }
+        if (s.landingAssist()) {
+            var label = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.landing_assist");
+            int w0 = mc.font.width(label);
+            int x0 = (g.guiWidth() - w0) / 2;
+            g.fill(x0 - 4, 3, x0 + w0 + 4, 17, 0x90000000);
+            g.drawString(mc.font, label, x0, 6, 0xFF7CE08A, false);
+        }
+        if (s.mode() != ShipEntity.SCENE) {
             return;
         }
         var text = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.warp", s.warp());

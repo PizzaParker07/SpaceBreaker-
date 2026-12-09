@@ -725,6 +725,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         }
         super.tick();
         placeParts();
+        landingAssist = false;
         if (warnCooldown > 0) {
             warnCooldown--;
         }
@@ -875,16 +876,32 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     private boolean tickSurface(ServerLevel level) {
         double g = Environment.gravity(level);
         Vec3 dir = input();
-        double share = burn(thrust * dir.length(), TICK);
         Vec3 v = getDeltaMovement();
+        // landing assist: with flight assist on and the pilot not working the jump or sneak keys, near the ground the
+        // engine holds the descent slow; with nothing left in the tanks it gives up (no make-believe safety)
+        Player p = pilot();
+        boolean override = p != null && (p.jumping || p.isShiftKeyDown());
+        double accelMax = thrust / mass();
+        double height = getY() - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, getBlockX(), getBlockZ());
+        double assistUp = assist && !override && propellant > 0 && !onGround()
+                ? ShipRules.landingAssistThrottle(height, v.y * 20, g, accelMax) : 0;
+        landingAssist = assist && !override && !onGround() && height <= ShipRules.ASSIST_HEIGHT && propellant > 0;
+        Vec3 push = dir.add(0, assistUp, 0);
+        if (push.lengthSqr() > 1) {
+            push = push.normalize();
+        }
+        double share = burn(thrust * push.length(), TICK);
         // m/s² to blocks per tick per tick
-        Vec3 a = dir.scale(share > 0 ? thrust / mass() : 0).add(0, -g, 0).scale(TICK * TICK);
+        Vec3 thrustAccel = push.scale(share > 0 ? accelMax : 0);
+        Vec3 a = thrustAccel.add(0, -g, 0).scale(TICK * TICK);
         v = v.add(a);
         boolean air = Environment.body(level).map(c -> !Environment.isVacuum(level)).orElse(true);
         if (air) {
             v = v.scale(0.98);
-            if (v.y < -CHUTE_SPEED && share == 0) {
-                v = new Vec3(v.x, -CHUTE_SPEED, v.z);
+            // under parachutes: the fall settles at the chute speed, slower still while the engine pushes up
+            double terminal = CHUTE_SPEED * Math.max(0, 1 - Math.max(0, thrustAccel.y) / g);
+            if (v.y < -terminal) {
+                v = new Vec3(v.x, -terminal, v.z);
             }
         }
         if (onGround() && v.y < 0) {
@@ -901,6 +918,13 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             takeOff(level);
         }
         return share > 0;
+    }
+
+    /** The landing assist is holding the descent this tick (for the HUD). */
+    private boolean landingAssist;
+
+    public boolean landingAssistActive() {
+        return landingAssist;
     }
 
     /** A touchdown faster than this hurts the crew, m/s (a landing leg's stroke takes up the rest). */
@@ -1127,7 +1151,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level)));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist));
     }
 
     // ------------------------------------------------------------------ save
