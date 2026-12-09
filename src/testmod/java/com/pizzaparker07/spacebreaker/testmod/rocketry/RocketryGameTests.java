@@ -2065,6 +2065,55 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void cockpitsSeatTheCrewAndFeedTheScreens(GameTestHelper helper) {
+        // the fighter's nose has a cockpit: its seats are the nose's crew places, and its screens show fuel, flight, status
+        var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER;
+        var spec = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.of(fighter).orElse(null);
+        helper.assertTrue(spec != null, "the fighter nose has a cockpit");
+        helper.assertTrue(spec.seats().size() == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(fighter)).seats(),
+                "one seat per crew place: " + spec.seats());
+        var shows = spec.screens().stream().map(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.Screen::show).collect(java.util.stream.Collectors.toSet());
+        helper.assertTrue(shows.equals(java.util.EnumSet.allOf(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.Show.class)),
+                "fuel, flight and status screens: " + shows);
+        // a built craft seats its crew in the cockpit: in the nose, its eyes inside the nose's length
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
+        var nose = lay.parts().stream().filter(p -> p.module() == fighter).findFirst().orElseThrow();
+        var seats = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.seats(lay, design.stats().seats());
+        var want = new net.minecraft.world.phys.Vec3(spec.seats().get(0).x, nose.axisY() + spec.seats().get(0).y, nose.z() + spec.seats().get(0).z);
+        helper.assertTrue(seats.size() == 1 && seats.get(0).distanceTo(want) < 1e-4, "the seat is the cockpit's: " + seats + " vs " + want);
+        // a craft built before the cockpits has its seats moved in on load, once
+        var level = helper.getLevel();
+        var ship = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(ship, design);
+        ship.setSeats(List.of(new net.minecraft.world.phys.Vec3(0, 1, 2)));
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.fitSeats(ship) && ship.seats().get(0).distanceTo(want) < 1e-4,
+                "old seats moved into the cockpit: " + ship.seats());
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.fitSeats(ship), "and left alone the second time");
+        // the fuel screen: the share of the load left from Δv, against the tanks themselves
+        double dry = 7000, full = 6000, isp = 360, g0 = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.G0;
+        double dvFull = isp * g0 * Math.log((dry + full) / dry);
+        for (double left : new double[]{0, 600, 1500, 3000, 6000}) {
+            double dv = isp * g0 * Math.log((dry + left) / dry);
+            double share = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.fuelShare(dv, dvFull, isp);
+            helper.assertTrue(Math.abs(share - left / full) < 1e-6, "fuel " + left + " kg of " + full + " reads " + share);
+        }
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.5) == 0
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.25) == 1
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.2) == 1
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.1) == 2
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0) == 2, "amber at a quarter, red at a tenth");
+        // the pilot's state maps onto the screens; a passenger sees only what the craft itself shows
+        var d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(dvFull / 2, dvFull, isp, 42, 1200, 0.75, true, true, false);
+        helper.assertTrue(d.pilot() && d.speed() == 42 && d.altitude() == 1200 && d.throttle() == 0.75 && d.gearDown() && d.assist() && !d.landing()
+                && d.fuel() > 0 && d.fuel() < 1, "the pilot's figures: " + d);
+        var passenger = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.passenger(0.4, false);
+        helper.assertTrue(!passenger.pilot() && Double.isNaN(passenger.deltaV()) && passenger.throttle() == 0.4 && passenger.warning() == 0,
+                "a passenger's screens: " + passenger);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void garageDesignsKeepTheirRules(GameTestHelper helper) {
         com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
         // the starter is buildable, and its parts come back in canonical order whatever order they were given in

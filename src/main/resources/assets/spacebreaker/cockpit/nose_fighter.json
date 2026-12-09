@@ -1,0 +1,51 @@
+{
+  "nose": "nose_fighter",
+  "seats": [
+    [
+      0.0,
+      0.105,
+      1.0
+    ]
+  ],
+  "screens": [
+    {
+      "show": "fuel",
+      "centre": [
+        0.4437,
+        0.8125,
+        1.85
+      ],
+      "size": [
+        0.4125,
+        0.25
+      ],
+      "facing": "north"
+    },
+    {
+      "show": "flight",
+      "centre": [
+        0.0,
+        0.8125,
+        1.85
+      ],
+      "size": [
+        0.4125,
+        0.25
+      ],
+      "facing": "north"
+    },
+    {
+      "show": "status",
+      "centre": [
+        -0.4437,
+        0.8125,
+        1.85
+      ],
+      "size": [
+        0.4125,
+        0.25
+      ],
+      "facing": "north"
+    }
+  ]
+}

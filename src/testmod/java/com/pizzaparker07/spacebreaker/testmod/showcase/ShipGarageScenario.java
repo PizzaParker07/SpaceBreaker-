@@ -131,6 +131,24 @@ final class ShipGarageScenario implements ShowcaseScenario {
         // proof that a garage design builds: the fighter put in a shipyard berth by the real build step
         s.add(built("garage_build_berth", 12, 6, 17));
         s.add(built("garage_build_berth_close", 3, 3, 9));
+        // first person from the fighter's seat, in the station pocket looking at a station; then with the fuel running out
+        s.add(cockpit("cockpit_fighter_pocket", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 1.0, 0F));
+        s.add(cockpit("cockpit_fighter_lowfuel", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.07, 0F));
+        // looking round from the seat (the craft turns with the pilot's view; the head tilts freely)
+        float[][] look = {{-90, 0}, {-90, -20}, {-75, -30}, {-60, -15}, {-60, 10}, {-75, 30}, {-90, 40}, {-105, 30}, {-120, 10}, {-120, -15},
+                {-105, -30}, {-90, -20}};
+        s.add(cockpit("cockpit_look_00", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, 0F));
+        for (int k = 1; k < look.length; k++) {
+            final float yaw = look[k][0], pitch = look[k][1];
+            s.add(ShowcaseDriver.Shot.stay(String.format(Locale.ROOT, "cockpit_look_%02d", k), 6000, true, CameraType.FIRST_PERSON, 12, null, () -> {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                if (mc.player != null) {
+                    mc.player.setYRot(yaw);
+                    mc.player.setXRot(pitch);
+                }
+            }));
+        }
+        s.add(cockpit("cockpit_fighter_down", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, 35F));
         // the garage at the yard's console with the docked craft a third full and the depot dry: its fuel bar
         s.add(berthFuel("garage_berth_fuel"));
         // the design as a hologram in the berth, then the build: parts seat one by one (frames a few ticks apart)
@@ -192,6 +210,36 @@ final class ShipGarageScenario implements ShowcaseScenario {
         });
     }
 
+    /**
+     * The player in the pilot's seat of a design, in first person, a station ahead (east); the tanks {@code fuel}
+     * full; looking {@code pitch} degrees down.
+     */
+    private static ShowcaseDriver.Shot cockpit(String name, CraftDesign design, double fuel, float pitch) {
+        net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST;
+        Vec3 at = Vec3.atCenterOf(POCKET_YARD).add(-22, -3, 0.5);
+        return new ShowcaseDriver.Shot(name, 6000, at.x, at.y + 3, at.z, -90F, pitch, true, CameraType.FIRST_PERSON, 300, p -> {
+            ServerLevel level = p.server.getLevel(ORBIT);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(Vec3.atCenterOf(POCKET_YARD), Vec3.atCenterOf(POCKET_YARD)).inflate(80))) {
+                old.discard();
+            }
+            com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, POCKET_YARD, east, "PizzaParker07");
+            com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, POCKET_YARD.relative(east, 3).above(2), "PizzaParker07");
+            ShipEntity ship = SpaceflightModule.SPACECRAFT.get().create(level);
+            ship.moveTo(at.x, at.y, at.z, -90F, 0F);
+            com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(ship, design);
+            ship.setPropellant(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.capacity(ship) * fuel);
+            level.addFreshEntity(ship);
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);   // (creative beside a berth would refuel it)
+            p.setYRot(-90F);
+            p.setXRot(pitch);
+            p.startRiding(ship, true);
+        }, () -> {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            mc.setScreen(null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        });
+    }
+
     private static ShowcaseDriver.Shot berthFuel(String name) {
         ShowcaseDriver.Shot built = yard(name, 3, 3, 9, 200, true);
         net.minecraft.core.Direction east = net.minecraft.core.Direction.EAST;
@@ -215,6 +263,9 @@ final class ShipGarageScenario implements ShowcaseScenario {
             mc.getToasts().clear();
         });
     }
+
+    /** A station well inside the orbit pocket (the pocket keeps crafts within a couple of hundred blocks of its middle). */
+    private static final net.minecraft.core.BlockPos POCKET_YARD = new net.minecraft.core.BlockPos(90, 150, 60);
 
     /** True while the parked crafts are shown burning (set on the client). */
     private static volatile boolean firing;

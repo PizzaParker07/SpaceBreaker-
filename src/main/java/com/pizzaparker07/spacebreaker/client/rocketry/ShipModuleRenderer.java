@@ -141,6 +141,24 @@ public final class ShipModuleRenderer {
     private static ResourceLocation painted;
     /** Above 0 while a hologram is drawn: its opacity (render thread only). */
     private static float holo;
+    /** The cockpit drawn in place of the nose, and its screens' figures, while a crew member looks out (render thread only). */
+    private static com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec interior;
+    private static com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData interiorData;
+    private static final Map<String, ShipModule> COCKPITS = new HashMap<>();
+
+    /** Draws the crafts that follow seen from a seat: the nose's cockpit (if it has one) in place of the nose. Null: from outside. */
+    public static void setInterior(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec spec,
+                                   com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData data) {
+        interior = spec;
+        interiorData = data;
+    }
+
+    /** The cockpit model of a nose, as a module GeckoLib can draw (its own model, texture and paint mask). */
+    static ShipModule cockpitModule(ShipModule nose) {
+        return COCKPITS.computeIfAbsent(nose.id(), id -> new ShipModule(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.modelName(nose), nose.slot(), nose.line(), nose.length(), nose.radius()));
+    }
+
     /** How far the landing gear is down while a craft is drawn, 0 (up) .. 1 (down); render thread only. */
     private static float gear = 1;
 
@@ -208,6 +226,17 @@ public final class ShipModuleRenderer {
                         : ShipPaintTextures.get(p.module(), paint, (p.z() + len / 2) / len, p.module().length() / len, p.module() == emblemOn);
                 pose.pushPose();
                 pose.translate(0, p.axisY() + p.lift(), p.z());
+                if (interior != null && p.module().slot() == ShipModule.Slot.NOSE) {
+                    // seen from a seat: the nose's cockpit in its place, and its screens
+                    ShipModule cockpit = cockpitModule(p.module());
+                    painted = paint == null ? null
+                            : ShipPaintTextures.get(cockpit, paint, (p.z() + len / 2) / len, p.module().length() / len, false);
+                    renderModule(cockpit, pose, buffers, light, partialTick);
+                    painted = null;
+                    CockpitScreens.render(interior, interiorData, pose, buffers, partialTick);
+                    pose.popPose();
+                    continue;
+                }
                 if (p.scale() != 1) {
                     // fitted to a wide body: grown about the axis and its own middle along the craft
                     float mid = p.module().length() / 2;
