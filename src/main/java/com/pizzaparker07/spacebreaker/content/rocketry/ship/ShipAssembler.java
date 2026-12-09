@@ -11,8 +11,39 @@ import java.util.List;
  * y 0). One layout serves the garage preview, the bay hologram and the flying craft alike.
  */
 public final class ShipAssembler {
-    /** A module in place: its rear ring at {@code z} (blocks, craft frame), its axis at {@code axisY}. */
-    public record Placed(ShipModule module, float z, float axisY) {
+    /**
+     * A module in place: its rear ring at {@code z} (blocks, craft frame), its axis at {@code axisY}. A part hanging on
+     * a round civil body is fitted to it: moved up or down by {@code lift} and grown by {@code scale} about the axis
+     * (and its own middle along z), so it stands as far out of the wide body as it was drawn to stand out of a flat one.
+     */
+    public record Placed(ShipModule module, float z, float axisY, float lift, float scale) {
+        public Placed(ShipModule module, float z, float axisY) {
+            this(module, z, axisY, 0, 1);
+        }
+    }
+
+    /** The flat military body the hanging parts were drawn on: its reach below and above the axis, blocks. */
+    static final float DRAWN_ON_RADIUS = 1.15F, DRAWN_ON_TOP = 1.45F;
+    /** Half the widest a fitted part may grow to (the berth is 13 blocks across). */
+    static final float MAX_HALF_WIDTH = 6.4F;
+
+    /** How a hanging part is fitted to the body it hangs on: {lift, scale}. Parts on military bodies are left as drawn. */
+    static float[] fit(ShipModule part, ShipModule body) {
+        if (body == null || body.line() != ShipModule.Line.CIVIL || part.slot().spine) {
+            return new float[]{0, 1};
+        }
+        float r = Math.max(DRAWN_ON_RADIUS, body.radius()), grow = r - DRAWN_ON_RADIUS;
+        float top = Math.max(DRAWN_ON_TOP, CraftSpec.top(body));
+        return switch (part.slot()) {
+            case SENSOR -> new float[]{top - DRAWN_ON_TOP, 1};
+            case LEGS, HARDPOINT -> new float[]{-grow, 1};
+            case WINGS, RCS -> {
+                float half = CraftSpec.halfWidth(part), reach = Math.max(0.2F, half - DRAWN_ON_RADIUS);
+                float scale = Math.min((r + reach) / half, MAX_HALF_WIDTH / half);
+                yield new float[]{0, Math.max(1, scale)};
+            }
+            default -> new float[]{0, 1};
+        };
     }
 
     /** A laid-out craft: its modules, length and the height of its axis above its feet (blocks). */
@@ -81,9 +112,17 @@ public final class ShipAssembler {
             length += m.length();
             radius = Math.max(radius, m.radius());
         }
+        // the body the hanging parts sit on (the rearmost one), and how far each reaches down once fitted to it
+        ShipModule bodyModule = null;
+        for (ShipModule m : spine) {
+            if (m.slot() == ShipModule.Slot.TANK || m.slot() == ShipModule.Slot.HAB || m.slot() == ShipModule.Slot.CARGO) {
+                bodyModule = m;
+            }
+        }
         for (ShipModule m : noseFirst) {
             if (!m.slot().spine) {
-                radius = Math.max(radius, m.radius());
+                float[] f = fit(m, bodyModule);
+                radius = Math.max(radius, m.radius() * f[1] - f[0]);
             }
         }
         float axis = radius + 0.1F;
@@ -103,7 +142,8 @@ public final class ShipAssembler {
         for (ShipModule m : noseFirst) {
             if (!m.slot().spine) {
                 float at = body != null ? body.z() + (body.module().length() - m.length()) / 2 : -m.length() / 2;
-                out.add(new Placed(m, at, axis));
+                float[] f = fit(m, body != null ? body.module() : null);
+                out.add(new Placed(m, at, axis, f[0], f[1]));
             }
         }
         return new Layout(List.copyOf(out), length, axis, radius);

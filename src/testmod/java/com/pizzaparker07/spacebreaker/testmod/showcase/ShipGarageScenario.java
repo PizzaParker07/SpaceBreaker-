@@ -67,13 +67,22 @@ final class ShipGarageScenario implements ShowcaseScenario {
 
     /** As above, looking at a point {@code along} blocks forward of the craft's middle (negative: toward the tail). */
     private static ShowcaseDriver.Shot view(String name, List<ShipModule> modules, double angle, double dist, double up, double along) {
-        Vec3 centre = SHIP.add(0, 2.6, along);
+        return view(name, modules, angle, dist, up, along, 2.6);
+    }
+
+    /** Looking at the craft's middle at {@code height} blocks above its feet. */
+    private static ShowcaseDriver.Shot viewAt(String name, List<ShipModule> modules, double angle, double dist, double up, double height) {
+        return view(name, modules, angle, dist, up, 0, height);
+    }
+
+    private static ShowcaseDriver.Shot view(String name, List<ShipModule> modules, double angle, double dist, double up, double along, double height) {
+        Vec3 centre = SHIP.add(0, height, along);
         double a = Math.toRadians(angle);
         Vec3 eye = centre.add(Math.sin(a) * dist, up, Math.cos(a) * dist);
         Vec3 d = centre.subtract(eye).normalize();
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) Math.toDegrees(Math.asin(-d.y));
-        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y - 1.62, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 40,
+        return new ShowcaseDriver.Shot(name, 6000, eye.x, eye.y, eye.z, yaw, pitch, true, CameraType.FIRST_PERSON, 40,
                 p -> park(p, modules), null);
     }
 
@@ -81,8 +90,14 @@ final class ShipGarageScenario implements ShowcaseScenario {
     public List<ShowcaseDriver.Shot> shots() {
         List<ShowcaseDriver.Shot> s = new ArrayList<>();
         for (ShipModule m : ShipModule.all()) {
-            s.add(m.slot() == ShipModule.Slot.WINGS ? view("ship_module_" + m.id(), List.of(m), 25, 7.5, 4)
-                    : view("ship_module_" + m.id(), List.of(m), 70, 6.5, 2));
+            // framed by the module's own size: its longest side fills about two thirds of the picture
+            var one = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(m));
+            float[] size = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.size(one);
+            double span = Math.max(size[0], Math.max(size[1], size[2]));
+            double d = Math.max(2.4, 0.95 * span + 0.6);
+            double aim = one.axisY() + (m.slot() == ShipModule.Slot.SENSOR ? 1.5 : 0);   // the module's axis (a sensor stands above it)
+            s.add(m.slot() == ShipModule.Slot.WINGS ? viewAt("ship_module_" + m.id(), List.of(m), 25, d, 0.35 * d, aim)
+                    : viewAt("ship_module_" + m.id(), List.of(m), 70, d, 0.3 * d, aim));
         }
         for (int i = 0; i < CRAFTS.size(); i++) {
             List<ShipModule> c = CRAFTS.get(i);
@@ -122,6 +137,17 @@ final class ShipGarageScenario implements ShowcaseScenario {
         for (int k = 1; k < 10; k++) {
             s.add(ShowcaseDriver.Shot.stay(String.format(Locale.ROOT, "garage_assemble_%02d", k), 6000, true, CameraType.FIRST_PERSON, 7, null, null));
         }
+        // hanging parts on a round civil body (wide) and on a flat military one (narrow), for the radial fit
+        List<ShipModule> civilKit = List.of(ShipModule.NOSE_CAPSULE, ShipModule.TANK_CYLINDER, ShipModule.ENGINE_SINGLE, ShipModule.WINGS_DELTA,
+                ShipModule.RCS_QUADS, ShipModule.SENSOR_MAST, ShipModule.LEGS_HYDRAULIC, ShipModule.HARDPOINTS);
+        s.add(view("radial_civil_front", civilKit, 35, 12, 3));
+        s.add(view("radial_civil_side", civilKit, 90, 13, 0.5));
+        s.add(view("radial_civil_below", civilKit, 120, 11, -4));
+        // driven from the keyboard alone: down to the engine slot, open it, one module down (previewed); paint by keys
+        int down = org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, enter = org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, tab = org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,
+                right = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT;
+        s.add(keyed("garage_keys_engine", FIGHTER, down, down, down, down, enter, down));
+        s.add(keyed("garage_keys_paint", FIGHTER, tab, tab, down, down, down, down, right, right, down, right));
         // in flight: painted from the design tag, legs folded up, plumes out of every nozzle
         CraftDesign redFighter = FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1));
         CraftDesign blueExplorer = EXPLORER.withPaint(new ShipPaint(7, 0, 12, 2, 3, 2));
@@ -137,6 +163,22 @@ final class ShipGarageScenario implements ShowcaseScenario {
                     -28 + k * 45, 18, 1.1F));
         }
         return s;
+    }
+
+    /** The garage on a design, then these keys pressed in order (as a player at the keyboard would). */
+    private static ShowcaseDriver.Shot keyed(String name, CraftDesign design, int... keys) {
+        return new ShowcaseDriver.Shot(name, 6000, SHIP.x, SHIP.y + 40, SHIP.z, 0F, 0F, false, CameraType.FIRST_PERSON, 300, p -> {
+        }, () -> {
+            RocketryShowcaseClient.turkish();
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var screen = new com.pizzaparker07.spacebreaker.client.rocketry.GarageScreen(net.minecraft.core.BlockPos.ZERO, design);
+            mc.setScreen(screen);
+            screen.camera(-32, 16, 1);
+            for (int k : keys) {
+                screen.keyPressed(k, 0, 0);
+            }
+            mc.getToasts().clear();
+        });
     }
 
     /** True while the parked crafts are shown burning (set on the client). */

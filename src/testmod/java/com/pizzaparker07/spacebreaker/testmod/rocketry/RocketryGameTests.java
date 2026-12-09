@@ -1906,6 +1906,38 @@ public final class RocketryGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void hangingPartsFitRoundBodies(GameTestHelper helper) {
+        var M = new Object() {
+            com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.Placed of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.Layout l,
+                    com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule m) {
+                return l.parts().stream().filter(p -> p.module() == m).findFirst().orElseThrow();
+            }
+        };
+        var civil = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_SINGLE, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.RCS_QUADS, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.SENSOR_MAST,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.LEGS_HYDRAULIC, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.HARDPOINTS));
+        var legs = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.LEGS_HYDRAULIC);
+        float feet = legs.axisY() + legs.lift() - legs.module().radius() * legs.scale();
+        helper.assertTrue(feet >= 0 && feet < 0.2, "on a round tank the legs still reach the ground: feet at " + feet);
+        helper.assertTrue(legs.lift() < -1, "and they come out from under the tank: " + legs.lift());
+        var mast = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.SENSOR_MAST);
+        helper.assertTrue(mast.lift() > 1, "the mast stands on the tank's top: " + mast.lift());
+        var wings = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA);
+        var rcs = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.RCS_QUADS);
+        helper.assertTrue(wings.scale() > 1 && rcs.scale() > 1, "wings and RCS grow to clear the tank: " + wings.scale() + ", " + rcs.scale());
+        float[] size = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.size(civil);
+        helper.assertTrue(size[1] <= com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.MAX_WIDTH, "still fits the berth across: " + size[1]);
+        // the military line is left exactly as drawn
+        var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER.modules());
+        for (var p : fighter.parts()) {
+            helper.assertTrue(p.lift() == 0 && p.scale() == 1, "a part on a military body is not moved: " + p);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void garageDesignsKeepTheirRules(GameTestHelper helper) {
         com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
         // the starter is buildable, and its parts come back in canonical order whatever order they were given in

@@ -1695,6 +1695,8 @@
   "ship.spacebreaker.garage.bill": "Maliyet: %s parça malzeme",
   "ship.spacebreaker.garage.bill_energy": "Bunların üretimi yaklaşık %s enerji ister",
   "ship.spacebreaker.garage.bill_title": "İnşa edilince envanterden alınacak malzeme:",
+  "ship.spacebreaker.garage.keys": "Tab sekme · ↑↓ seç · Enter uygula · ← geri · A/D W/S çevir · +/- yakınlaş · Ctrl+S kaydet",
+  "ship.spacebreaker.garage.keys_paint": "Tab sekme · ↑↓ seç · ←→ değiştir · A/D W/S çevir · +/- yakınlaş · Ctrl+S kaydet",
   "ship.spacebreaker.garage.none": "— Yok",
   "ship.spacebreaker.garage.save": "Kaydet",
   "ship.spacebreaker.garage.tab.civil": "Sivil/Bilim",
