@@ -484,11 +484,86 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return getFirstPassenger() instanceof Player p ? p : null;
     }
 
+    /**
+     * Where a crew member sits, so that their eyes are where the seat puts them in the hull as it is turned (yaw, and
+     * in space pitch too): the camera of a first-person pilot turns with the cockpit.
+     */
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
+        double eye = eyeAboveSeat(passenger);
+        return toWorld(seatOf(passenger).add(0, eye, 0), partialTick).subtract(0, eye, 0);
+    }
+
+    /** The seat a crew member has, craft frame (blocks, feet of the hull at the origin, nose +z). */
+    public Vec3 seatOf(Entity passenger) {
         List<Vec3> seats = seats();
-        int i = Mth.clamp(getPassengers().indexOf(passenger), 0, seats.size() - 1);
-        return seats.get(i).yRot(-getYRot() * Mth.DEG_TO_RAD);
+        return seats.get(Mth.clamp(getPassengers().indexOf(passenger), 0, seats.size() - 1));
+    }
+
+    /** How high a seated crew member's eyes are above their seat point, blocks. */
+    public double eyeAboveSeat(Entity passenger) {
+        return passenger.getEyeHeight() - passenger.getVehicleAttachmentPoint(this).y;
+    }
+
+    /** A crew member's eyes in the craft frame (blocks): for a cockpit drawn around them. */
+    public Vec3 eyeOf(Entity passenger) {
+        return seatOf(passenger).add(0, eyeAboveSeat(passenger), 0);
+    }
+
+    /** Whether the hull pitches with the pilot's view: in space, not on a surface (where it stands on its legs). */
+    public boolean pitches() {
+        return mode() != SURFACE;
+    }
+
+    /** Height in the craft frame about which the hull pitches, blocks (its middle). */
+    public double pitchPivot() {
+        return hullHeight() / 2.0;
+    }
+
+    /** Yaw and pitch of the hull at a partial tick, degrees. */
+    public float hullYaw(float partialTick) {
+        return Mth.rotLerp(partialTick, yRotO, getYRot());
+    }
+
+    public float hullPitch(float partialTick) {
+        return pitches() ? Mth.lerp(partialTick, xRotO, getXRot()) : 0F;
+    }
+
+    /** A point of the craft frame turned as the hull is drawn, relative to the craft's position (blocks). */
+    public Vec3 toWorld(Vec3 local, float partialTick) {
+        return turn(local, hullYaw(partialTick), hullPitch(partialTick), pitchPivot());
+    }
+
+    /** Turns a craft-frame point by a hull's pitch (nose down for positive, about the pivot height) and yaw, degrees. */
+    public static Vec3 turn(Vec3 local, float yaw, float pitch, double pivot) {
+        Vec3 v = local;
+        if (pitch != 0) {
+            v = v.subtract(0, pivot, 0).xRot(-pitch * Mth.DEG_TO_RAD).add(0, pivot, 0);
+        }
+        return v.yRot(-yaw * Mth.DEG_TO_RAD);
+    }
+
+    /** Share of the gap to the pilot's view the hull swings through each tick: heavy, but never left behind. */
+    public static final float HULL_FOLLOW = 0.4F;
+
+    /** Turns the hull a step towards the pilot's view (the same on the server and on the pilot's own client). */
+    private void followView(Player p) {
+        setYRot(getYRot() + Mth.wrapDegrees(p.getYRot() - getYRot()) * HULL_FOLLOW);
+        setXRot(Mth.clamp(getXRot() + (p.getXRot() - getXRot()) * HULL_FOLLOW, -90F, 90F));
+    }
+
+    /** Flown by the player of this client: its turning is worked out here, not taken late from the server. */
+    public boolean pilotedHere() {
+        return level().isClientSide && pilot() instanceof Player p && p.isLocalPlayer();
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (pilotedHere()) {
+            yRot = getYRot();
+            xRot = getXRot();
+        }
+        super.lerpTo(x, y, z, yRot, xRot, steps);
     }
 
     /** How far around the hull a stepping-out crew member looks for a free spot, blocks. */
@@ -747,13 +822,16 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         throttleO = throttleSmooth;
         throttleSmooth += (throttle() - throttleSmooth) * 0.35F;
         if (!(level() instanceof ServerLevel server)) {
+            // the pilot's own client turns the hull as the server does, at once, so the cockpit never lags the view
+            if (pilotedHere()) {
+                followView(pilot());
+            }
             return;
         }
-        // the hull turns with the pilot's view (the clients get it from the server), except while held at a berth
+        // the hull swings round to the pilot's view (the clients get it from the server), except while held at a berth
         Player p = pilot();
         if (p != null && !(mode() != SCENE && docked())) {
-            setYRot(p.getYRot());
-            setXRot(p.getXRot());
+            followView(p);
         }
         if (tickEmergency(server)) {
             return;
@@ -1013,6 +1091,12 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     public void setRcs(double thrustN, double ispS) {
         rcsThrust = Math.max(0, thrustN);
         rcsIsp = Math.max(1, ispS);
+    }
+
+    /** Propellant left as a share of the tanks, 0 to 1. */
+    public double fuelFraction() {
+        double cap = propellantCapacity();
+        return cap > 0 ? Mth.clamp(propellant / cap, 0, 1) : 0;
     }
 
     /** Thrust of the attitude thrusters, N: the design's, or enough for {@link #RCS_MIN_ACCEL} (at least 10 % of the engine). */
@@ -1417,7 +1501,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks, atPocketEdge()));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks, atPocketEdge(),
+                (float) fuelFraction(), throttle(), gearDown()));
     }
 
     // ------------------------------------------------------------------ save

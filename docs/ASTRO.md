@@ -1186,6 +1186,14 @@ There are two layers, so the station never has to move:
 - **Pocket thrusters.** In a pocket the craft moves on its attitude thrusters, never slower than 4 m/s² even for
   low-thrust designs: by default the larger of 10 % of the engine and 4 m/s² × mass, at Isp 220 s from the main
   tank. A design can set its own with `ShipEntity.setRcs(thrustN, isp)` (saved with the craft).
+- **Cockpit view.** A crew member's eyes sit where their seat puts them in the hull as it is turned (yaw, and in
+  space pitch about the hull's middle), so a first-person camera turns with the cockpit. The hull swings round to
+  the pilot's view (40 % of the gap a tick) rather than snapping to it; the pilot's own client works the turn out
+  itself, so the cockpit never lags or shakes against the view. Thrust still goes where the pilot looks. In first
+  person the standard hull leaves out everything ahead of the eyes; designed-hull renderers get
+  `ShipRenderer.cameraInside`/`cameraEye` to do the same. `SpaceflightClient.cockpit()` gives the instruments
+  (fuel share, Δv, speed, climb rate, height, apoapsis/periapsis in the scene, throttle, gear, flight computer,
+  landing assist, warp).
 - **Emergency return.** In the scene, holding sneak for 3 s (with a countdown on the HUD) brings craft and crew to
   the station pocket's arrival point, with the tanks as they are. Without a pocket, the crew goes to their respawn
   point and the craft parks beside the world spawn. Nobody can be shut in.

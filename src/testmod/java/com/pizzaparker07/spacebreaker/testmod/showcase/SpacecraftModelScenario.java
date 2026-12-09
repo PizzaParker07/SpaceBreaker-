@@ -72,6 +72,20 @@ final class SpacecraftModelScenario implements ShowcaseScenario {
         }
     }
 
+    /** Aboard in first person, looking where the hull points (it swings round to the view). */
+    private static ShowcaseDriver.Shot aboard(String name, float yaw, float pitch) {
+        return aboard(name, yaw, pitch, CameraType.FIRST_PERSON);
+    }
+
+    private static ShowcaseDriver.Shot aboard(String name, float yaw, float pitch, CameraType camera) {
+        return new ShowcaseDriver.Shot(name, 6000, SHIP.x, SHIP.y + 3, SHIP.z, yaw, pitch, true, camera, 120, p -> {
+            var ships = p.serverLevel().getEntitiesOfClass(ShipEntity.class, p.getBoundingBox().inflate(16));
+            if (!ships.isEmpty() && p.getVehicle() != ships.get(0)) {
+                p.startRiding(ships.get(0), true);
+            }
+        }, null);
+    }
+
     @Override
     public List<ShowcaseDriver.Shot> shots() {
         return List.of(
@@ -81,6 +95,10 @@ final class SpacecraftModelScenario implements ShowcaseScenario {
                 from("spacecraft_04_above", 6, 170, 6),
                 // the engine at full throttle (set on the client: nobody flies it), from behind and from the side
                 burning(from("spacecraft_05_burn_rear", 7, 162, -18)),
-                burning(from("spacecraft_06_burn_side", -16, 161, -4)));
+                burning(from("spacecraft_06_burn_side", -16, 161, -4)),
+                // the cockpit view: the nose is left out around the eyes, which turn with the hull
+                aboard("spacecraft_07_cockpit_ahead", 0, 10),
+                aboard("spacecraft_08_cockpit_up", 30, -45),
+                aboard("spacecraft_09_aboard_outside", 30, -45, CameraType.THIRD_PERSON_BACK));
     }
 }

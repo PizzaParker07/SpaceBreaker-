@@ -181,12 +181,14 @@ public final class SpaceflightGameTests {
     @GameTest(template = "empty")
     public static void pilotStateCarriesThePocketFlag(GameTestHelper helper) {
         var sent = new com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload(7, ShipEntity.SCENE, 1, 2, 3, 4, 5, 6,
-                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true, 12, true);
+                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true, 12, true,
+                0.25F, 0.75F, true);
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.encode(buf, sent);
         var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
         helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
         helper.assertTrue(got.pocketReady() && got.landingAssist() && got.emergencyTicks() == 12 && got.pocketEdge(), "flags lost");
+        helper.assertTrue(got.fuel() == 0.25F && got.throttle() == 0.75F && got.gear(), "cockpit gauges lost");
         helper.succeed();
     }
 
@@ -392,6 +394,52 @@ public final class SpaceflightGameTests {
         // inside the wall nothing changes
         Vec3 calm = new Vec3(0.3, 0, -0.1);
         helper.assertTrue(ShipEntity.pocketWall(50, 50, calm).equals(calm), "the wall reached in");
+        helper.succeed();
+    }
+
+    /** The hull swings round to the pilot's view over a few ticks, and the crew's eyes turn with the cockpit. */
+    @GameTest(template = "empty")
+    public static void hullFollowsTheViewAndCarriesTheEyes(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        ship.setNoGravity(true);
+        net.minecraft.server.level.ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.startRiding(ship, true);
+        ship.setYRot(0);
+        ship.setXRot(0);
+        pilot.setYRot(90);
+        pilot.setXRot(30);
+        ship.tick();
+        helper.assertTrue(Math.abs(ship.getYRot() - 90 * ShipEntity.HULL_FOLLOW) < 1e-3, "yaw step: " + ship.getYRot());
+        helper.assertTrue(Math.abs(ship.getXRot() - 30 * ShipEntity.HULL_FOLLOW) < 1e-3, "pitch step: " + ship.getXRot());
+        for (int i = 0; i < 30; i++) {
+            ship.tick();
+        }
+        helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(ship.getYRot() - 90)) < 0.1, "never caught up: " + ship.getYRot());
+        // the eyes sit where the seat puts them, turned with the hull
+        ship.positionRider(pilot);
+        Vec3 eye = pilot.getEyePosition();
+        Vec3 want = ship.position().add(ShipEntity.turn(ship.eyeOf(pilot), ship.getYRot(), ship.hullPitch(1), ship.pitchPivot()));
+        helper.assertTrue(eye.distanceTo(want) < 0.05, "eye at " + eye + ", seat says " + want);
+        // pitch: nose down 90 degrees takes a point ahead of the pivot straight down, and one above it forward
+        Vec3 ahead = ShipEntity.turn(new Vec3(0, 1.5, 2), 0, 90, 1.5);
+        Vec3 above = ShipEntity.turn(new Vec3(0, 2.5, 0), 0, 90, 1.5);
+        helper.assertTrue(ahead.distanceTo(new Vec3(0, -0.5, 0)) < 1e-6, "pitched nose at " + ahead);
+        helper.assertTrue(above.distanceTo(new Vec3(0, 1.5, 1)) < 1e-6, "pitched roof at " + above);
+        pilot.stopRiding();
+        ship.discard();
+        helper.succeed();
+    }
+
+    /** The fuel gauge reads the tanks' share left, 0 to 1. */
+    @GameTest(template = "empty")
+    public static void fuelGaugeReadsTheTanks(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        helper.assertTrue(Math.abs(ship.fuelFraction() - 1) < 1e-9, "full tanks read " + ship.fuelFraction());
+        ship.setPropellant(ship.propellantCapacity() / 4);
+        helper.assertTrue(Math.abs(ship.fuelFraction() - 0.25) < 1e-9, "a quarter reads " + ship.fuelFraction());
+        ship.setPropellant(0);
+        helper.assertTrue(ship.fuelFraction() == 0, "empty reads " + ship.fuelFraction());
+        ship.discard();
         helper.succeed();
     }
 
