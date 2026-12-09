@@ -44,7 +44,7 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
         HullRenderer h = hull;
         if (h != null && !parts.isEmpty()) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot())));
+            hullFrame(ship, pose, partialTick);
             h.render(ship, parts, pose, buffers, light, partialTick);
             plumes(ship, pose, buffers, partialTick, false);
             pose.popPose();
@@ -53,14 +53,24 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
         super.render(ship, yaw, partialTick, pose, buffers, light);
         // the standard hull's plume, in the same frame as the model (yaw, then pitch in space)
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, ship.yRotO, ship.getYRot())));
-        if (ship.mode() != ShipEntity.SURFACE) {
-            pose.translate(0, 1.5, 0);
-            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, ship.xRotO, ship.getXRot())));
-            pose.translate(0, -1.5, 0);
-        }
+        hullFrame(ship, pose, partialTick);
         plumes(ship, pose, buffers, partialTick, true);
         pose.popPose();
+    }
+
+    /**
+     * Turns a pose into the craft frame as the hull is drawn: yaw, then in space pitch about the hull's middle (the
+     * same turn {@link ShipEntity#toWorld} gives the crew's eyes).
+     */
+    public static void hullFrame(ShipEntity ship, PoseStack pose, float partialTick) {
+        pose.mulPose(Axis.YP.rotationDegrees(-ship.hullYaw(partialTick)));
+        float pitch = ship.hullPitch(partialTick);
+        if (pitch != 0) {
+            float pivot = (float) ship.pitchPivot();
+            pose.translate(0, pivot, 0);
+            pose.mulPose(Axis.XP.rotationDegrees(pitch));
+            pose.translate(0, -pivot, 0);
+        }
     }
 
     /** Where the standard hull's bell ends, craft frame (feet at the origin, nose +z), and its plume size. */
@@ -89,18 +99,19 @@ public class ShipRenderer extends GeoEntityRenderer<ShipEntity> {
     }
 
     /**
-     * In space, pitch with the pilot's view too (about the hull's middle), so a burn points the engine where it
+     * In space, pitch with the hull (about its middle), so a burn points the engine where it
      * pushes. On a surface the hull stays level on its landing legs' line, whatever the pilot looks at.
      */
     @Override
     protected void applyRotations(ShipEntity ship, PoseStack pose, float ageInTicks, float rotationYaw, float partialTick, float nativeScale) {
         super.applyRotations(ship, pose, ageInTicks, rotationYaw, partialTick, nativeScale);
-        if (ship.mode() == ShipEntity.SURFACE) {
+        float pitch = ship.hullPitch(partialTick);
+        if (pitch == 0) {
             return;
         }
-        float pitch = Mth.lerp(partialTick, ship.xRotO, ship.getXRot());
-        pose.translate(0, 1.5, 0);
+        float pivot = (float) ship.pitchPivot();
+        pose.translate(0, pivot, 0);
         pose.mulPose(Axis.XP.rotationDegrees(-pitch));
-        pose.translate(0, -1.5, 0);
+        pose.translate(0, -pivot, 0);
     }
 }

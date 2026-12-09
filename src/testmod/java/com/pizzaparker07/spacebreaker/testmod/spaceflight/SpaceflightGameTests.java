@@ -395,6 +395,39 @@ public final class SpaceflightGameTests {
         helper.succeed();
     }
 
+    /** The hull swings round to the pilot's view over a few ticks, and the crew's eyes turn with the cockpit. */
+    @GameTest(template = "empty")
+    public static void hullFollowsTheViewAndCarriesTheEyes(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        ship.setNoGravity(true);
+        net.minecraft.server.level.ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.startRiding(ship, true);
+        ship.setYRot(0);
+        ship.setXRot(0);
+        pilot.setYRot(90);
+        pilot.setXRot(30);
+        ship.tick();
+        helper.assertTrue(Math.abs(ship.getYRot() - 90 * ShipEntity.HULL_FOLLOW) < 1e-3, "yaw step: " + ship.getYRot());
+        helper.assertTrue(Math.abs(ship.getXRot() - 30 * ShipEntity.HULL_FOLLOW) < 1e-3, "pitch step: " + ship.getXRot());
+        for (int i = 0; i < 30; i++) {
+            ship.tick();
+        }
+        helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(ship.getYRot() - 90)) < 0.1, "never caught up: " + ship.getYRot());
+        // the eyes sit where the seat puts them, turned with the hull
+        ship.positionRider(pilot);
+        Vec3 eye = pilot.getEyePosition();
+        Vec3 want = ship.position().add(ShipEntity.turn(ship.eyeOf(pilot), ship.getYRot(), ship.hullPitch(1), ship.pitchPivot()));
+        helper.assertTrue(eye.distanceTo(want) < 0.05, "eye at " + eye + ", seat says " + want);
+        // pitch: nose down 90 degrees takes a point ahead of the pivot straight down, and one above it forward
+        Vec3 ahead = ShipEntity.turn(new Vec3(0, 1.5, 2), 0, 90, 1.5);
+        Vec3 above = ShipEntity.turn(new Vec3(0, 2.5, 0), 0, 90, 1.5);
+        helper.assertTrue(ahead.distanceTo(new Vec3(0, -0.5, 0)) < 1e-6, "pitched nose at " + ahead);
+        helper.assertTrue(above.distanceTo(new Vec3(0, 1.5, 1)) < 1e-6, "pitched roof at " + above);
+        pilot.stopRiding();
+        ship.discard();
+        helper.succeed();
+    }
+
     /** In a station pocket even a heavy, low-thrust design moves briskly on its thrusters; a design can set its own. */
     @GameTest(template = "empty")
     public static void pocketThrustersAreBriskEvenOnLowThrustDesigns(GameTestHelper helper) {
