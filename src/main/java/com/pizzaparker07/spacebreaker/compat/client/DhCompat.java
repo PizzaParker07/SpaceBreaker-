@@ -34,6 +34,8 @@ public final class DhCompat {
     private static boolean hiding;
     private static boolean hidingFog;
     private static boolean fogRequested;
+    private static boolean lodsRequested;
+    private static boolean lodsAuto;
     private static boolean fogAuto;
     private static boolean fogWarned;
     private static Method worldLoaded;
@@ -267,6 +269,25 @@ public final class DhCompat {
      * Cheap to call every frame.
      */
     public static void hideLods(boolean hide) {
+        lodsRequested = hide;
+        applyLods();
+    }
+
+    /**
+     * DH's LOD terrain is always held back in orbit worlds (Earth orbit, the shared orbit, the Earth-Moon scene): they
+     * are open space over a void, and DH would otherwise draw the LODs it builds for them (a flat ocean-blue plane with
+     * stepped edges where the planet ball should be). Surfaces (the Moon, Mars, ...) keep their LODs.
+     */
+    private static void autoLods(Minecraft mc) {
+        boolean orbit = mc.level != null && SpaceSky.kind(mc.level) == com.pizzaparker07.spacebreaker.compat.SpaceWorlds.Kind.ORBIT;
+        if (orbit != lodsAuto) {
+            lodsAuto = orbit;
+            applyLods();
+        }
+    }
+
+    private static void applyLods() {
+        boolean hide = lodsRequested || lodsAuto;
         if (hide == hiding) {
             return;
         }
@@ -373,7 +394,9 @@ public final class DhCompat {
 
     /** Lifts every override (on logout): an override must not outlive the world. */
     public static void reset() {
-        hideLods(false);
+        lodsRequested = false;
+        lodsAuto = false;
+        applyLods();
         PROBE.reset(DhCompat::dropColumnCache);
         columnLevel = null;
         if (loader != null) {
@@ -449,6 +472,7 @@ public final class DhCompat {
             }
             Object g = graphics.invoke(config);
             autoFog(mc);
+            autoLods(mc);
             Object rendering = configValue.invoke(renderingEnabled.invoke(g));
             if (!hiding && !Boolean.TRUE.equals(rendering)) {
                 note("rendering-" + rendering, "rendering switch reads {} ({}), reported as off", rendering,
