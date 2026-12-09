@@ -207,7 +207,14 @@ public final class ShipModuleRenderer {
                 painted = paint == null ? null
                         : ShipPaintTextures.get(p.module(), paint, (p.z() + len / 2) / len, p.module().length() / len, p.module() == emblemOn);
                 pose.pushPose();
-                pose.translate(0, p.axisY(), p.z());
+                pose.translate(0, p.axisY() + p.lift(), p.z());
+                if (p.scale() != 1) {
+                    // fitted to a wide body: grown about the axis and its own middle along the craft
+                    float mid = p.module().length() / 2;
+                    pose.translate(0, 0, mid);
+                    pose.scale(p.scale(), p.scale(), p.scale());
+                    pose.translate(0, 0, -mid);
+                }
                 if (p.module().slot() == ShipModule.Slot.LEGS && gear < 1) {
                     // landing gear going up: drawn into the hull's belly, squashed as it folds
                     pose.translate(0, 0.85 * (1 - gear), 0);

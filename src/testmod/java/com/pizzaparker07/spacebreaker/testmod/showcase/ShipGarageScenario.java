@@ -122,6 +122,12 @@ final class ShipGarageScenario implements ShowcaseScenario {
         for (int k = 1; k < 10; k++) {
             s.add(ShowcaseDriver.Shot.stay(String.format(Locale.ROOT, "garage_assemble_%02d", k), 6000, true, CameraType.FIRST_PERSON, 7, null, null));
         }
+        // hanging parts on a round civil body (wide) and on a flat military one (narrow), for the radial fit
+        List<ShipModule> civilKit = List.of(ShipModule.NOSE_CAPSULE, ShipModule.TANK_CYLINDER, ShipModule.ENGINE_SINGLE, ShipModule.WINGS_DELTA,
+                ShipModule.RCS_QUADS, ShipModule.SENSOR_MAST, ShipModule.LEGS_HYDRAULIC, ShipModule.HARDPOINTS);
+        s.add(view("radial_civil_front", civilKit, 35, 12, 3));
+        s.add(view("radial_civil_side", civilKit, 90, 13, 0.5));
+        s.add(view("radial_civil_below", civilKit, 120, 11, -4));
         // driven from the keyboard alone: down to the engine slot, open it, one module down (previewed); paint by keys
         int down = org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, enter = org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, tab = org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,
                 right = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT;

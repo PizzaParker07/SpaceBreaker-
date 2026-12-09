@@ -60,6 +60,20 @@ public final class CraftSpec {
     private CraftSpec() {
     }
 
+    private static Extent extent(ShipModule m) {
+        return EXTENTS.getOrDefault(m.id(), new Extent(m.radius(), m.radius()));
+    }
+
+    /** How far a module reaches across from its axis, blocks (as drawn). */
+    static float halfWidth(ShipModule m) {
+        return extent(m).halfWidth();
+    }
+
+    /** How far a module reaches up from its axis, blocks (as drawn). */
+    static float top(ShipModule m) {
+        return extent(m).top();
+    }
+
     /** Gives a freshly built craft everything about its design. */
     public static void apply(ShipEntity ship, CraftDesign design) {
         ShipAssembler.Layout layout = ShipAssembler.layout(design.modules());
@@ -104,9 +118,9 @@ public final class CraftSpec {
     public static float[] size(ShipAssembler.Layout layout) {
         float half = 0, top = 0;
         for (ShipAssembler.Placed p : layout.parts()) {
-            Extent e = EXTENTS.getOrDefault(p.module().id(), new Extent(p.module().radius(), p.module().radius()));
-            half = Math.max(half, e.halfWidth());
-            top = Math.max(top, e.top());
+            Extent e = extent(p.module());
+            half = Math.max(half, e.halfWidth() * p.scale());
+            top = Math.max(top, e.top() * p.scale() + p.lift());
         }
         return new float[]{layout.length(), 2 * half, layout.axisY() + top};
     }
