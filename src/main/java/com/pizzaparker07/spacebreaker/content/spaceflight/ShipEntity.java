@@ -398,6 +398,82 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return seats.get(i).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
+    /** How far around the hull a stepping-out crew member looks for a free spot, blocks. */
+    public static final int DISMOUNT_SEARCH = 6;
+
+    /**
+     * Where a crew member steps out. On a surface: beside the hull (left, right), then behind and ahead of it, each a
+     * little clear of the hull's sides; failing those, the nearest free spot within {@link #DISMOUNT_SEARCH} blocks;
+     * only as a last resort on top of the hull. Never inside a block. Elsewhere (a station pocket, a berth) as before.
+     */
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (mode() != SURFACE) {
+            return super.getDismountLocationForPassenger(passenger);
+        }
+        float yaw = getYRot() * Mth.DEG_TO_RAD;
+        Vec3 forward = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
+        Vec3 left = new Vec3(forward.z, 0, -forward.x);
+        double side = hullWidth() / 2 + passenger.getBbWidth() / 2 + 0.3;
+        double end = hullLength() / 2 + passenger.getBbWidth() / 2 + 0.3;
+        Vec3[] tries = {left.scale(side), left.scale(-side), forward.scale(-end), forward.scale(end)};
+        // standing room first; only then a spot where they have to crouch or crawl
+        for (boolean standing : new boolean[]{true, false}) {
+            for (Vec3 off : tries) {
+                Vec3 spot = standAt(passenger, position().add(off), 2, standing);
+                if (spot != null) {
+                    return spot;
+                }
+            }
+            // the nearest free spot around the craft
+            Vec3 best = null;
+            double bestD = Double.MAX_VALUE;
+            for (int dx = -DISMOUNT_SEARCH; dx <= DISMOUNT_SEARCH; dx++) {
+                for (int dz = -DISMOUNT_SEARCH; dz <= DISMOUNT_SEARCH; dz++) {
+                    Vec3 at = new Vec3(Math.floor(getX()) + dx + 0.5, getY(), Math.floor(getZ()) + dz + 0.5);
+                    double d = at.distanceToSqr(position());
+                    if (d < bestD) {
+                        Vec3 spot = standAt(passenger, at, 3, standing);
+                        if (spot != null) {
+                            best = spot;
+                            bestD = d;
+                        }
+                    }
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        }
+        // last resort: on top of the hull
+        return new Vec3(getX(), getBoundingBox().maxY, getZ());
+    }
+
+    /** A free standing spot for the passenger at this column, searched up and down a few blocks; null if none. */
+    private @Nullable Vec3 standAt(LivingEntity passenger, Vec3 at, int range, boolean standingOnly) {
+        net.minecraft.core.BlockPos base = net.minecraft.core.BlockPos.containing(at.x, getY(), at.z);
+        for (int i = 0; i <= range * 2; i++) {
+            int dy = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2);
+            net.minecraft.core.BlockPos p = base.above(dy);
+            double floor = level().getBlockFloorHeight(p);
+            if (!net.minecraft.world.entity.vehicle.DismountHelper.isBlockFloorValid(floor)) {
+                continue;
+            }
+            Vec3 spot = new Vec3(at.x, p.getY() + floor, at.z);
+            for (net.minecraft.world.entity.Pose pose : passenger.getDismountPoses()) {
+                if (standingOnly && pose != net.minecraft.world.entity.Pose.STANDING) {
+                    continue;
+                }
+                net.minecraft.world.phys.AABB box = passenger.getLocalBoundsForPose(pose).move(spot);
+                if (net.minecraft.world.entity.vehicle.DismountHelper.canDismountTo(level(), passenger, box) && !box.intersects(getBoundingBox())) {
+                    passenger.setPose(pose);
+                    return spot;
+                }
+            }
+        }
+        return null;
+    }
+
     /** Crew may not step out into the travel scene: it is only a picture of space, with nothing to stand on. */
     public boolean mayDismount(Entity passenger) {
         return moving || mode() != SCENE || !passenger.isAlive() || isRemoved();
@@ -830,6 +906,17 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         toScene(scene, ShipFlight.equatorialOrbit(earth, look.spinAxis(), look.primeMeridian(), STATION_ALTITUDE, phase));
     }
 
+    /** Whether the pilot can drop into the station pocket now (the same test {@link #tryPocket} makes). */
+    private boolean pocketReady(ServerLevel scene) {
+        if (mode() != SCENE || rel == null) {
+            return false;
+        }
+        Optional<BodySystem> sysOpt = SpaceScene.system(scene);
+        boolean pocketExists = Bodies.registry(scene.registryAccess()).flatMap(r -> r.getOptional(ResourceLocation.parse(SpaceScene.CENTRAL)))
+                .flatMap(CelestialBody::orbitDimension).map(scene.getServer()::getLevel).isPresent();
+        return pocketExists && sysOpt.isPresent() && ShipRules.pocketReady(sysOpt.get().require(SpaceScene.CENTRAL), rel);
+    }
+
     private void tryPocket(ServerPlayer player) {
         if (mode() != SCENE || rel == null || !(level() instanceof ServerLevel scene)) {
             return;
@@ -953,7 +1040,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level)));
     }
 
     // ------------------------------------------------------------------ save
