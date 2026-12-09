@@ -644,7 +644,21 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     /** Crew may not step out into the travel scene: it is only a picture of space, with nothing to stand on. */
     public boolean mayDismount(Entity passenger) {
-        return moving || mode() != SCENE || !passenger.isAlive() || isRemoved();
+        return moving || !passenger.isAlive() || isRemoved() || (mode() != SCENE && !crewHeld());
+    }
+
+    /** How long the crew stays seated after an emergency return, ticks (sneak may still be held from the countdown). */
+    public static final int EMERGENCY_SETTLE = 40;
+    private long holdCrewUntil = Long.MIN_VALUE;
+
+    /** Keeps the crew seated for a while (a fresh press of sneak afterwards lets them out as usual). */
+    public void holdCrew(int ticks) {
+        holdCrewUntil = level().getGameTime() + ticks;
+    }
+
+    /** Whether the crew is still being kept seated after an emergency return. */
+    public boolean crewHeld() {
+        return level().getGameTime() < holdCrewUntil;
     }
 
     @Override
@@ -1361,7 +1375,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             }
         }
         if (pocket != null) {
-            handOff(pocket, POCKET_ARRIVAL, Vec3.ZERO, POCKET);
+            // the pilot may still be holding sneak from the countdown: do not tip them out into the pocket
+            ShipEntity home = handOff(pocket, POCKET_ARRIVAL, Vec3.ZERO, POCKET);
+            if (home != null) {
+                home.holdCrew(EMERGENCY_SETTLE);
+            }
             return;
         }
         // no pocket to go to: the crew to their respawn point, the craft parked on the ground by the world spawn

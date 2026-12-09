@@ -451,6 +451,24 @@ public final class SpaceflightGameTests {
         });
     }
 
+    /** After an emergency return the crew stays seated for a moment, then may step out again. */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void crewStaysSeatedRightAfterTheEmergencyReturn(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        var crew = helper.makeMockServerPlayerInLevel();
+        crew.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(crew.startRiding(ship, true), "crew not seated");
+        helper.assertTrue(ship.mayDismount(crew), "could not step out before");
+        ship.holdCrew(ShipEntity.EMERGENCY_SETTLE);
+        helper.assertFalse(ship.mayDismount(crew), "tipped out right after the return");
+        helper.runAfterDelay(ShipEntity.EMERGENCY_SETTLE + 2, () -> {
+            helper.assertTrue(ship.mayDismount(crew), "still kept in after the settle time");
+            crew.stopRiding();
+            ship.discard();
+            helper.succeed();
+        });
+    }
+
     /** The fuel gauge reads the tanks' share left, 0 to 1. */
     @GameTest(template = "empty")
     public static void fuelGaugeReadsTheTanks(GameTestHelper helper) {
