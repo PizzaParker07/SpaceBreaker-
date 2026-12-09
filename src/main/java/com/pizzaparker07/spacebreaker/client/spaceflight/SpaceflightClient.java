@@ -73,6 +73,16 @@ public final class SpaceflightClient {
         if (mc.options.hideGui || mc.player == null || !(mc.player.getVehicle() instanceof ShipEntity) || s == null) {
             return;
         }
+        if (s.emergencyTicks() > 0) {
+            // holding sneak: the countdown to the emergency return, big and in the middle
+            double left = Math.max(0, (ShipEntity.EMERGENCY_HOLD - s.emergencyTicks()) / 20.0);
+            var count = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.emergency_countdown",
+                    String.format(java.util.Locale.ROOT, "%.1f", left));
+            int wc = mc.font.width(count);
+            int xc = (g.guiWidth() - wc) / 2, yc = g.guiHeight() / 2 + 20;
+            g.fill(xc - 6, yc - 4, xc + wc + 6, yc + 12, 0xB0000000);
+            g.drawString(mc.font, count, xc, yc, 0xFFFF6A50, false);
+        }
         if (s.landingAssist()) {
             var label = net.minecraft.network.chat.Component.translatable("hud.spacebreaker.ship.landing_assist");
             int w0 = mc.font.width(label);

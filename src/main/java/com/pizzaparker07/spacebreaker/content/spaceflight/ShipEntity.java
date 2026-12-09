@@ -740,6 +740,9 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             setYRot(p.getYRot());
             setXRot(p.getXRot());
         }
+        if (tickEmergency(server)) {
+            return;
+        }
         int should = modeFor(server);
         if (should != mode()) {
             setMode(should);
@@ -1028,6 +1031,85 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         return pocketExists && sysOpt.isPresent() && ShipRules.pocketReady(sysOpt.get().require(SpaceScene.CENTRAL), rel);
     }
 
+    // ------------------------------------------------------------------ emergency return
+
+    /** Holding sneak this long in the travel scene (where stepping out is impossible) brings the craft home, ticks. */
+    public static final int EMERGENCY_HOLD = 60;
+    private int emergencyTicks;
+
+    /** Ticks the pilot has held sneak towards an emergency return (0 when not). */
+    public int emergencyTicks() {
+        return emergencyTicks;
+    }
+
+    /**
+     * The way out that never fails: in the travel scene the crew cannot step out, and with empty tanks or on a wild
+     * orbit the pocket key does not work either. Holding sneak for {@link #EMERGENCY_HOLD} ticks counts down (the HUD
+     * shows it), then {@link #emergencyReturn} brings craft and crew home.
+     */
+    private boolean tickEmergency(ServerLevel level) {
+        Player p = pilot();
+        if (mode() != SCENE || p == null || !p.isShiftKeyDown()) {
+            emergencyTicks = 0;
+            return false;
+        }
+        if (++emergencyTicks < EMERGENCY_HOLD) {
+            return false;
+        }
+        emergencyTicks = 0;
+        emergencyReturn(level);
+        return true;
+    }
+
+    /**
+     * Brings the craft and its crew home whatever its state: to the station pocket of the scene's central body (the
+     * arrival point; the tanks stay as they are, the crew is told), or, where there is no pocket, the crew to their
+     * respawn point and the craft beside the world spawn on the surface. Nobody stays shut in.
+     */
+    public void emergencyReturn(ServerLevel level) {
+        var server = level.getServer();
+        rel = null;
+        ServerLevel pocket = Bodies.registry(level.registryAccess()).flatMap(r -> r.getOptional(ResourceLocation.parse(SpaceScene.CENTRAL)))
+                .flatMap(CelestialBody::orbitDimension).map(server::getLevel).orElse(null);
+        Component told = Component.translatable("message.spacebreaker.ship.emergency_return",
+                Math.round(deltaV())).withStyle(ChatFormatting.GOLD);
+        for (Entity e : getPassengers()) {
+            if (e instanceof Player pl) {
+                pl.sendSystemMessage(told);
+            }
+        }
+        if (pocket != null) {
+            handOff(pocket, POCKET_ARRIVAL, Vec3.ZERO, POCKET);
+            return;
+        }
+        // no pocket to go to: the crew to their respawn point, the craft parked on the ground by the world spawn
+        List<Entity> crew = new ArrayList<>(getPassengers());
+        moving = true;
+        crew.forEach(Entity::stopRiding);
+        moving = false;
+        for (Entity e : crew) {
+            if (e instanceof ServerPlayer sp) {
+                ServerLevel home = server.getLevel(sp.getRespawnDimension());
+                net.minecraft.core.BlockPos at = sp.getRespawnPosition();
+                if (home == null || at == null) {
+                    home = server.overworld();
+                    at = home.getSharedSpawnPos();
+                }
+                at = home.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+                sp.teleportTo(home, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, sp.getYRot(), sp.getXRot());
+            } else {
+                ServerLevel home = server.overworld();
+                net.minecraft.core.BlockPos at = home.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        home.getSharedSpawnPos());
+                e.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            }
+        }
+        ServerLevel ground = server.overworld();
+        net.minecraft.core.BlockPos park = ground.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                ground.getSharedSpawnPos().offset(8, 0, 8));
+        handOff(ground, new Vec3(park.getX() + 0.5, park.getY(), park.getZ() + 0.5), Vec3.ZERO, SURFACE);
+    }
+
     private void tryPocket(ServerPlayer player) {
         if (mode() != SCENE || rel == null || !(level() instanceof ServerLevel scene)) {
             return;
@@ -1151,7 +1233,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
-                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist));
+                (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks));
     }
 
     // ------------------------------------------------------------------ save

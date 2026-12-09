@@ -181,12 +181,12 @@ public final class SpaceflightGameTests {
     @GameTest(template = "empty")
     public static void pilotStateCarriesThePocketFlag(GameTestHelper helper) {
         var sent = new com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload(7, ShipEntity.SCENE, 1, 2, 3, 4, 5, 6,
-                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true);
+                1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true, 12);
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.encode(buf, sent);
         var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
         helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
-        helper.assertTrue(got.pocketReady() && got.landingAssist(), "flags lost");
+        helper.assertTrue(got.pocketReady() && got.landingAssist() && got.emergencyTicks() == 12, "flags lost");
         helper.succeed();
     }
 
@@ -307,6 +307,41 @@ public final class SpaceflightGameTests {
             helper.assertTrue(worst[0] > 7, "slowed without fuel: " + worst[0] + " m/s");
             helper.assertTrue(ship.propellant() == 0, "fuel appeared");
             ship.discard();
+        });
+    }
+
+    /**
+     * The way out: a craft with empty tanks, crew aboard, sent home by the emergency return. In the GameTest world
+     * there is no orbit pocket, so this is the fallback path: the crew is out of the craft at the world spawn and can
+     * move freely, the craft waits on the ground beside it, and nothing was refuelled.
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void emergencyReturnFreesTheCrew(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        ship.setPropellant(0);
+        var crew = helper.makeMockServerPlayerInLevel();
+        crew.moveTo(ship.getX(), ship.getY() + 1, ship.getZ());
+        helper.assertTrue(crew.startRiding(ship, true), "crew not seated");
+        ship.emergencyReturn(level);
+        helper.runAtTickTime(5, () -> {
+            helper.assertTrue(crew.getVehicle() == null, "crew still shut in the craft");
+            var spawn = level.getSharedSpawnPos();
+            helper.assertTrue(Math.abs(crew.getX() - spawn.getX()) < 2 && Math.abs(crew.getZ() - spawn.getZ()) < 2,
+                    "crew not at the spawn: " + crew.position() + " vs " + spawn);
+            // the craft is moved by the spawn; its chunk may not be loaded in the test world, then it is stored there
+            ShipEntity craft = ship;
+            helper.assertTrue(craft.isAlive() || craft.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK,
+                    "the craft was lost: " + craft.getRemovalReason());
+            helper.assertTrue(Math.hypot(craft.getX() - spawn.getX(), craft.getZ() - spawn.getZ()) < 16,
+                    "the craft was not parked by the spawn: " + craft.position() + " vs " + spawn);
+            helper.assertTrue(craft.propellant() == 0, "refuelled for free");
+            helper.assertTrue(craft.mode() == ShipEntity.SURFACE, "not parked on the surface");
+            helper.assertTrue(craft.mayDismount(crew), "would still keep the crew in");
+            if (craft.isAlive()) {
+                craft.discard();
+            }
+            helper.succeed();
         });
     }
 }
