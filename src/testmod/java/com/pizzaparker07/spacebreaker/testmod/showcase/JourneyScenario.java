@@ -132,10 +132,18 @@ final class JourneyScenario implements ShowcaseScenario {
                         "journey: tick %d %s: %s aboard %s, speed %.0f m/s, fuel %.0f %%, warp ×%d, Moon %.0f km, slowest server tick %d ms, fps %d",
                         ticks, stage, mc.level.dimension().location().getPath(), ship != null, st == null ? 0 : st.speed(),
                         st == null ? 0 : st.fuel() * 100, st == null ? 0 : st.warp(), moonDistance(st) / 1e3, worstTick, mc.getFps()));
+                var cp = SpaceflightClient.cockpit();
+                var att = SpaceflightClient.attitude();
+                if (cp != null) {
+                    ShowcaseDriver.log(String.format(Locale.ROOT,
+                            "journey: tick %d cockpit: target %d at %.0f m closing %.1f m/s dir %.2f %.2f %.2f, engine %.0f °C, heading %.0f° pitch %.0f°",
+                            ticks, cp.targetKind(), cp.targetDistance(), cp.targetClosing(), cp.targetDirection().x, cp.targetDirection().y,
+                            cp.targetDirection().z, cp.engineTemp(), att == null ? Double.NaN : att.heading(), att == null ? Double.NaN : att.pitch()));
+                }
                 worstTick = 0;
             }
             if (!(mc.player.getVehicle() instanceof ShipEntity ship)) {
-                if (stage != Stage.DONE) {
+                if (stage != Stage.DONE && lastMode >= 0) {
                     mc.options.keyUp.setDown(false);
                     mc.options.keyShift.setDown(false);
                     to(Stage.DONE, "no longer aboard");
