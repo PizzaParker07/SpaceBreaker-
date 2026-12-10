@@ -8,6 +8,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -182,13 +184,15 @@ public final class SpaceflightGameTests {
     public static void pilotStateCarriesThePocketFlag(GameTestHelper helper) {
         var sent = new com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload(7, ShipEntity.SCENE, 1, 2, 3, 4, 5, 6,
                 1e8, 5000F, 8800F, true, 100, 7600F, 400e3F, "spacebreaker:earth", true, true, 12, true,
-                0.25F, 0.75F, true);
+                0.25F, 0.75F, true, ShipEntity.TARGET_PORT, 0.6F, 0F, 0.8F, 1234F, -5F, 640F);
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.encode(buf, sent);
         var got = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightNet.StatePayload.STREAM_CODEC.decode(buf);
         helper.assertTrue(got.equals(sent), "state changed on the way: " + got);
         helper.assertTrue(got.pocketReady() && got.landingAssist() && got.emergencyTicks() == 12 && got.pocketEdge(), "flags lost");
         helper.assertTrue(got.fuel() == 0.25F && got.throttle() == 0.75F && got.gear(), "cockpit gauges lost");
+        helper.assertTrue(got.targetKind() == ShipEntity.TARGET_PORT && got.targetDistance() == 1234F && got.targetClosing() == -5F
+                && got.targetDz() == 0.8F && got.engineTemp() == 640F, "target or engine temperature lost");
         helper.succeed();
     }
 
@@ -476,6 +480,42 @@ public final class SpaceflightGameTests {
         double r = Math.hypot(at.x, at.z);
         helper.assertTrue(r < ShipEntity.POCKET_EDGE - 50, "arrival " + r + " blocks out, edge at " + ShipEntity.POCKET_EDGE);
         helper.succeed();
+    }
+
+    /** The nearest docking port is the pocket's navigation target, with how fast the craft closes on it. */
+    @GameTest(template = "empty")
+    public static void nearestPortIsTheTarget(GameTestHelper helper) {
+        var near = new com.pizzaparker07.spacebreaker.content.rocketry.station.DockingPorts.Port(new net.minecraft.core.BlockPos(10, 0, 0),
+                net.minecraft.core.Direction.NORTH, "");
+        var far = new com.pizzaparker07.spacebreaker.content.rocketry.station.DockingPorts.Port(new net.minecraft.core.BlockPos(-50, 0, 0),
+                net.minecraft.core.Direction.NORTH, "");
+        var t = ShipEntity.portTarget(List.of(far, near), new Vec3(0.5, 0.5, 0.5), new Vec3(3, 4, 0));
+        helper.assertTrue(t.kind() == ShipEntity.TARGET_PORT, "no target");
+        helper.assertTrue(Math.abs(t.distance() - 10) < 1e-9, "distance " + t.distance());
+        helper.assertTrue(Math.abs(t.closing() - 3) < 1e-9, "closing " + t.closing());
+        helper.assertTrue(t.direction().distanceTo(new Vec3(1, 0, 0)) < 1e-9, "direction " + t.direction());
+        helper.assertTrue(ShipEntity.portTarget(List.of(), Vec3.ZERO, Vec3.ZERO).kind() == ShipEntity.TARGET_NONE, "a target without ports");
+        helper.succeed();
+    }
+
+    /** The engine temperature is kept with the craft, and an idle craft cools towards 20 °C. */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void engineTemperatureIsKeptAndCools(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        ship.setNoGravity(true);
+        helper.assertTrue(ship.engineTemperature() == com.pizzaparker07.spacebreaker.core.astro.flight.ShipRules.ENGINE_IDLE_C, "not idle at first");
+        ship.setEngineTemperature(500);
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        ship.saveWithoutId(saved);
+        ShipEntity copy = SpaceflightModule.SPACECRAFT.get().create(helper.getLevel());
+        copy.load(saved);
+        helper.assertTrue(copy.engineTemperature() == 500, "temperature not saved: " + copy.engineTemperature());
+        helper.runAfterDelay(20, () -> {
+            double t = ship.engineTemperature();
+            helper.assertTrue(t < 500 && t > 400, "an idle engine did not cool slowly: " + t);
+            ship.discard();
+            helper.succeed();
+        });
     }
 
     /** The fuel gauge reads the tanks' share left, 0 to 1. */

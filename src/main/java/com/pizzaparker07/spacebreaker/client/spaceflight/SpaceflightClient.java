@@ -271,10 +271,39 @@ public final class SpaceflightClient {
      * @param assist        flight computer on
      * @param landingAssist the landing assist is flying the descent
      * @param warp          time warp (scene; 1 elsewhere)
+     * @param targetKind     {@link ShipEntity#TARGET_NONE}, {@link ShipEntity#TARGET_PORT} (nearest docking port, in a
+     *                       pocket) or {@link ShipEntity#TARGET_STATION_ORBIT} (nearest point of the station orbit, scene)
+     * @param targetDirection unit direction to the target in the world frame (for a HUD bracket)
+     * @param targetDistance  distance to the target, m
+     * @param targetClosing   how fast the craft closes on it, m/s (negative while drawing away)
+     * @param engineTemp      main engine temperature, °C
      */
     public record Cockpit(int mode, String body, double fuel, double dv, double dvMax, double speed, double verticalSpeed,
                           double altitude, double apoapsis, double periapsis, double throttle, boolean gear, boolean assist,
-                          boolean landingAssist, int warp, boolean pocketReady, boolean pocketEdge, int emergencyTicks) {
+                          boolean landingAssist, int warp, boolean pocketReady, boolean pocketEdge, int emergencyTicks,
+                          int targetKind, net.minecraft.world.phys.Vec3 targetDirection, double targetDistance, double targetClosing,
+                          double engineTemp) {
+    }
+
+    /**
+     * Which way the pilot looks, for a compass. In the scene, against the orbit about the body flown about
+     * ({@link com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav#attitude}: heading 0° prograde, 90° towards
+     * the orbit normal r × v, pitch above the local horizon). Elsewhere, the world's compass: heading 0° north (−z),
+     * 90° east (+x), pitch above the horizontal. Null when not aboard.
+     */
+    public static com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav.Attitude attitude() {
+        Minecraft mc = Minecraft.getInstance();
+        SpaceflightNet.StatePayload p = last;
+        if (mc.player == null || !(mc.player.getVehicle() instanceof ShipEntity) || p == null) {
+            return null;
+        }
+        Relative r = relative(p);
+        if (r != null) {
+            Vec3 look = SpaceScene.toEcliptic(mc.player.getLookAngle());
+            return com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav.attitude(r.state().position(), r.state().velocity(), look);
+        }
+        double heading = ((mc.player.getYRot() + 180) % 360 + 360) % 360;
+        return new com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav.Attitude(heading, -mc.player.getXRot());
     }
 
     private static volatile Cockpit cockpit;
@@ -306,7 +335,9 @@ public final class SpaceflightClient {
             }
         }
         return new Cockpit(p.mode(), body, p.fuel(), p.dv(), p.dvMax(), speed, vertical, altitude, apo, peri, p.throttle(), p.gear(),
-                p.assist(), p.landingAssist(), p.warp(), p.pocketReady(), p.pocketEdge(), p.emergencyTicks());
+                p.assist(), p.landingAssist(), p.warp(), p.pocketReady(), p.pocketEdge(), p.emergencyTicks(),
+                p.targetKind(), new net.minecraft.world.phys.Vec3(p.targetDx(), p.targetDy(), p.targetDz()), p.targetDistance(),
+                p.targetClosing(), p.engineTemp());
     }
 
     /** The last state the server sent for the craft the player flies (null when none). */

@@ -129,4 +129,21 @@ public final class ShipRules {
         Vec3 e = east.sub(u.scale(east.dot(u))).normalize();
         return new StateVector(u.scale(r), e.scale(Math.sqrt(body.mu() / r)));
     }
+
+    /** Engine temperature at rest and at full throttle, °C; time constants for heating up and cooling down, s. */
+    public static final double ENGINE_IDLE_C = 20, ENGINE_FULL_C = 900, ENGINE_HEAT_TAU = 6, ENGINE_COOL_TAU = 40;
+
+    /**
+     * A simple engine temperature: it approaches the temperature for the throttle (20 °C idle to 900 °C at full) with
+     * a time constant of 6 s while heating up and 40 s while cooling down (radiating into space).
+     *
+     * @param celsius  temperature now, °C
+     * @param throttle 0 to 1
+     * @param dt       time step, s
+     */
+    public static double engineTemperature(double celsius, double throttle, double dt) {
+        double target = ENGINE_IDLE_C + Math.max(0, Math.min(1, throttle)) * (ENGINE_FULL_C - ENGINE_IDLE_C);
+        double tau = target > celsius ? ENGINE_HEAT_TAU : ENGINE_COOL_TAU;
+        return target + (celsius - target) * Math.exp(-dt / tau);
+    }
 }

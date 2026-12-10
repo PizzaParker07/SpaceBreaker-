@@ -76,7 +76,8 @@ public final class SpaceflightNet {
     public record StatePayload(int entityId, int mode, double px, double py, double pz, double vx, double vy, double vz, double time,
                                float dv, float dvMax, boolean assist, int warp, float speed, float altitude, String body,
                                boolean pocketReady, boolean landingAssist, int emergencyTicks, boolean pocketEdge,
-                               float fuel, float throttle, boolean gear)
+                               float fuel, float throttle, boolean gear, int targetKind, float targetDx, float targetDy,
+                               float targetDz, float targetDistance, float targetClosing, float engineTemp)
             implements CustomPacketPayload {
         public static final Type<StatePayload> TYPE = new Type<>(Spacebreaker.id("ship_state"));
         public static final StreamCodec<FriendlyByteBuf, StatePayload> STREAM_CODEC = StreamCodec.of(StatePayload::write, StatePayload::read);
@@ -105,13 +106,21 @@ public final class SpaceflightNet {
             b.writeFloat(p.fuel);
             b.writeFloat(p.throttle);
             b.writeBoolean(p.gear);
+            b.writeVarInt(p.targetKind);
+            b.writeFloat(p.targetDx);
+            b.writeFloat(p.targetDy);
+            b.writeFloat(p.targetDz);
+            b.writeFloat(p.targetDistance);
+            b.writeFloat(p.targetClosing);
+            b.writeFloat(p.engineTemp);
         }
 
         static StatePayload read(FriendlyByteBuf b) {
             return new StatePayload(b.readVarInt(), b.readVarInt(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(),
                     b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(), b.readBoolean(), b.readVarInt(),
                     b.readFloat(), b.readFloat(), b.readUtf(64), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readBoolean(),
-                    b.readFloat(), b.readFloat(), b.readBoolean());
+                    b.readFloat(), b.readFloat(), b.readBoolean(), b.readVarInt(), b.readFloat(), b.readFloat(), b.readFloat(),
+                    b.readFloat(), b.readFloat(), b.readFloat());
         }
 
         @Override

@@ -1194,6 +1194,13 @@ There are two layers, so the station never has to move:
   `ShipRenderer.cameraInside`/`cameraEye` to do the same. `SpaceflightClient.cockpit()` gives the instruments
   (fuel share, Δv, speed, climb rate, height, apoapsis/periapsis in the scene, throttle, gear, flight computer,
   landing assist, warp).
+- **Navigation and engine readouts** (`SpaceflightClient.cockpit()` / `attitude()`). Target: in a pocket the
+  nearest docking port, in the scene the nearest point of the station orbit (equatorial, 400 km; it moves as a
+  station there would), with a world-frame direction for a HUD bracket, the distance and the closing speed. Compass:
+  in the scene against the orbit (`CockpitNav.attitude`: heading 0° prograde, 90° towards the orbit normal r × v,
+  pitch above the local horizon); elsewhere the world compass (0° north). Engine temperature
+  (`ShipRules.engineTemperature`): towards 20 °C idle to 900 °C at full throttle, 6 s to warm, 40 s to cool. No roll
+  and no hull health: the craft has neither.
 - **Emergency return.** In the scene, holding sneak for 3 s (with a countdown on the HUD) brings craft and crew to
   the station pocket's arrival point, with the tanks as they are. Without a pocket, the crew goes to their respawn
   point and the craft parks beside the world spawn. Nobody can be shut in.

@@ -843,6 +843,8 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             }
             return;
         }
+        // the engine warms with the throttle it ran at and cools slowly, whatever happens this tick
+        engineTemp = ShipRules.engineTemperature(engineTemp, throttle(), TICK);
         // the hull swings round to the pilot's view (the clients get it from the server), except while held at a berth
         Player p = pilot();
         if (p != null && !(mode() != SCENE && docked())) {
@@ -1106,6 +1108,78 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     public void setRcs(double thrustN, double ispS) {
         rcsThrust = Math.max(0, thrustN);
         rcsIsp = Math.max(1, ispS);
+    }
+
+    /** The main engine's temperature, °C ({@link ShipRules#engineTemperature}): warms with the throttle, cools slowly. */
+    private double engineTemp = ShipRules.ENGINE_IDLE_C;
+
+    public double engineTemperature() {
+        return engineTemp;
+    }
+
+    public void setEngineTemperature(double celsius) {
+        engineTemp = celsius;
+    }
+
+    /** What the navigation display points at: a docking port (pocket) or the station orbit (scene). */
+    public static final int TARGET_NONE = 0, TARGET_PORT = 1, TARGET_STATION_ORBIT = 2;
+
+    /**
+     * A navigation target: its kind, the direction to it in the world frame (unit), how far it is (m) and how fast
+     * the craft closes on it (m/s, negative while drawing away).
+     */
+    public record NavTarget(int kind, Vec3 direction, double distance, double closing) {
+        public static final NavTarget NONE = new NavTarget(TARGET_NONE, Vec3.ZERO, 0, 0);
+    }
+
+    /** The nearest docking port to a craft at {@code pos} (blocks = m) moving at {@code velocity} (m/s); NONE without ports. */
+    public static NavTarget portTarget(java.util.Collection<com.pizzaparker07.spacebreaker.content.rocketry.station.DockingPorts.Port> ports,
+                                       Vec3 pos, Vec3 velocity) {
+        NavTarget best = NavTarget.NONE;
+        double bestD = Double.MAX_VALUE;
+        for (var port : ports) {
+            Vec3 to = net.minecraft.world.phys.Vec3.atCenterOf(port.pos()).subtract(pos);
+            double d = to.length();
+            if (d < bestD) {
+                bestD = d;
+                double closing = d < 1e-9 ? 0 : to.dot(velocity) / d;
+                best = new NavTarget(TARGET_PORT, d < 1e-9 ? Vec3.ZERO : to.scale(1 / d), d, closing);
+            }
+        }
+        return best;
+    }
+
+    /** The spin axis of the scene's central body (its equator holds the station orbit), worked out once. */
+    private com.pizzaparker07.spacebreaker.core.astro.Vec3 sceneSpin;
+
+    /** Where the pilot's navigation display points now. */
+    public NavTarget navTarget(ServerLevel level) {
+        if (mode() == POCKET) {
+            return portTarget(com.pizzaparker07.spacebreaker.content.rocketry.station.DockingPorts.get(level).all(), position(),
+                    getDeltaMovement().scale(20));
+        }
+        if (mode() != SCENE || rel == null) {
+            return NavTarget.NONE;
+        }
+        Optional<BodySystem> sysOpt = SpaceScene.system(level);
+        var earthBody = Bodies.registry(level.registryAccess()).flatMap(r -> r.getOptional(ResourceLocation.parse(SpaceScene.CENTRAL)));
+        if (sysOpt.isEmpty() || earthBody.isEmpty()) {
+            return NavTarget.NONE;
+        }
+        AstroBody earth = sysOpt.get().require(SpaceScene.CENTRAL);
+        if (sceneSpin == null) {
+            double t = SpaceScene.time(level);
+            sceneSpin = BodyAdapter.look(sysOpt.get(), ResourceLocation.parse(SpaceScene.CENTRAL), earthBody.get(),
+                    sysOpt.get().position(earth, t), t).spinAxis();
+        }
+        // the station orbit: equatorial at the station altitude; its nearest point, moving as a station there would
+        var ring = com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav.nearestOnRing(rel.position(), sceneSpin,
+                earth.radius() + STATION_ALTITUDE);
+        var to = ring.sub(rel.position());
+        var relV = rel.velocity().sub(com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav.ringVelocity(ring, sceneSpin, earth.mu()));
+        double d = to.length();
+        Vec3 dir = d < 1e-6 ? Vec3.ZERO : SpaceScene.toWorld(to.scale(1 / d)).normalize();
+        return new NavTarget(TARGET_STATION_ORBIT, dir, d, com.pizzaparker07.spacebreaker.core.astro.flight.CockpitNav.closing(to, relV));
     }
 
     /** Propellant left as a share of the tanks, 0 to 1. */
@@ -1531,11 +1605,13 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             body = Bodies.forLevel(level).flatMap(c -> Bodies.registry(level.registryAccess()).flatMap(r -> r.getResourceKey(c)))
                     .map(k -> k.location().toString()).orElse("");
         }
+        NavTarget nav = navTarget(level);
         double t = mode() == SCENE ? SpaceScene.time(level) : BodyAdapter.simTime(level);
         int warp = mode() == SCENE ? SpaceScene.warp(level) : 1;
         PacketDistributor.sendToPlayer(sp, new SpaceflightNet.StatePayload(getId(), mode(), p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), t,
                 (float) deltaV(), (float) deltaVMax(), assist, warp, (float) speed, (float) altitude, body, pocketReady(level), landingAssist, emergencyTicks, atPocketEdge(),
-                (float) fuelFraction(), throttle(), gearDown()));
+                (float) fuelFraction(), throttle(), gearDown(), nav.kind(), (float) nav.direction().x, (float) nav.direction().y,
+                (float) nav.direction().z, (float) nav.distance(), (float) nav.closing(), (float) engineTemp));
     }
 
     // ------------------------------------------------------------------ save
@@ -1557,6 +1633,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         fuelWarned = tag.contains("fuel_warned") ? tag.getDouble("fuel_warned") : 1;
         rcsThrust = tag.contains("rcs_thrust") ? tag.getDouble("rcs_thrust") : -1;
         rcsIsp = tag.contains("rcs_isp") ? tag.getDouble("rcs_isp") : RCS_ISP;
+        engineTemp = tag.contains("engine_temp") ? tag.getDouble("engine_temp") : ShipRules.ENGINE_IDLE_C;
         if (tag.contains("px")) {
             rel = new StateVector(new com.pizzaparker07.spacebreaker.core.astro.Vec3(tag.getDouble("px"), tag.getDouble("py"), tag.getDouble("pz")),
                     new com.pizzaparker07.spacebreaker.core.astro.Vec3(tag.getDouble("vx"), tag.getDouble("vy"), tag.getDouble("vz")));
@@ -1579,6 +1656,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         tag.putDouble("fuel_warned", fuelWarned);
         tag.putDouble("rcs_thrust", rcsThrust);
         tag.putDouble("rcs_isp", rcsIsp);
+        tag.putDouble("engine_temp", engineTemp);
         if (rel != null) {
             tag.putDouble("px", rel.position().x());
             tag.putDouble("py", rel.position().y());
