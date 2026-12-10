@@ -150,6 +150,13 @@ final class ShipGarageScenario implements ShowcaseScenario {
         }
         s.add(cockpit("cockpit_fighter_up", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, -30F));
         s.add(cockpit("cockpit_fighter_down", FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, 35F));
+        // parked on the ground (the hull keeps still when the pilot looks down): the controls below, straight down at
+        // the stick, throttle and seat, and up at the canopy and its night lights
+        float[][] inside = {{0, 0}, {0, 55}, {0, 85}, {0, -50}};
+        String[] names = {"ahead", "down", "steep", "up"};
+        for (int k = 0; k < inside.length; k++) {
+            s.add(cockpitGround("cockpit_inside_" + names[k], FIGHTER.withPaint(new ShipPaint(13, 3, 11, 1, 1, 1)), 0.6, inside[k][0], inside[k][1]));
+        }
         // the garage at the yard's console with the docked craft a third full and the depot dry: its fuel bar
         s.add(berthFuel("garage_berth_fuel"));
         // the design as a hologram in the berth, then the build: parts seat one by one (frames a few ticks apart)
@@ -241,6 +248,42 @@ final class ShipGarageScenario implements ShowcaseScenario {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
         });
     }
+
+    /**
+     * The player in the pilot's seat of a design parked on open ground (where the hull does not pitch with the pilot's
+     * view), looking {@code yaw} degrees off the nose and {@code pitch} degrees down.
+     */
+    private static ShowcaseDriver.Shot cockpitGround(String name, CraftDesign design, double fuel, float yaw, float pitch) {
+        return new ShowcaseDriver.Shot(name, 6000, GROUND_X + 0.5, 120, GROUND_Z + 0.5, -90F + yaw, pitch, true, CameraType.FIRST_PERSON, 200, p -> {
+            ServerLevel level = p.server.overworld();
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, GROUND_X, GROUND_Z);
+            for (ShipEntity old : level.getEntitiesOfClass(ShipEntity.class, new AABB(GROUND_X - 40, y - 40, GROUND_Z - 40, GROUND_X + 40, y + 40, GROUND_Z + 40))) {
+                old.discard();
+            }
+            ShipEntity ship = SpaceflightModule.SPACECRAFT.get().create(level);
+            ship.moveTo(GROUND_X + 0.5, y + 0.2, GROUND_Z + 0.5, -90F, 0F);
+            com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(ship, design);
+            ship.setPropellant(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.capacity(ship) * fuel);
+            level.addFreshEntity(ship);
+            p.teleportTo(level, GROUND_X + 0.5, y + 3, GROUND_Z + 0.5, -90F + yaw, pitch);
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            p.startRiding(ship, true);
+            p.setYRot(-90F + yaw);
+            p.setXRot(pitch);
+        }, () -> {
+            RocketryShowcaseClient.turkish();
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            mc.setScreen(null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            if (mc.player != null) {
+                mc.player.setYRot(-90F + yaw);
+                mc.player.setXRot(pitch);
+            }
+        });
+    }
+
+    /** Where {@link #cockpitGround} parks its craft (overworld, open ground near spawn). */
+    private static final int GROUND_X = 40, GROUND_Z = -40;
 
     private static ShowcaseDriver.Shot berthFuel(String name) {
         ShowcaseDriver.Shot built = yard(name, 3, 3, 9, 200, true);

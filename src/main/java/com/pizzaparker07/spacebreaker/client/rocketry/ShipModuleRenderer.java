@@ -159,6 +159,12 @@ public final class ShipModuleRenderer {
                 com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.modelName(nose), nose.slot(), nose.line(), nose.length(), nose.radius()));
     }
 
+    /** The throttle grip model of a nose's cockpit. */
+    static ShipModule throttleModule(ShipModule nose) {
+        return COCKPITS.computeIfAbsent(nose.id() + "#throttle", id -> new ShipModule(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.throttleModelName(nose), nose.slot(), nose.line(), 0.1F, 0.1F));
+    }
+
     /** How far the landing gear is down while a craft is drawn, 0 (up) .. 1 (down); render thread only. */
     private static float gear = 1;
 
@@ -233,6 +239,14 @@ public final class ShipModuleRenderer {
                             : ShipPaintTextures.get(cockpit, paint, (p.z() + len / 2) / len, p.module().length() / len, false);
                     renderModule(cockpit, pose, buffers, light, partialTick);
                     painted = null;
+                    if (interior.throttle() != null) {
+                        // the throttle grip, slid along its rail with the throttle
+                        net.minecraft.world.phys.Vec3 at = interior.throttle().at(interiorData == null ? 0 : interiorData.throttle());
+                        pose.pushPose();
+                        pose.translate(at.x, at.y, at.z);
+                        renderModule(throttleModule(p.module()), pose, buffers, light, partialTick);
+                        pose.popPose();
+                    }
                     CockpitScreens.render(interior, interiorData, pose, buffers, partialTick);
                     pose.popPose();
                     continue;

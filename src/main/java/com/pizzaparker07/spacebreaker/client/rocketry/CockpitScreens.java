@@ -79,15 +79,18 @@ final class CockpitScreens {
             var b = pane.get(1);
             var c = pane.get(2);
             var d = pane.get(3);
-            quad(vc, pose, a, b, c, d, 0x1A9CC8E8, u, v);
-            // two streaks across a corner: from a quarter of the way along one edge to a quarter along the next
-            for (float k : new float[]{0.16F, 0.24F}) {
-                var s0 = lerp(a, b, k);
-                var s1 = lerp(a, d, k);
-                var s2 = lerp(a, d, k + 0.025F);
-                var s3 = lerp(a, b, k + 0.025F);
-                quad(vc, pose, s0, s1, s2, s3, 0x2CFFFFFF, u, v);
+            quad(vc, pose, a, b, c, d, 0x149CC8E8, u, v);
+            // one thin, faint streak across a corner, kept well inside the pane's frame; only on the windscreen (a
+            // pane facing the seats), never on the side and top panes, which reach back past the eyes
+            var n = b.subtract(a).cross(d.subtract(a));
+            if (Math.abs(n.z) < 0.7 * n.length()) {
+                continue;
             }
+            var s0 = lerp(lerp(a, b, 0.32F), lerp(d, c, 0.32F), 0.12F);
+            var s1 = lerp(lerp(a, b, 0.12F), lerp(d, c, 0.12F), 0.32F);
+            var s2 = lerp(lerp(a, b, 0.135F), lerp(d, c, 0.135F), 0.335F);
+            var s3 = lerp(lerp(a, b, 0.335F), lerp(d, c, 0.335F), 0.135F);
+            quad(vc, pose, s0, s1, s2, s3, 0x18FFFFFF, u, v);
         }
     }
 

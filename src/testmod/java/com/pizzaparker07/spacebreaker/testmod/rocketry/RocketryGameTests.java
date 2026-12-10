@@ -2075,6 +2075,13 @@ public final class RocketryGameTests {
         var shows = spec.screens().stream().map(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.Screen::show).collect(java.util.stream.Collectors.toSet());
         helper.assertTrue(shows.equals(java.util.EnumSet.allOf(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.Show.class)),
                 "fuel, flight and status screens: " + shows);
+        // the slots round the screens: a head-up display, a warning panel, and a throttle grip that slides from idle
+        // (pulled back towards the seat) to full (pushed forward) along its rail
+        helper.assertTrue(spec.hud() != null && spec.warning() != null, "head-up display and warning panel: " + spec.hud() + " " + spec.warning());
+        var grip = spec.throttle();
+        helper.assertTrue(grip != null && grip.full().z > grip.idle().z, "the throttle pushes forward: " + grip);
+        helper.assertTrue(grip.at(0).equals(grip.idle()) && grip.at(1).equals(grip.full()) && grip.at(2).equals(grip.full())
+                && Math.abs(grip.at(0.5).z - (grip.idle().z + grip.full().z) / 2) < 1e-9, "the grip follows the throttle: " + grip.at(0.5));
         // a built craft seats its crew in the cockpit: in the nose, its eyes inside the nose's length
         var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
         var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
