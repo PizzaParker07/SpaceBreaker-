@@ -70,41 +70,36 @@ def _lit(painter):
 
 
 def _screw(c, x, y, base):
-    """A 2x2 screw head: a lit upper-left, a dark slot across, a shaded lower-right."""
-    if 0 <= x < c.w - 1 and 0 <= y < c.h - 1:
-        c.cv[x, y] = _clamp(_add(base, 34))
-        c.cv[x + 1, y] = _clamp(_add(base, 12))
-        c.cv[x, y + 1] = _clamp(_add(base, 4))
-        c.cv[x + 1, y + 1] = _clamp(_add(base, -26))
+    """A small screw head: one lit texel with its shadow beside it, a little brighter than the paint."""
+    if 0 <= x < c.w - 1 and 0 <= y < c.h:
+        c.cv[x, y] = _clamp(_add(base, 16))
+        c.cv[x + 1, y] = _clamp(_add(base, -12))
 
 
 def _plate(base, seam=8, screws=True, wear=True):
-    """Matte painted panels: a seam every ``seam`` texels on wide faces, screw heads in from each face's corners and
-    along long seams, the paint worn through to bare metal here and there along the face's edges, a faint grain."""
+    """Matte painted panels, kept calm: one flat colour; a seam every ``seam`` texels on wide faces; a lit top edge and a
+    shaded bottom edge on each face (a bevel's light); screw heads in from the four corners of larger faces; the paint chipped to bare metal here and there on the edges of larger faces (never on the flat)."""
     def paint(c):
+        big = c.w >= 6 and c.h >= 6
         for y in range(c.h):
             for x in range(c.w):
-                col = _add(base, round(_noise(x + c.w * 7, y) * 2))
+                col = list(base)
                 if c.w > seam * 2 and x % seam == 0 and 0 < x < c.w - 1:
-                    col = _add(base, -14)
+                    col = _add(base, -12)
                 elif c.h > seam * 2 and y % seam == 0 and 0 < y < c.h - 1:
-                    col = _add(base, -14)
+                    col = _add(base, -12)
+                if c.h > 2 and y == 0:
+                    col = _add(base, 9)
+                elif c.h > 2 and y == c.h - 1:
+                    col = _add(base, -9)
                 edge = x in (0, c.w - 1) or y in (0, c.h - 1)
-                if wear and edge and c.w > 2 and c.h > 2:
-                    n = _noise(x * 3 + 11, y * 5 + c.w)
-                    if n > 0.15:
-                        col = [v * 0.55 + m * 0.45 for v, m in zip(base, (150, 154, 158))]    # bare metal through the paint
-                    elif n > -0.4:
-                        col = _add(base, 10)    # the lit edge
+                if wear and big and edge and _noise(x * 7 + c.w, y * 13 + c.h) > 0.55:
+                    col = [v * 0.6 + m * 0.4 for v, m in zip(base, (150, 154, 158))]    # a chip to bare metal on the edge
                 c.cv[x, y] = _clamp(col)
-        if screws and c.w >= 7 and c.h >= 7:
-            for x in (1, c.w - 3):
-                for y in (1, c.h - 3):
+        if screws and c.w >= 10 and c.h >= 10:
+            for x in (2, c.w - 4):
+                for y in (2, c.h - 3):
                     _screw(c, x, y, base)
-            if c.w > seam * 2:
-                for x in range(seam, c.w - 3, seam * 2):
-                    _screw(c, x + 1, 1, base)
-                    _screw(c, x + 1, c.h - 3, base)
     return paint
 
 
@@ -113,11 +108,11 @@ def _rubber(base):
     def paint(c):
         for y in range(c.h):
             for x in range(c.w):
-                c.cv[x, y] = _clamp(_add(base, round(_noise(x * 2 + 5, y * 2 + 3) * 3)))
+                c.cv[x, y] = _clamp(_add(base, round(_noise(x * 2 + 5, y * 2 + 3))))
     return paint
 
 
-def _brushed(base, step=6):
+def _brushed(base, step=3):
     """Bare brushed metal: streaks along the face's long side, a lit and a dark rim."""
     def paint(c):
         along_x = c.w >= c.h
@@ -142,7 +137,7 @@ def _mat(base):
             for x in range(c.w):
                 k = y % 3
                 col = _add(base, 8 if k == 0 else -10 if k == 2 else 0)
-                col = _add(col, round(_noise(x * 3 + 1, y * 5) * 2))
+                col = _add(col, round(_noise(x * 3 + 1, y * 5)))
                 px, py, pz = c.point(x, y)
                 if 18 < pz < 26 and abs(px) < 7:
                     col = _add(col, 6)
@@ -155,7 +150,7 @@ def _pad(base, piping=None, rows=3):
     def paint(c):
         for y in range(c.h):
             for x in range(c.w):
-                col = _add(base, round(_noise(x * 3, y * 7) * 3))
+                col = _add(base, round(_noise(x * 3, y * 7) ))
                 if rows and c.h > 6 and y % rows == 0:
                     col = _add(base, -16)
                 elif rows and c.h > 6 and y % rows == 1:
@@ -273,7 +268,7 @@ def cockpit_materials(m, line):
     m.material('rubber', _lit(_rubber((22, 23, 25))), smooth=30, f0=15)
     m.material('gasket', _rubber((26, 27, 30)), smooth=60, f0=15)
     m.material('metal', _lit(_brushed(metal)), smooth=170, f0=230)
-    m.material('metal_dark', _lit(_brushed((78, 82, 88), 4)), smooth=140, f0=230)
+    m.material('metal_dark', _lit(_brushed((78, 82, 88), 2)), smooth=140, f0=230)
     m.material('canopy_metal', _brushed((196, 202, 208)), smooth=190, f0=230)
     m.material('trigger', _lit(_rubber((190, 38, 34))), smooth=110, f0=25)
     m.material('gauge', _gauge, smooth=230, f0=30)
