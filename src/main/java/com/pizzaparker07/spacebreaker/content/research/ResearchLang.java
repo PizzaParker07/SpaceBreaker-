@@ -125,6 +125,7 @@ final class ResearchLang {
         l.add("cockpit.spacebreaker.page.thrust", "THRUST / FUEL", "İTKİ / YAKIT");
         l.add("cockpit.spacebreaker.page.flight", "FLIGHT", "UÇUŞ");
         l.add("cockpit.spacebreaker.page.nav", "NAV", "NAV");
+        l.add("cockpit.spacebreaker.hud.free_look", "FREE LOOK", "SERBEST BAKIŞ");
         l.add("gui.spacebreaker.tablet.planets.orbit", "%s AU from the Sun · day %s · year %s", "Güneş'e %s AB · gün %s · yıl %s");
         l.add("gui.spacebreaker.tablet.planets.days", "days", "gün");
         l.add("gui.spacebreaker.tablet.planets.years", "years", "yıl");

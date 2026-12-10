@@ -68,6 +68,9 @@ class TextFitTest {
             for (String key : CockpitLayout.TITLES) {
                 check(strings, key, CockpitLayout.TITLE_W, w, lang);
             }
+            for (String key : CockpitLayout.HUD_LABELS) {
+                check(strings, key, CockpitLayout.HUD_LABEL_W, w, lang);
+            }
         }
     }
 

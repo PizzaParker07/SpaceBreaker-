@@ -27,6 +27,10 @@ public final class CockpitLayout {
     /** The lamps' label keys, in panel order. */
     public static final String[] LAMPS = {"cockpit.spacebreaker.lamp.low_fuel", "cockpit.spacebreaker.lamp.gear",
             "cockpit.spacebreaker.lamp.assist", "cockpit.spacebreaker.lamp.emergency"};
+    /** The head-up display's face (6 x 3.4 px of the nose model, at the screens' scale) and its small status labels,
+     * which sit under the heading tape in a box a third of its width. */
+    public static final float HUD_W = 6F / MODEL_PX, HUD_H = 3.4F / MODEL_PX, HUD_LABEL_W = HUD_W / 3;
+    public static final String[] HUD_LABELS = {"cockpit.spacebreaker.hud.free_look"};
     /** The screens' page titles. */
     public static final String[] TITLES = {"cockpit.spacebreaker.page.thrust", "cockpit.spacebreaker.page.flight",
             "cockpit.spacebreaker.page.nav"};

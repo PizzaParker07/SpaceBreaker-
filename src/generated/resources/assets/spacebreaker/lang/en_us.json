@@ -590,6 +590,7 @@
   "cockpit.spacebreaker.assist": "ASSIST",
   "cockpit.spacebreaker.fuel": "FUEL",
   "cockpit.spacebreaker.gear": "GEAR",
+  "cockpit.spacebreaker.hud.free_look": "FREE LOOK",
   "cockpit.spacebreaker.lamp.assist": "LANDING ASSIST",
   "cockpit.spacebreaker.lamp.emergency": "EMERGENCY RETURN",
   "cockpit.spacebreaker.lamp.gear": "LANDING GEAR",
