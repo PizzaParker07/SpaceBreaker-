@@ -38,7 +38,7 @@ import java.util.Locale;
  * with nothing at the other end: what the hand-overs do to it on the server is checked, not what it would see.
  */
 final class QaSeamlessScenario implements ShowcaseScenario {
-    private static final int SHOTS = 80, STEP = 100;
+    private static final int SHOTS = 110, STEP = 100; // two ~75 s climbs to orbit (about 1,500 ticks each) fit with room to spare
     private final ShowcaseScenario rocketry;
 
     QaSeamlessScenario(ShowcaseScenario rocketry) {

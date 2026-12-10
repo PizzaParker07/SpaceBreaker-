@@ -161,6 +161,52 @@ public final class IndustryMachineTests {
         });
     }
 
+    /**
+     * The electrolyzer's live screen: what clients receive carries its charge, batch progress and status, and a
+     * client copy rebuilt from it reads the same values; a machine without a screen keeps the short update (tanks only).
+     */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void electrolyzerScreenSyncsChargeProgressAndStatus(GameTestHelper h) {
+        MachineBlockEntity be = place(h, MachinesModule.ELECTROLYZER, new BlockPos(2, 1, 2), Direction.NORTH);
+        MachineBlockEntity plain = place(h, MachinesModule.LIQUEFIER, new BlockPos(5, 1, 2), Direction.NORTH);
+        be.energy().generate(25_000);
+        be.tank(0).fill(new FluidStack(Fluids.WATER, 2_000), IFluidHandler.FluidAction.EXECUTE);
+        var registries = h.getLevel().registryAccess();
+        h.succeedWhen(() -> {
+            h.assertTrue(be.progress() > 0, "a batch is running");
+            var tag = be.getUpdateTag(registries);
+            h.assertTrue(tag.contains("energy") && tag.contains("progress") && tag.contains("maxProgress") && tag.contains("status"),
+                    "screen fields sent: " + tag.getAllKeys());
+            MachineBlockEntity copy = (MachineBlockEntity) MachinesModule.ELECTROLYZER.block().get()
+                    .newBlockEntity(be.getBlockPos(), be.getBlockState());
+            copy.handleUpdateTag(tag, registries);
+            h.assertTrue(copy.energy().getEnergyStored() == be.energy().getEnergyStored() && copy.progress() == be.progress()
+                    && copy.maxProgress() == be.maxProgress() && copy.status() == be.status()
+                    && copy.tank(0).getFluidAmount() == be.tank(0).getFluidAmount(), "client copy reads the same values");
+            h.assertTrue(!plain.getUpdateTag(registries).contains("energy"), "machines without a screen send tanks only");
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void crusherScreenSyncsItemsAndProgress(GameTestHelper h) {
+        MachineBlockEntity be = place(h, MachinesModule.CRUSHER, new BlockPos(2, 1, 2), Direction.NORTH);
+        be.energy().generate(15_000);
+        be.items().setStackInSlot(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 5));
+        var registries = h.getLevel().registryAccess();
+        h.succeedWhen(() -> {
+            h.assertTrue(be.progress() > 0 && !be.items().getStackInSlot(1).isEmpty(), "crushing, with output");
+            var tag = be.getUpdateTag(registries);
+            MachineBlockEntity copy = (MachineBlockEntity) MachinesModule.CRUSHER.block().get()
+                    .newBlockEntity(be.getBlockPos(), be.getBlockState());
+            copy.handleUpdateTag(tag, registries);
+            h.assertTrue(copy.progress() == be.progress() && copy.status() == be.status(), "client copy: progress, status");
+            for (int i = 0; i < be.items().getSlots(); i++) {
+                h.assertTrue(net.minecraft.world.item.ItemStack.matches(copy.items().getStackInSlot(i), be.items().getStackInSlot(i)),
+                        "client copy: slot " + i);
+            }
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 300)
     public static void liquefierMakesLox(GameTestHelper h) {
         MachineBlockEntity be = place(h, MachinesModule.LIQUEFIER, new BlockPos(2, 1, 2), Direction.NORTH);

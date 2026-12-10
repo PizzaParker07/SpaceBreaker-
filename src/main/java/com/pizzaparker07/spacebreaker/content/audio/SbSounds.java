@@ -36,6 +36,16 @@ public final class SbSounds {
     /** Hatch clunk, latch and the rush of air as an airlock cycles (5 s). */
     public static final DeferredHolder<SoundEvent, SoundEvent> AIRLOCK_CYCLE = event("station.airlock_cycle");
 
+    // --- shipyard ------------------------------------------------------------------------------
+    /** Hydraulic hiss and a heavy clamp clunk as one craft module seats in the berth (0.6 s). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIPYARD_PART_SEAT = event("shipyard.part_seat");
+    /** Rising three-note chime and systems powering on when the last module has seated (1.1 s). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIPYARD_ASSEMBLED = event("shipyard.assembled");
+    /** Soft projector hum with a faint crackle under the berth hologram; a seamless 4 s loop, play it quietly. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIPYARD_HOLOGRAM_LOOP = event("shipyard.hologram_loop");
+    /** Short digital tick for choosing a module, colour or pattern in the garage (no subtitle). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> UI_GARAGE_SELECT = event("ui.garage_select");
+
     // --- vehicles and machines (seamless 5 s loops; replay from a tickable sound) ----------------
     /** Electric wheel motors and gravel; scale pitch and volume with speed. */
     public static final DeferredHolder<SoundEvent, SoundEvent> ROVER_MOTOR_LOOP = event("vehicle.rover_motor_loop");

@@ -26,10 +26,11 @@ import java.util.Optional;
  * @param chance    chance for a cell to hold a vent
  * @param radius    fallout ring radius
  * @param minLatitude / maxLatitude  latitude band (degrees, signed)
+ * @param streak    optional wind streak: the fallout blown out into one long tapering tongue (Triton's dark streaks)
  */
 public class VentFeature extends Feature<VentFeature.Config> {
     public record Config(BlockState vent, List<BlockState> deposits, int cell, double chance, double radius, double minLatitude,
-                         double maxLatitude, Optional<BlockState> pit) implements FeatureConfiguration {
+                         double maxLatitude, Optional<BlockState> pit, Optional<Streak> streak) implements FeatureConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockState.CODEC.fieldOf("vent").forGetter(Config::vent),
                 BlockState.CODEC.listOf().fieldOf("deposits").forGetter(Config::deposits),
@@ -38,8 +39,49 @@ public class VentFeature extends Feature<VentFeature.Config> {
                 Codec.DOUBLE.optionalFieldOf("radius", 18.0).forGetter(Config::radius),
                 Codec.DOUBLE.optionalFieldOf("min_latitude", -90.0).forGetter(Config::minLatitude),
                 Codec.DOUBLE.optionalFieldOf("max_latitude", 90.0).forGetter(Config::maxLatitude),
-                BlockState.CODEC.optionalFieldOf("pit").forGetter(Config::pit)
+                BlockState.CODEC.optionalFieldOf("pit").forGetter(Config::pit),
+                Streak.CODEC.optionalFieldOf("streak").forGetter(Config::streak)
         ).apply(i, Config::new));
+
+        public Config(BlockState vent, List<BlockState> deposits, int cell, double chance, double radius, double minLatitude, double maxLatitude,
+                      Optional<BlockState> pit) {
+            this(vent, deposits, cell, chance, radius, minLatitude, maxLatitude, pit, Optional.empty());
+        }
+    }
+
+    /**
+     * A wind streak: a plume's dust settles downwind in a long tongue, widest a little way from the vent and tapering to a
+     * point; every streak of a world points roughly the same way (the prevailing wind).
+     *
+     * @param length  streak length (blocks)
+     * @param width   greatest half-width (blocks)
+     * @param heading wind direction (degrees, 0 = +x, 90 = +z)
+     * @param spread  random turn of each streak off the heading (degrees)
+     */
+    public record Streak(double length, double width, double heading, double spread) {
+        public static final Codec<Streak> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.DOUBLE.fieldOf("length").forGetter(Streak::length),
+                Codec.DOUBLE.fieldOf("width").forGetter(Streak::width),
+                Codec.DOUBLE.optionalFieldOf("heading", 45.0).forGetter(Streak::heading),
+                Codec.DOUBLE.optionalFieldOf("spread", 15.0).forGetter(Streak::spread)
+        ).apply(i, Streak::new));
+
+        /** Normalized place in the streak of a vent (seed h): 0 at the vent .. 1 at the tip, or -1 outside. */
+        double at(SimplexNoise n, long h, double dx, double dz) {
+            double a = Math.toRadians(heading + spread * (2 * Columns.unit(h, 5) - 1));
+            double len = length * (0.7 + 0.5 * Columns.unit(h, 6));
+            double along = dx * Math.cos(a) + dz * Math.sin(a);
+            double across = -dx * Math.sin(a) + dz * Math.cos(a);
+            if (along < 0 || along > len) {
+                return -1;
+            }
+            double u = along / len;
+            // widest at a fifth of the way, tapering to the tip; ragged edges
+            double half = width * Math.min(1, u * 5) * (1 - u) * 1.25 * (0.8 + 0.35 * n.getValue(along / 9.0 + h % 31, across / 5.0));
+            // a gentle bend, as the wind veers
+            across -= width * 0.6 * n.getValue(along / 40.0 + h % 17, 7.3);
+            return Math.abs(across) < half ? u : -1;
+        }
     }
 
     public VentFeature() {
@@ -69,7 +111,7 @@ public class VentFeature extends Feature<VentFeature.Config> {
         WorldGenLevel level = ctx.level();
         int x0 = ctx.origin().getX() & ~15;
         int z0 = ctx.origin().getZ() & ~15;
-        double reach = cfg.radius() * 1.3 + 2;
+        double reach = cfg.radius() * 1.3 + 2 + cfg.streak().map(st -> st.length() * 1.2 + st.width()).orElse(0.0);
         SimplexNoise n = Columns.noise(t.seed(), 102);
         boolean any = false;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
@@ -87,6 +129,14 @@ public class VentFeature extends Feature<VentFeature.Config> {
                         double d = Math.hypot(x - v[0], z - v[1]);
                         double r = cfg.radius() * (0.8 + 0.35 * (n.getValue(x / 6.0, z / 6.0) * 0.5 + 0.5));
                         if (d > r) {
+                            if (cfg.streak().isPresent()) {
+                                double u = cfg.streak().get().at(n, Columns.cell(t.seed(), 101, gx, gz), x - v[0], z - v[1]);
+                                // the streak: inner deposit along its core, the outer one toward the tip
+                                if (u >= 0) {
+                                    Columns.paint(level, x, z, 1, cfg.deposits().get(u < 0.55 ? 0 : layers - 1));
+                                    any = true;
+                                }
+                            }
                             continue;
                         }
                         if (d < 1.6) {

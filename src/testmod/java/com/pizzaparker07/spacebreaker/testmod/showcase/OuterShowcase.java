@@ -94,7 +94,14 @@ abstract class OuterShowcase implements ShowcaseScenario {
         Vector3d e = SkyMath.parentDirection(t.latitude(z), t.longitude(x), dayFraction);
         float yaw = MoonScenario.yaw(e.x, e.z);
         float pitch = (float) -Math.toDegrees(Math.asin(e.y)) + (float) tilt;
-        shot(name, x + 0.5, ground(level, x, z) + 1.7, z + 0.5, yaw, pitch, 160, at(dayFraction), MoonScenario::farView);
+        // stand on the highest ground close by, so a ridge or a boulder next to the spot does not fill the view
+        double top = ground(level, x, z);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                top = Math.max(top, ground(level, x + dx, z + dz));
+            }
+        }
+        shot(name, x + 0.5, top + 1.7, z + 0.5, yaw, pitch, 160, at(dayFraction), MoonScenario::farView);
     }
 
     /** Jumps the world clock to 40 ticks into an eruption of the vent at {@code pos} (plumes in showcase shots). */

@@ -30,6 +30,20 @@ public class RocketRenderer extends EntityRenderer<RocketEntity> {
         this.shadowRadius = 0.9F;
     }
 
+    /**
+     * The brightest block light along the whole rocket, not only at its base: floodlights on the tower light up the
+     * body of a rocket standing tall next to it.
+     */
+    @Override
+    protected int getBlockLightLevel(RocketEntity rocket, net.minecraft.core.BlockPos pos) {
+        int best = super.getBlockLightLevel(rocket, pos);
+        int height = (int) Math.ceil(rocket.getBbHeight());
+        for (int dy = 2; dy < height && best < 15; dy += 2) {
+            best = Math.max(best, rocket.level().getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos.above(dy)));
+        }
+        return best;
+    }
+
     @Override
     public void render(RocketEntity rocket, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         if (rocket.design().isEmpty()) {
@@ -75,8 +89,11 @@ public class RocketRenderer extends EntityRenderer<RocketEntity> {
             // the plume writes no depth: with a shader pack and our sky it is drawn after the sky (LateEffects)
             var layout = rocket.layout();
             int stage = rocket.activeStage();
+            float ground = (float) (Mth.lerp(partialTick, rocket.yo, rocket.getY())
+                    - rocket.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, rocket.getBlockX(), rocket.getBlockZ()));
+            float toGround = rocket.tilt() > 5 ? Float.MAX_VALUE : Math.max(0F, ground);
             com.pizzaparker07.spacebreaker.compat.client.LateEffects.drawOrDefer(pose, buffers,
-                    (p, b) -> RocketStackRenderer.renderPlume(layout, geo, stage, p, b, time, plume, vacuum));
+                    (p, b) -> RocketStackRenderer.renderPlume(layout, geo, stage, p, b, time, plume, vacuum, toGround));
         }
         // atmospheric entry: the shock glowing in front of the shield, the wake streaming back, sparks shed into it
         if (state == FlightState.REENTRY) {

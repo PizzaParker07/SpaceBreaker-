@@ -981,7 +981,7 @@ public final class RocketryGameTests {
         helper.assertTrue(hull == 25, "a 5x5 hull floor: " + hull);
         helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.station.StationKitItem.unfold(level, floor), "not over existing blocks");
         // hull, windows and the port keep the air in (the suit area's oxygen distributor)
-        for (var block : List.of(RocketryModule.STATION_HULL.get(), RocketryModule.STATION_WINDOW.get(), RocketryModule.DOCKING_PORT.get())) {
+        for (var block : List.of(RocketryModule.STATION_HULL.get(), RocketryModule.STATION_WALL.get(), RocketryModule.STATION_WINDOW.get(), RocketryModule.DOCKING_PORT.get())) {
             BlockPos p = floor.above(2);
             level.setBlock(p, block.defaultBlockState(), 3);
             helper.assertTrue(com.pizzaparker07.spacebreaker.content.suit.block.SealedRoom.airtight(level, p, level.getBlockState(p)),
@@ -1149,6 +1149,173 @@ public final class RocketryGameTests {
             helper.assertTrue(be != null && be.room().sealed(), "the station is sealed with the airlock shut");
             int v = be.room().volume();
             helper.assertTrue(v >= 215 && v <= 240, "core + passages + quarters, less ducts and fittings: " + v);
+        });
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "rocketry_station_shipyard_build")
+    public static void shipyardBuildsACraft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = helper.absolutePos(new BlockPos(4, 110, 4));
+        clearAbove(level, centre, 12, 40);
+        Direction forward = Direction.SOUTH;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, centre, forward, "tester"), "the core unfolds");
+        BlockPos mouth = centre.relative(forward, 3).above(2);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "tester"), "the shipyard attaches");
+        BlockPos console = mouth.relative(forward).below().relative(forward.getClockWise(), -2);
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_SMALL)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_CHEMICAL).withRcs(2);
+        helper.assertTrue(design.problems().isEmpty(), "a valid design: " + design.problems());
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        // an unfinished design and an empty inventory are refused
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.INVALID, "no build without a valid design");
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.MISSING, "no build without the materials");
+        // with the bill in the inventory it builds, takes the materials and docks the craft at the berth's port
+        var bill = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.of(design);
+        for (var line : bill) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(line.item());
+            int left = line.count();
+            while (left > 0) {
+                int n = Math.min(left, item.getDefaultMaxStackSize());
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(item, n));
+                left -= n;
+            }
+        }
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "it builds");
+        for (var line : bill) {
+            helper.assertTrue(player.getInventory().countItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(line.item())) == 0,
+                    "the bill is paid: " + line.item());
+        }
+        var berth = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+        var ships = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds());
+        helper.assertTrue(ships.size() == 1, "one craft in the berth");
+        var ship = ships.get(0);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(ship), "docked at the port");
+        helper.assertTrue(Math.abs(ship.mass() - design.wetMassKg()) < 1 && Math.abs(ship.propellant() - design.propellantKg()) < 1,
+                "the design's masses, tanks full: " + ship.mass());
+        helper.assertTrue(Math.abs(ship.deltaV() - design.deltaV()) < design.deltaV() * 0.02, "the design's delta-v: " + ship.deltaV() + " vs " + design.deltaV());
+        // the berth is taken now
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, design)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.OCCUPIED, "one craft per berth");
+        ship.discard();
+        // a garage craft of modules docks nose to the port, its whole hull inside the berth, its axis level with the port
+        var craft = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console, craft)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "the garage craft builds");
+        var built = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds()).get(0);
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(craft.modules());
+        var out = net.minecraft.world.phys.Vec3.atLowerCornerOf(berth.portFacing().getNormal());
+        var port = net.minecraft.world.phys.Vec3.atCenterOf(berth.portPos());
+        var axisMid = built.position().add(0, lay.axisY(), 0);
+        var nose = axisMid.subtract(out.scale(lay.length() / 2.0));
+        var tail = axisMid.add(out.scale(lay.length() / 2.0));
+        helper.assertTrue(nose.distanceTo(port.add(out)) < 0.01, "the nose meets the port: nose " + nose + ", port " + port);
+        // (the berth box starts past the port's collar block: the nose sits in that collar, one block out from the port)
+        var withCollar = berth.bounds().expandTowards(out.scale(-1)).inflate(0.01);
+        helper.assertTrue(withCollar.contains(nose) && berth.bounds().inflate(0.01).contains(tail),
+                "the hull lies inside the berth: " + nose + " .. " + tail + " in " + berth.bounds());
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.isDocked(built), "docked");
+        // the spacecraft carries its design: every part and the paint, its size, its engine bells and its seats
+        var tag = built.designTag();
+        helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
+                && tag.getList("parts", net.minecraft.nbt.Tag.TAG_COMPOUND).size() == lay.parts().size(), "the design tag lists every part: " + tag);
+        helper.assertTrue(craft.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)), "and the paint: " + tag.get("paint"));
+        helper.assertTrue(Math.abs(built.hullLength() - lay.length()) < 0.01 && built.hullWidth() > 10 && built.hullHeight() > lay.axisY(),
+                "the hull's size: " + built.hullLength() + " x " + built.hullWidth() + " x " + built.hullHeight());
+        helper.assertTrue(built.nozzles().size() == 2, "the twin thrusters give two nozzles: " + built.nozzles());
+        double tailZ = -lay.length() / 2.0;
+        for (var n : built.nozzles()) {
+            helper.assertTrue(Math.abs(n.pos().z - tailZ) < 0.5 && n.dir().z < 0, "a nozzle at the tail, pointing back: " + n);
+        }
+        int seats = craft.stats().seats();
+        helper.assertTrue(built.seats().size() == seats, "one seat per crew place: " + built.seats());
+        for (var seat : built.seats()) {
+            helper.assertTrue(seat.z > 0 && seat.z < lay.length() / 2.0 && seat.y > 0 && seat.y < built.hullHeight(), "the seat is in the nose: " + seat);
+        }
+        built.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "rocketry_station_shipyard_refuel")
+    public static void berthDepotRefuelsDockedCraft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = helper.absolutePos(new BlockPos(4, 110, 4));
+        // the shipyard frame reaches below the core's floor: clear deeper than the other station tests do
+        for (BlockPos q : BlockPos.betweenClosed(centre.offset(-16, -9, -16), centre.offset(16, 14, 44))) {
+            if (!level.getBlockState(q).isAir()) {
+                level.removeBlockEntity(q);
+                level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+        }
+        Direction forward = Direction.SOUTH;
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.buildCore(level, centre, forward, "tester"), "the core unfolds");
+        BlockPos mouth = centre.relative(forward, 3).above(2);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.station.StationModule.SHIPYARD.attach(level, mouth, "tester"), "the shipyard attaches");
+        BlockPos wall = mouth.relative(forward);
+        BlockPos console = wall.below().relative(forward.getClockWise(), -2), depotPos = wall.below().relative(forward.getClockWise(), 2);
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);   // the build itself is free in creative
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.build(player, console,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER)
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipBuild.Result.BUILT, "the craft builds");
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var berth = com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.find(level, console).orElseThrow();
+        var ship = level.getEntitiesOfClass(com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity.class, berth.bounds()).get(0);
+        double full = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.capacity(ship);
+        helper.assertTrue(full > 1000 && Math.abs(ship.propellant() - full) < 1, "built full: " + ship.propellant() + " of " + full);
+        ship.setPropellant(0);
+        var depot = (com.pizzaparker07.spacebreaker.content.rocketry.station.FuelDepotBlockEntity) level.getBlockEntity(depotPos);
+        helper.assertTrue(depot != null, "the shipyard's fuel depot beside the mouth");
+        var yard = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) level.getBlockEntity(console);
+        for (int i = 0; i < 20; i++) {
+            depot.energy().receiveEnergy(1000, false);
+        }
+        var execute = net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+        // a dry depot fills nothing, and the console says so
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(ship.propellant() < 1, "a dry depot fills nothing: " + ship.propellant());
+            helper.assertTrue(yard.berthFill() == 0 && yard.depotEmpty(), "the console shows the craft empty and the depot dry");
+            // with methane and oxygen it fills, in the engines' mixture
+            depot.fluids().fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_METHANE.stack(20_000), execute);
+            depot.fluids().fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_OXYGEN.stack(20_000), execute);
+            int energyBefore = depot.energy().getEnergyStored();
+            helper.runAfterDelay(40, () -> {
+                double got = ship.propellant();
+                int ch4 = 20_000 - depot.stored(2), lox = 20_000 - depot.stored(1);
+                helper.assertTrue(got > 100, "the docked craft fills: " + got);
+                var m = com.pizzaparker07.spacebreaker.content.rocketry.part.Propellant.METHALOX;
+                helper.assertTrue(Math.abs(ch4 - m.fuelMillibuckets(got)) <= 10 && Math.abs(lox - m.loxMillibuckets(got)) <= 10,
+                        "methane and oxygen in the engines' mixture: " + ch4 + " mB and " + lox + " mB for " + got + " kg");
+                helper.assertTrue(depot.energy().getEnergyStored() < energyBefore, "pumping uses power");
+                helper.assertTrue(yard.berthFill() > 0 && !yard.depotEmpty(), "the console shows it filling");
+                // undocked, it no longer fills
+                com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.undock(ship);
+                ship.setPropellant(full / 2);   // half empty, so filling would show
+                double loose = ship.propellant();
+                helper.runAfterDelay(40, () -> {
+                    // (loose, it may burn some of its own on the way: it only must not gain any)
+                    helper.assertTrue(ship.propellant() <= loose + 1e-6, "an undocked craft is not filled: " + loose + " -> " + ship.propellant());
+                    // docked again with a creative player beside it: full at once, for nothing
+                    com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.dock(ship, berth);
+                    int ch4Left = depot.stored(2);
+                    player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    player.moveTo(ship.position().add(0, 2, 0));
+                    helper.runAfterDelay(15, () -> {
+                        helper.assertTrue(Math.abs(ship.propellant() - full) < 1, "creative: full at once: " + ship.propellant());
+                        helper.assertTrue(depot.stored(2) == ch4Left, "and free");
+                        ship.discard();
+                        helper.succeed();
+                    });
+                });
+            });
         });
     }
 
@@ -1667,6 +1834,435 @@ public final class RocketryGameTests {
                     helper.succeed();
                 });
             });
+        });
+    }
+
+    @GameTest(template = EMPTY)
+    public static void shipModulesLayOutEndToEnd(GameTestHelper helper) {
+        var nose = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER;
+        var body = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_FIGHTER;
+        var engine = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX;
+        // a layout names modules nose first; anything that is not a module is left out
+        var ids = List.of(nose.layoutId(), body.layoutId(), Spacebreaker.id("ship/cabin"), engine.layoutId());
+        var modules = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.modules(ids);
+        helper.assertTrue(modules.equals(List.of(nose, body, engine)), "modules read back from the layout: " + modules);
+        var layout = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(modules);
+        float length = nose.length() + body.length() + engine.length();
+        helper.assertTrue(Math.abs(layout.length() - length) < 1e-4, "length is the sum of the modules");
+        // tail first from -length/2, each module's rear ring at the last one's front ring, ending at +length/2
+        helper.assertTrue(layout.parts().get(0).module() == engine && Math.abs(layout.parts().get(0).z() + length / 2) < 1e-4,
+                "the engine is at the tail");
+        for (int i = 1; i < layout.parts().size(); i++) {
+            var prev = layout.parts().get(i - 1);
+            helper.assertTrue(Math.abs(layout.parts().get(i).z() - (prev.z() + prev.module().length())) < 1e-4, "modules meet end to end");
+        }
+        helper.assertTrue(layout.axisY() > layout.radius(), "the widest module clears the ground");
+        // wings hang on the body: centred on it, not lengthening the craft
+        var wings = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA;
+        var winged = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(nose, body, engine, wings));
+        helper.assertTrue(Math.abs(winged.length() - length) < 1e-4, "wings do not lengthen the craft");
+        var placedBody = winged.parts().stream().filter(p -> p.module() == body).findFirst().orElseThrow();
+        var wing = winged.parts().stream().filter(p -> p.module() == wings).findFirst().orElseThrow();
+        helper.assertTrue(Math.abs(wing.z() + wings.length() / 2 - (placedBody.z() + body.length() / 2)) < 1e-4, "wings centred on the body");
+        // a round module next to a flat one gets a collar between them, its round end toward the round module
+        var mixed = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(nose,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER, engine));
+        helper.assertTrue(mixed.equals(List.of(nose, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_ROUND_FLAT,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ADAPTER_FLAT_ROUND, engine)), "collars between the lines: " + mixed);
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.withAdapters(List.of(nose, body, engine))
+                .size() == 3, "no collar inside one line");
+                // every module says which line it is: the round ones civil, the flat ones military
+        for (var m : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.all()) {
+            if (m.slot() == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Slot.ADAPTER) {
+                continue;
+            }
+            boolean round = m.id().startsWith("nose_capsule") || m.id().startsWith("nose_canopy") || m.id().startsWith("nose_bridge")
+                    || m.id().startsWith("tank_") || m.id().equals("engine_single") || m.id().equals("engine_twin")
+                    || m.id().equals("engine_quad") || m.id().equals("engine_nuclear");
+            helper.assertTrue((m.line() == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Line.CIVIL) == round,
+                    m.id() + " is in the " + m.line() + " line");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void oldShipyardSavesOpenInTheGarage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlockAndUpdate(pos, com.pizzaparker07.spacebreaker.content.rocketry.RocketryModule.SHIPYARD_CONSOLE.get().defaultBlockState());
+        var be = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) level.getBlockEntity(pos);
+        helper.assertTrue(be != null, "a console block entity");
+        var reg = level.registryAccess();
+        // a console saved before the garage: only the section design, as the first shipyard screen stored it
+        var old = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.CABIN)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.CARGO_BAY)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_SMALL)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_LARGE)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_CHEMICAL).withRcs(4).withWings(1);
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        saved.put("design", com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, old).getOrThrow());
+        be.loadWithComponents(saved, reg);
+        var opened = be.garageDesign();
+        helper.assertTrue(opened.parts().equals(List.of("nose_capsule", "body_cargo", "tank_cylinder", "tank_sphere", "engine_single", "wings_delta", "rcs_pods")),
+                "the old design opens as modules: " + opened.parts());
+        helper.assertTrue(opened.problems().isEmpty(), "and can be built: " + opened.problems());
+        helper.assertTrue(be.design().equals(old), "the old design itself is kept");
+        // once the garage saves, its design wins; it survives a save and load
+        var mine = opened.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 2, 1, 2));
+        be.setCraft(mine);
+        var again = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) net.minecraft.world.level.block.entity.BlockEntity
+                .loadStatic(pos, be.getBlockState(), be.saveWithFullMetadata(reg), reg);
+        helper.assertTrue(again != null && again.garageDesign().equals(mine), "the garage design is saved: " + (again == null ? null : again.garageDesign()));
+        // broken or foreign data loads as an empty console instead of failing
+        net.minecraft.nbt.CompoundTag broken = new net.minecraft.nbt.CompoundTag();
+        broken.putString("design", "not a design");
+        broken.putInt("craft", 7);
+        var fresh = (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipyardConsoleBlockEntity) level.getBlockEntity(pos);
+        fresh.loadWithComponents(broken, reg);
+        helper.assertTrue(fresh.garageDesign().parts().isEmpty(), "broken data opens an empty garage");
+        net.minecraft.nbt.CompoundTag unknown = new net.minecraft.nbt.CompoundTag();
+        net.minecraft.nbt.CompoundTag craft = new net.minecraft.nbt.CompoundTag();
+        net.minecraft.nbt.ListTag parts = new net.minecraft.nbt.ListTag();
+        for (String n : List.of("nose_fighter", "a_module_from_the_future", "engine_twin_box")) {
+            parts.add(net.minecraft.nbt.StringTag.valueOf(n));
+        }
+        craft.put("parts", parts);
+        unknown.put("craft", craft);
+        fresh.loadWithComponents(unknown, reg);
+        helper.assertTrue(fresh.garageDesign().parts().equals(List.of("nose_fighter", "engine_twin_box")),
+                "unknown modules are skipped: " + fresh.garageDesign().parts());
+        level.removeBlock(pos, false);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void olderGarageCraftsAreFilledInOnLoad(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var reg = level.registryAccess();
+        // a craft as beta.30 built it: module layout and spec, no design tag, no nozzles or seats of its own
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        var old = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        old.setLayout(design.layout());
+        old.moveTo(helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 6, 2.5)));
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        old.saveAsPassenger(saved);
+        old.discard();
+        helper.assertTrue(old.designTag().isEmpty(), "the old craft has no design tag");
+        // loaded back into the world: filled in
+        var loaded = (com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity) net.minecraft.world.entity.EntityType.loadEntityRecursive(saved, level, e -> e);
+        helper.assertTrue(loaded != null && level.addFreshEntity(loaded), "the old craft loads");
+        var tag = loaded.designTag();
+        helper.assertTrue(tag.getInt("version") == com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.VERSION
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.MILITARY_DEFAULT.equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.paint(tag)),
+                "a design tag in its line's factory paint (a military craft): " + tag);
+        helper.assertTrue(loaded.nozzles().size() == 2 && loaded.seats().size() == design.stats().seats(), "nozzles and seats: " + loaded.nozzles() + " " + loaded.seats());
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
+        helper.assertTrue(Math.abs(loaded.hullLength() - lay.length()) < 0.01, "the hull's length: " + loaded.hullLength());
+        helper.assertTrue(loaded.layout().equals(design.layout()), "the layout is kept");
+        // a second load changes nothing
+        net.minecraft.nbt.CompoundTag again = new net.minecraft.nbt.CompoundTag();
+        loaded.saveAsPassenger(again);
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(loaded), "nothing to fill in the second time");
+        var twice = (com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity) net.minecraft.world.entity.EntityType.loadEntityRecursive(again, level, e -> e);
+        helper.assertTrue(twice != null && twice.designTag().equals(tag) && twice.nozzles().equals(loaded.nozzles()) && twice.seats().equals(loaded.seats()),
+                "the same after a second load");
+        // a painted craft keeps its paint, and a craft with no module layout is left alone
+        var painted = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(painted, design.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 1, 1, 1)));
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(painted), "a tagged craft is not touched");
+        var standard = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.upgrade(standard) || !standard.designTag().isEmpty(),
+                "the standard hull is not touched");
+        loaded.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void hangingPartsFitRoundBodies(GameTestHelper helper) {
+        var M = new Object() {
+            com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.Placed of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.Layout l,
+                    com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule m) {
+                return l.parts().stream().filter(p -> p.module() == m).findFirst().orElseThrow();
+            }
+        };
+        var civil = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_CYLINDER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_SINGLE, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.RCS_QUADS, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.SENSOR_MAST,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.LEGS_HYDRAULIC, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.HARDPOINTS));
+        var legs = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.LEGS_HYDRAULIC);
+        float feet = legs.axisY() + legs.lift() - legs.module().radius() * legs.scale();
+        helper.assertTrue(feet >= 0 && feet < 0.2, "on a round tank the legs still reach the ground: feet at " + feet);
+        helper.assertTrue(legs.lift() < -1, "and they come out from under the tank: " + legs.lift());
+        var mast = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.SENSOR_MAST);
+        helper.assertTrue(mast.lift() > 1, "the mast stands on the tank's top: " + mast.lift());
+        var wings = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA);
+        var rcs = M.of(civil, com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.RCS_QUADS);
+        helper.assertTrue(wings.scale() > 1 && rcs.scale() > 1, "wings and RCS grow to clear the tank: " + wings.scale() + ", " + rcs.scale());
+        float[] size = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.size(civil);
+        helper.assertTrue(size[1] <= com.pizzaparker07.spacebreaker.content.rocketry.station.Berths.MAX_WIDTH, "still fits the berth across: " + size[1]);
+        // the military line is left exactly as drawn
+        var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER.modules());
+        for (var p : fighter.parts()) {
+            helper.assertTrue(p.lift() == 0 && p.scale() == 1, "a part on a military body is not moved: " + p);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void factoryPaintFollowsTheLineUntilChosen(GameTestHelper helper) {
+        // (a) a new design opens in its line's factory paint
+        var military = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.fresh(List.of("nose_fighter", "body_fighter", "engine_twin_box"));
+        var civil = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.fresh(List.of("nose_capsule", "tank_cylinder", "engine_single"));
+        helper.assertTrue(military.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.MILITARY_DEFAULT) && !military.paintChosen(),
+                "a military design in the military paint: " + military.paint());
+        helper.assertTrue(civil.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CIVIL_DEFAULT), "a civil design in the civil paint: " + civil.paint());
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER.paint()
+                .equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.MILITARY_DEFAULT), "the starter fighter in the military paint");
+        // with no nose the first spine module decides
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.fresh(List.of("tank_sphere", "engine_twin_box")).line()
+                == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.Line.CIVIL, "no nose: the first spine module's line");
+        // an untouched paint follows a new nose
+        var renosed = military.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.NOSE,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE));
+        helper.assertTrue(renosed.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CIVIL_DEFAULT), "a civil nose brings the civil paint: " + renosed.paint());
+        // (b) a paint the player chose stays, whatever the nose
+        var mine = new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 4, 11, 2, 1, 1);
+        var chosen = military.withPaint(mine).with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.NOSE,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_CAPSULE));
+        helper.assertTrue(chosen.paint().equals(mine) && chosen.paintChosen(), "the player's paint is kept: " + chosen.paint());
+        // the flag survives saving; a design saved before it keeps a non-factory paint as chosen
+        var nbt = net.minecraft.nbt.NbtOps.INSTANCE;
+        var back = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(nbt,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.encodeStart(nbt, chosen).getOrThrow()).getOrThrow();
+        helper.assertTrue(back.equals(chosen), "saved and loaded with its flag: " + back);
+        net.minecraft.nbt.CompoundTag older = new net.minecraft.nbt.CompoundTag();
+        net.minecraft.nbt.ListTag parts = new net.minecraft.nbt.ListTag();
+        List.of("nose_capsule", "tank_cylinder", "engine_single").forEach(n -> parts.add(net.minecraft.nbt.StringTag.valueOf(n)));
+        older.put("parts", parts);
+        older.put("paint", com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CODEC.encodeStart(nbt, mine).getOrThrow());
+        var olderMine = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(nbt, older).getOrThrow();
+        helper.assertTrue(olderMine.paintChosen() && olderMine.paint().equals(mine), "an older save's own paint counts as chosen");
+        older.put("paint", com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CODEC.encodeStart(nbt,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT).getOrThrow());
+        var olderFactory = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(nbt, older).getOrThrow();
+        helper.assertTrue(!olderFactory.paintChosen() && olderFactory.paint().equals(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.CIVIL_DEFAULT),
+                "an older save in the first factory paint takes its line's paint: " + olderFactory.paint());
+        // (c) camouflage blots grow with the craft, more slowly than it (so a long craft has more of them)
+        double small = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.camoCell(10), big = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.camoCell(28);
+        helper.assertTrue(big > small && 28 / big > 10 / small, "blots: " + small + " on a 10-block craft, " + big + " on a 28-block one");
+        // camouflage uses the hull and trim colours only, never the stripe
+        var camo = new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(5, 6, 12, 5, 0, 0);
+        for (int zone = 1; zone <= 3; zone++) {
+            for (int i = 0; i < 50; i++) {
+                helper.assertTrue(camo.colourSlot(zone, i / 50.0, (i * 7 % 50) / 50.0, 14) != 2, "no stripe colour in camouflage");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void cockpitsSeatTheCrewAndFeedTheScreens(GameTestHelper helper) {
+        // the fighter's nose has a cockpit: its seats are the nose's crew places, and its screens show fuel, flight, status
+        var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER;
+        var spec = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.of(fighter).orElse(null);
+        helper.assertTrue(spec != null, "the fighter nose has a cockpit");
+        helper.assertTrue(spec.seats().size() == com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(fighter)).seats(),
+                "one seat per crew place: " + spec.seats());
+        var shows = spec.screens().stream().map(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.Screen::show).collect(java.util.stream.Collectors.toSet());
+        helper.assertTrue(shows.equals(java.util.EnumSet.allOf(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitSpec.Show.class)),
+                "fuel, flight and status screens: " + shows);
+        // a built craft seats its crew in the cockpit: in the nose, its eyes inside the nose's length
+        var design = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        var lay = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(design.modules());
+        var nose = lay.parts().stream().filter(p -> p.module() == fighter).findFirst().orElseThrow();
+        var seats = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.seats(lay, design.stats().seats());
+        var want = new net.minecraft.world.phys.Vec3(spec.seats().get(0).x, nose.axisY() + spec.seats().get(0).y, nose.z() + spec.seats().get(0).z);
+        helper.assertTrue(seats.size() == 1 && seats.get(0).distanceTo(want) < 1e-4, "the seat is the cockpit's: " + seats + " vs " + want);
+        // a craft built before the cockpits has its seats moved in on load, once
+        var level = helper.getLevel();
+        var ship = com.pizzaparker07.spacebreaker.content.spaceflight.SpaceflightModule.SPACECRAFT.get().create(level);
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.apply(ship, design);
+        ship.setSeats(List.of(new net.minecraft.world.phys.Vec3(0, 1, 2)));
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.fitSeats(ship) && ship.seats().get(0).distanceTo(want) < 1e-4,
+                "old seats moved into the cockpit: " + ship.seats());
+        helper.assertFalse(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftSpec.fitSeats(ship), "and left alone the second time");
+        // the fuel screen: the share of the load left from Δv, against the tanks themselves
+        double dry = 7000, full = 6000, isp = 360, g0 = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.G0;
+        double dvFull = isp * g0 * Math.log((dry + full) / dry);
+        for (double left : new double[]{0, 600, 1500, 3000, 6000}) {
+            double dv = isp * g0 * Math.log((dry + left) / dry);
+            double share = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.fuelShare(dv, dvFull, isp);
+            helper.assertTrue(Math.abs(share - left / full) < 1e-6, "fuel " + left + " kg of " + full + " reads " + share);
+        }
+        helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.5) == 0
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.25) == 1
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.2) == 1
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0.1) == 2
+                && com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.warning(0) == 2, "amber at a quarter, red at a tenth");
+        // the pilot's state maps onto the screens; a passenger sees only what the craft itself shows
+        var d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(dvFull / 2, dvFull, isp, 42, 1200, 0.75, true, true, false);
+        helper.assertTrue(d.pilot() && d.speed() == 42 && d.altitude() == 1200 && d.throttle() == 0.75 && d.gearDown() && d.assist() && !d.landing()
+                && d.fuel() > 0 && d.fuel() < 1, "the pilot's figures: " + d);
+        // the fuel bar: half the load, half the bar, whether the share comes from Δv or from the craft's own count
+        double dvHalf = isp * g0 * Math.log((dry + full / 2) / dry);
+        var half = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(dvHalf, dvFull, isp, 0, 0, 0, false, false, false);
+        helper.assertTrue(Math.abs(half.barFill() - 0.5) < 1e-6, "half the fuel lights half the bar: " + half.barFill());
+        var counted = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.of(0.5, dvHalf, 0, 0, 0, false, false, false);
+        helper.assertTrue(Math.abs(counted.barFill() - 0.5) < 1e-6 && counted.warning() == 0, "and from the craft's count: " + counted.barFill());
+        var passenger = com.pizzaparker07.spacebreaker.content.rocketry.ship.CockpitData.passenger(0.4, false);
+        helper.assertTrue(!passenger.pilot() && Double.isNaN(passenger.deltaV()) && passenger.throttle() == 0.4 && passenger.warning() == 0
+                && passenger.barFill() == 0,
+                "a passenger's screens: " + passenger);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void garageDesignsKeepTheirRules(GameTestHelper helper) {
+        com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign d = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.STARTER;
+        // the starter is buildable, and its parts come back in canonical order whatever order they were given in
+        if (!d.problems().isEmpty()) {
+            helper.fail("the starter craft should be buildable: " + d.problems());
+        }
+        var shuffled = new com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign(
+                List.of("legs_hydraulic", "engine_twin_box", "rcs_quads", "nose_fighter", "unknown_module", "wings_delta", "body_fighter", "nose_capsule"),
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT);
+        if (!shuffled.parts().equals(d.parts())) {
+            helper.fail("parts should be kept nose, bodies, engine, hanging parts (one nose, unknown names dropped): " + shuffled.parts());
+        }
+        // slots: a body past the last one is added, clearing one closes the gap; a module that does not fit is refused
+        var two = d.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_2,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE));
+        if (two.get(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_2).orElse(null)
+                != com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE) {
+            helper.fail("a second body should be added: " + two.parts());
+        }
+        var one = two.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_1, java.util.Optional.empty());
+        if (one.get(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_1).orElse(null)
+                != com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE || one.get(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.BODY_2).isPresent()) {
+            helper.fail("clearing the first body should move the second up: " + one.parts());
+        }
+        if (!d.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.GarageSlot.NOSE,
+                java.util.Optional.of(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_QUAD)).equals(d)) {
+            helper.fail("an engine should not fit the nose slot");
+        }
+        // a mixed craft lays out with its collars in the layout the spacecraft carries
+        if (two.layout().stream().noneMatch(rl -> rl.getPath().startsWith("ship/adapter_"))) {
+            helper.fail("a military craft with a civil tank should carry collars in its layout: " + two.layout());
+        }
+        // what is missing is named
+        var bare = new com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign(List.of("body_cargo"), com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT);
+        for (String k : List.of("nose", "engine", "rcs_module")) {
+            if (!bare.problems().contains("ship.spacebreaker.problem." + k)) {
+                helper.fail("a lone cargo body should be missing its " + k + ": " + bare.problems());
+            }
+        }
+        var tooLong = new com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign(List.of("nose_bridge", "tank_sphere", "tank_sphere", "tank_sphere",
+                "engine_nuclear", "rcs_pods"), com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.DEFAULT);
+        if (!tooLong.problems().contains("ship.spacebreaker.problem.too_long")) {
+            helper.fail("a " + tooLong.length() + "-block craft should be too long for the berth");
+        }
+        // saved and loaded unchanged, paint included; paint out of range falls back into it
+        var painted = two.withPaint(new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(13, 3, 11, 5, 2, 2));
+        var back = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, painted).getOrThrow()).getOrThrow();
+        if (!back.equals(painted)) {
+            helper.fail("a design should load as it was saved: " + back + " vs " + painted);
+        }
+        var wild = new com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint(99, -1, 16, 40, 7, 9);
+        if (wild.primary() >= com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPaint.PALETTE.length || wild.secondary() < 0 || wild.wear() > 2) {
+            helper.fail("paint values should fall back into range: " + wild);
+        }
+        // an older section design opens converted, and the bill covers every module
+        var old = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipDesign.EMPTY.with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.COCKPIT)
+                .with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.TANK_LARGE).with(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipPart.ENGINE_NUCLEAR).withRcs(2);
+        var converted = com.pizzaparker07.spacebreaker.content.rocketry.ship.CraftDesign.from(old);
+        if (!converted.parts().equals(List.of("nose_capsule", "tank_sphere", "engine_nuclear", "rcs_pods")) || !converted.problems().isEmpty()) {
+            helper.fail("an old design should convert to a buildable module craft: " + converted.parts() + " " + converted.problems());
+        }
+        if (com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.of(d).isEmpty() || com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.kfe(two)
+                <= com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipCost.kfe(d)) {
+            helper.fail("a bigger craft should cost more to build");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void shipStatsFollowTheParts(GameTestHelper helper) {
+        for (var m : com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.all()) {
+            helper.assertTrue(com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.covers(m), m.id() + " has its figures");
+        }
+        var fighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_FIGHTER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.WINGS_DELTA));
+        var explorer = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_SENSOR,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_EXPLORER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_SINGLE_BOX));
+        var freighter = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_COMMAND,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_CARGO,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.BODY_CARGO,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_QUAD_BOX));
+        // each type is best at its job: the fighter pushes hardest, the explorer goes furthest, the freighter carries most
+        helper.assertTrue(fighter.twr() > explorer.twr() && fighter.twr() > freighter.twr(), "the fighter has the best thrust to weight");
+        helper.assertTrue(explorer.deltaV() > fighter.deltaV() && explorer.deltaV() > freighter.deltaV(), "the explorer has the most delta-v");
+        helper.assertTrue(freighter.cargo() > fighter.cargo() && freighter.cargo() > explorer.cargo(), "the freighter carries the most");
+        helper.assertTrue(fighter.twr() > 1 && freighter.twr() > 1, "they all lift off at 1 g");
+        // mixing lines adds the collars' mass
+        var mixed = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipStats.of(List.of(
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.NOSE_FIGHTER,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.TANK_SPHERE,
+                com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipModule.ENGINE_TWIN_BOX));
+        double plain = 2200 + 1100 + 1600;
+        helper.assertTrue(Math.abs(mixed.dryKg() - plain - 800) < 1e-6, "two collars of 400 kg: " + mixed.dryKg());
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void slowClimbAndEntry(GameTestHelper helper) {
+        // the climb through air is shown for over a minute, and the fall from entry to the chutes takes about half one,
+        // so the sky and the planet below change slowly both ways
+        helper.assertTrue(RocketEntity.ATMOSPHERE_ASCENT_SECONDS >= 60, "the climb to orbit through air is shown for at least a minute");
+        helper.assertTrue(RocketEntity.ASCENT_CEILING + 100 < 2047, "the climb stays well below y 2047, where packed block positions end");
+        double y = RocketEntity.entryHeight(helper.getLevel());
+        helper.assertTrue(y >= 1000 && y > helper.getLevel().getMaxBuildHeight() + 600, "capsules come in high above the world: " + y);
+        double chutes = helper.getLevel().getSeaLevel() + 140;
+        int t = 0;
+        while (y > chutes && t < 10000) {
+            t++;
+            y += RocketEntity.reentrySpeed(t);
+        }
+        helper.assertTrue(t >= 20 * 20 && t <= 45 * 20, "entry to the chutes takes 20 to 45 seconds: " + t / 20 + " s");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void redObstructionLight(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var block = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.class;
+        var LIT = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.LIT;
+        var COLOR = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.COLOR;
+        var RED = com.pizzaparker07.spacebreaker.content.rocketry.pad.WarningLightBlock.Colour.RED;
+        BlockPos light = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlock(light, RocketryModule.WARNING_LIGHT.get().defaultBlockState().setValue(COLOR, RED), 3);
+        // a rocket being fuelled next to it does not matter to an obstruction light: only the night does
+        RocketEntity rocket = RocketEntity.create(level, RocketryModule.MOON_ROCKET, helper.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 2, 4.5)), 0F);
+        level.addFreshEntity(rocket);
+        rocket.fill(com.pizzaparker07.spacebreaker.content.fluids.FluidsModule.LIQUID_OXYGEN.stack(1000), false);
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(level.getBlockState(light).getValue(LIT) == level.isNight(), "a red light is lit exactly at night");
+            // redstone still lights it, at the obstruction light's softer level
+            level.setBlock(light.east(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            helper.assertTrue(level.getBlockState(light).getValue(LIT) && level.getBlockState(light).getLightEmission() == 8, "redstone lights it, light 8");
+            helper.assertTrue(block.isInstance(level.getBlockState(light).getBlock()), "still the same block");
+            rocket.discard();
+            helper.succeed();
         });
     }
 

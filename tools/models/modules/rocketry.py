@@ -526,7 +526,19 @@ def el(fr, to, tex, faces=ALL_FACES, uv=None, rot=None, light=None, shade=True):
 
 def launch_facility():
     # pad plating and trench grate: plain cubes
-    write('blockstates/launch_pad.json', {'variants': {'': {'model': b('launch_pad')}}})
+    # concrete slabs that vary: plain (turned four ways), sooty, cracked, burnt, an anchor plate
+    pad_variants = []
+    for v, weight in ((0, 8), (1, 3), (2, 2), (3, 1), (4, 1)):
+        name = 'launch_pad' if v == 0 else f'launch_pad_{v}'
+        if v:
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
+                'top': b(f'launch_pad_top_{v}'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
+        for rot in (0, 90, 180, 270):
+            entry = {'model': b(name), 'weight': weight}
+            if rot:
+                entry['y'] = rot
+            pad_variants.append(entry)
+    write('blockstates/launch_pad.json', {'variants': {'': pad_variants}})
     write('models/block/launch_pad.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
         'top': b('launch_pad_top'), 'side': b('launch_pad_side'), 'bottom': b('launch_pad_side')}})
     write('models/item/launch_pad.json', {'parent': b('launch_pad')})
@@ -537,20 +549,26 @@ def launch_facility():
     write('models/item/flame_trench.json', {'parent': b('flame_trench')})
 
     write('blockstates/service_tower.json', {'variants': {'': {'model': b('service_tower')}}})
+    # a steel truss: corner posts, girders at the floor, X bracing on every side and an open grating floor
+    full = [0, 0, 16, 16]
+    tower = []
+    for x0, z0 in ((0, 0), (14, 0), (0, 14), (14, 14)):
+        tower.append(el([x0, 0, z0], [x0 + 2, 16, z0 + 2], 'beam'))
+    for fr, to in (([2, 0, 0], [14, 2, 2]), ([2, 0, 14], [14, 2, 16]), ([0, 0, 2], [2, 2, 14]), ([14, 0, 2], [16, 2, 14])):
+        tower.append(el(fr, to, 'beam', uv={f: [0, 7, 16, 9] for f in ('north', 'south', 'east', 'west')}))
+    for fr, to, faces in (([2, 2, 1], [14, 16, 1], ('north', 'south')), ([2, 2, 15], [14, 16, 15], ('north', 'south')),
+                          ([1, 2, 2], [1, 16, 14], ('east', 'west')), ([15, 2, 2], [15, 16, 14], ('east', 'west'))):
+        tower.append(el(fr, to, 'brace', faces=faces, uv={f: full for f in faces}))
+    tower.append(el([2, 1.5, 2], [14, 1.5, 14], 'grate', faces=('up', 'down'), uv={'up': full, 'down': full}))
     write('models/block/service_tower.json', {
-        'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
-        'textures': {'side': b('service_tower'), 'top': b('service_tower_top'), 'particle': b('service_tower')},
-        'elements': [
-            el([0, 0, 0], [16, 16, 16], {'north': 'side', 'south': 'side', 'east': 'side', 'west': 'side', 'up': 'top', 'down': 'top'}),
-            # inner faces so the lattice reads from inside the tower too
-            el([0.01, 0, 0.01], [15.99, 16, 15.99], 'side', faces=('north', 'south', 'east', 'west'),
-               uv={f: [16, 0, 0, 16] for f in ('north', 'south', 'east', 'west')}),
-        ]})
+        'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout', 'ambientocclusion': False,
+        'textures': {'beam': b('tower_beam'), 'brace': b('tower_brace'), 'grate': b('tower_grate'), 'particle': b('tower_beam')},
+        'elements': tower})
     write('models/item/service_tower.json', {'parent': b('service_tower')})
 
     # crew access arm: hinge housing (block) + walkway (drawn by the block entity renderer)
-    tex = {'steel': b('tower_steel'), 'orange': b('service_tower_top'), 'grate': b('crew_arm_walkway'),
-           'rail': b('crew_arm_rail'), 'particle': b('tower_steel')}
+    tex = {'steel': b('tower_steel'), 'orange': b('service_tower_paint'), 'grate': b('crew_arm_walkway'),
+           'rail': b('crew_arm_rail'), 'panel': b('crew_arm_panel'), 'particle': b('tower_steel')}
     housing = [
         el([2, 0, 10], [14, 2, 16], 'steel'),
         el([2, 2, 12], [6, 14, 16], 'orange'),
@@ -567,7 +585,15 @@ def launch_facility():
         el([3, 11, -12], [4, 12, 12], 'rail'), el([12, 11, -12], [13, 12, 12], 'rail'),   # hand rails
         el([3, 6, -12], [4, 7, 12], 'rail'), el([12, 6, -12], [13, 7, 12], 'rail'),
         el([4, 0, -11], [12, 1, 10], 'steel', faces=('down', 'north', 'south', 'east', 'west')),  # truss under the floor
+        # enclosed walkway: white side walls with a window band and a roof
+        el([3.5, 2, -11], [4, 11, 11], 'panel', faces=('east', 'west')), el([12, 2, -11], [12.5, 11, 11], 'panel', faces=('east', 'west')),
+        el([3, 12, -12], [13, 13, 12], 'rail'),
     ]
+    # the walkway reaches out of its block: give its long faces whole-texture UVs (automatic ones would run off the texture)
+    for e in walkway:
+        for f, face in e['faces'].items():
+            if f in ('up', 'down', 'east', 'west') and 'uv' not in face:
+                face['uv'] = [0, 0, 16, 16]
     write('models/block/crew_access_arm_walkway.json', {'parent': 'minecraft:block/block', 'textures': tex,
                                                         'ambientocclusion': False, 'elements': walkway})
     facing_states('crew_access_arm', b('crew_access_arm'), extra={'extended=true': b('crew_access_arm'), 'extended=false': b('crew_access_arm')})
@@ -577,7 +603,7 @@ def launch_facility():
 
     # fuel umbilical
     utex = {'steel': b('tower_steel'), 'front': b('fuel_umbilical_front'), 'hose': b('fuel_umbilical_hose'),
-            'orange': b('service_tower_top'), 'particle': b('tower_steel')}
+            'orange': b('service_tower_paint'), 'particle': b('tower_steel')}
     umb = [
         el([2, 1, 13], [14, 15, 16], 'orange'),                                   # mounting plate on the tower
         el([3, 3, 6], [13, 13, 13], {'north': 'front', 'south': 'steel', 'east': 'steel', 'west': 'steel', 'up': 'steel', 'down': 'steel'}),
@@ -586,7 +612,15 @@ def launch_facility():
         el([4, 5, -8], [13, 10, -6], {'north': 'front', 'south': 'steel', 'east': 'steel', 'west': 'steel', 'up': 'steel', 'down': 'steel'}),  # quick-disconnect plate
     ]
     write('models/block/fuel_umbilical.json', {'parent': 'minecraft:block/block', 'textures': utex, 'elements': umb})
-    facing_states('fuel_umbilical', b('fuel_umbilical'))
+    # let go at liftoff: the lines hang straight down from the housing, the coupling plate at their ends
+    released = umb[:2] + [
+        el([5, -9, 6], [8, 6, 9], 'hose'),
+        el([9, -9, 6], [12, 6, 9], 'hose'),
+        el([4, -11, 5], [13, -9, 10], {'north': 'front', 'south': 'steel', 'east': 'steel', 'west': 'steel', 'up': 'steel', 'down': 'front'}),
+    ]
+    write('models/block/fuel_umbilical_released.json', {'parent': 'minecraft:block/block', 'textures': utex, 'elements': released})
+    facing_states('fuel_umbilical', b('fuel_umbilical'),
+                  extra={'connected=true': b('fuel_umbilical'), 'connected=false': b('fuel_umbilical_released')})
     write('models/item/fuel_umbilical.json', {'parent': b('fuel_umbilical')})
 
     # launch control console
@@ -693,9 +727,27 @@ def _wall(name, tex):
 
 
 def station_blocks():
-    write('blockstates/station_hull.json', {'variants': {'': {'model': b('station_hull')}}})
+    # the hull breaks up into differently fitted panels: plain ones, EVA handrails, gold foil blankets, vents
+    hull_variants = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        if name != 'station_hull':
+            write(f'models/block/{name}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b(name)}})
+        hull_variants.append({'model': b(name), 'weight': weight})
+    write('blockstates/station_hull.json', {'variants': {'': hull_variants}})
     write('models/block/station_hull.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': b('station_hull')}})
     write('models/item/station_hull.json', {'parent': b('station_hull')})
+    # inside panel on the north face (the cabin side), the hull's outside variants everywhere else
+    wall_models = []
+    for name, weight in (('station_hull', 10), ('station_hull_rail', 3), ('station_hull_foil', 3), ('station_hull_vent', 2)):
+        model = 'station_wall' if name == 'station_hull' else 'station_wall_' + name.split('_')[-1]
+        write(f'models/block/{model}.json', {'parent': 'minecraft:block/cube', 'textures': {
+            'north': b('station_wall'), 'south': b(name), 'east': b(name), 'west': b(name), 'up': b(name), 'down': b(name),
+            'particle': b('station_wall')}})
+        wall_models.append((model, weight))
+    rots = {'north': {}, 'east': {'y': 90}, 'south': {'y': 180}, 'west': {'y': 270}, 'up': {'x': 270}, 'down': {'x': 90}}
+    write('blockstates/station_wall.json', {'variants': {f'facing={f}': [dict({'model': b(m), 'weight': w}, **r) for m, w in wall_models]
+                                                         for f, r in rots.items()}})
+    write('models/item/station_wall.json', {'parent': b('station_wall')})
     write('blockstates/station_window.json', {'variants': {'': {'model': b('station_window')}}})
     # frame on the cutout layer, tinted glass on the translucent layer: shaders darken only the glass
     write('models/block/station_window.json', {
@@ -833,12 +885,18 @@ def station_blocks():
                     {'from': [5, 9, 5], 'to': [11, 10, 11], 'faces': faces('#base')}]}
     write('models/block/warning_light.json', light_model('warning_light_lens', False))
     write('models/block/warning_light_on.json', light_model('warning_light_lens_on', True))
+    write('models/block/warning_light_red.json', light_model('warning_light_lens_red', False))
+    write('models/block/warning_light_red_on.json', light_model('warning_light_lens_red_on', True))
+    write('models/block/warning_light_green.json', light_model('warning_light_lens_green', False))
+    write('models/block/warning_light_green_on.json', light_model('warning_light_lens_green_on', True))
     frot = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'south': {'x': 90, 'y': 180}, 'west': {'x': 90, 'y': 270}, 'east': {'x': 90, 'y': 90}}
     variants = {}
     for f, r in frot.items():
         for lit in ('false', 'true'):
             for powered in ('false', 'true'):
-                variants[f'facing={f},lit={lit},powered={powered}'] = dict({'model': b('warning_light_on' if lit == 'true' else 'warning_light')}, **r)
+                for colour, suffix in (('amber', ''), ('red', '_red'), ('green', '_green')):
+                    model = b('warning_light' + suffix + ('_on' if lit == 'true' else ''))
+                    variants[f'color={colour},facing={f},lit={lit},powered={powered}'] = dict({'model': model}, **r)
     write('blockstates/warning_light.json', {'variants': variants})
     write('models/item/warning_light.json', {'parent': b('warning_light_on')})
     write('models/block/landing_beacon.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {

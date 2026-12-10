@@ -136,14 +136,28 @@ public final class Berths extends SavedData {
     }
 
     /**
-     * Docks a craft: server side, its nose is placed one block out from the berth's port, the craft turned to face the
-     * port (back along {@code portFacing}), and it stops moving. It counts as docked until {@link #undock}.
+     * Docks a craft: server side, its nose is placed one block out from the berth's port (for a craft of shipyard
+     * modules, its nose ring there and its long axis level with the port), the craft turned to face the port (back
+     * along {@code portFacing}), and it stops moving. It counts as docked until {@link #undock}.
      */
+    // Where a craft sits in its berth (decided December 2026): nose to the port, long axis level with it, floating
+    // above the cradle's floor rather than standing on it. In orbit the craft docks the way it boards, through the nose
+    // port, so the crew walks straight from the station into the cockpit; its landing gear is folded, as in flight.
+    // Standing it on the floor would put the nose port out of line with the station's port.
     public static void dock(Entity ship, Berth berth) {
         if (!(ship.level() instanceof ServerLevel server)) {
             return;
         }
         Vec3 front = Vec3.atCenterOf(berth.portPos()).add(Vec3.atLowerCornerOf(berth.portFacing().getNormal()));
+        // a craft of shipyard modules stands on its own middle with its feet at the origin: move it back half its
+        // length so its nose (not its middle) meets the port, and down so its long axis is level with the port
+        if (ship instanceof com.pizzaparker07.spacebreaker.content.spaceflight.ShipEntity craft) {
+            var modules = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.modules(craft.layout());
+            if (!modules.isEmpty()) {
+                var layout = com.pizzaparker07.spacebreaker.content.rocketry.ship.ShipAssembler.layout(modules);
+                front = front.add(Vec3.atLowerCornerOf(berth.portFacing().getNormal()).scale(layout.length() / 2.0)).add(0, -layout.axisY(), 0);
+            }
+        }
         ship.setYRot(berth.portFacing().getOpposite().toYRot());
         ship.setDeltaMovement(Vec3.ZERO);
         ship.moveTo(front.x, front.y, front.z, ship.getYRot(), ship.getXRot());
@@ -160,6 +174,11 @@ public final class Berths extends SavedData {
                 b.setDirty();
             }
         }
+    }
+
+    /** The port a craft is docked at, if it is. */
+    public static Optional<BlockPos> dockedPort(Entity ship) {
+        return ship.level() instanceof ServerLevel server ? Optional.ofNullable(get(server).docked.get(ship.getUUID())) : Optional.empty();
     }
 
     /** Whether a craft is docked at a berth. */

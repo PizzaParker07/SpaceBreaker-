@@ -83,6 +83,12 @@ public final class RocketStackRenderer {
     /** Exhaust plume under every engine of the lowest stage (vacuum plumes are wider and paler). */
     public static void renderPlume(RocketLayout layout, RocketGeometry geometry, int activeStage, PoseStack pose,
                                    MultiBufferSource buffers, float time, float strength, boolean vacuum) {
+        renderPlume(layout, geometry, activeStage, pose, buffers, time, strength, vacuum, Float.MAX_VALUE);
+    }
+
+    /** As above, the flame stopping a block into the ground {@code ground} blocks below the rocket's base (the trench). */
+    public static void renderPlume(RocketLayout layout, RocketGeometry geometry, int activeStage, PoseStack pose,
+                                   MultiBufferSource buffers, float time, float strength, boolean vacuum, float ground) {
         if (activeStage >= layout.stages().size() || strength <= 0) {
             return;
         }
@@ -98,8 +104,9 @@ public final class RocketStackRenderer {
             float r = part.nozzle() / 16F;
             float flicker = 0.9F + 0.1F * Mth.sin(time * 2.3F) + 0.05F * Mth.sin(time * 7.1F);
             boolean nuclear = part.propellant() == com.pizzaparker07.spacebreaker.content.rocketry.part.Propellant.NUCLEAR;
-            float length = (vacuum ? 3.2F : 4.5F) * strength * flicker;
-            float width = r * (vacuum ? 2.2F : 1.05F);
+            float length = (vacuum ? 3.2F : 8.5F) * strength * flicker;
+            float width = r * (vacuum ? 2.2F : 1.45F);
+            length = Math.max(0.5F, Math.min(length, ground + (float) p.y() / 16F + 1F));
             pose.pushPose();
             pose.translate(0, p.y() / 16.0, 0);
             if (nuclear) {
@@ -122,6 +129,15 @@ public final class RocketStackRenderer {
                 pose.popPose();
                 continue;
             }
+            if (vacuum) {
+                // in vacuum the same plume as the spacecraft's: glowing cones that spread wide and fade, no texture
+                // (in air the textured flame stays: an added glow would vanish against a bright day sky)
+                com.pizzaparker07.spacebreaker.client.spaceflight.PlumeRenderer.render(pose, buffers, net.minecraft.world.phys.Vec3.ZERO,
+                        new net.minecraft.world.phys.Vec3(0, -1, 0), r / com.pizzaparker07.spacebreaker.client.spaceflight.PlumeRenderer.RADIUS,
+                        strength, true, time);
+                pose.popPose();
+                continue;
+            }
             VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(PLUME));
             for (int k = 0; k < 4; k++) {
                 pose.pushPose();
@@ -130,12 +146,21 @@ public final class RocketStackRenderer {
                 pose.popPose();
             }
             if (!vacuum) {
-                // the white-hot core of a sea-level flame: short, narrow and added on top, so it glows even at night
+                // the glowing envelope of a sea-level flame: long, wide and added on top, a bright exhaust column
+                // (blended, not added: an added glow vanishes against a bright day sky)
+                VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(PLUME));
+                for (int k = 0; k < 4; k++) {
+                    pose.pushPose();
+                    pose.mulPose(Axis.YP.rotationDegrees(k * 45F + 22.5F - time * 2F));
+                    plane(glow, pose.last().pose(), pose.last(), r * 1.1F, r * 2.3F, length * 1.35F, 0.6F * strength, 255, 150, 60);
+                    pose.popPose();
+                }
+                // the white-hot core: short, narrow and added on top, so it glows even at night
                 VertexConsumer core = buffers.getBuffer(RenderType.eyes(PLUME));
                 for (int k = 0; k < 3; k++) {
                     pose.pushPose();
                     pose.mulPose(Axis.YP.rotationDegrees(k * 60F + time * 5F));
-                    plane(core, pose.last().pose(), pose.last(), r * 0.8F, r * 0.45F, length * 0.55F, strength, 255, 235, 200);
+                    plane(core, pose.last().pose(), pose.last(), r * 0.8F, r * 0.45F, length * 0.75F, strength, 255, 235, 200);
                     pose.popPose();
                 }
             }

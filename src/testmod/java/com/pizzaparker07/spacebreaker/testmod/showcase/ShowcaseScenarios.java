@@ -35,6 +35,7 @@ public final class ShowcaseScenarios {
         ALL.put("amphibious_titan", new AmphibiousScenario(com.pizzaparker07.spacebreaker.content.saturn.SaturnModule.TITAN, true));
         ALL.put("solar_dust", new SolarDustScenario());
         ALL.put("machine_lineup", new MachineLineupScenario());
+        ALL.put("flagship", new FlagshipScenario());
         ALL.put("inner_creatures", new InnerCreatureLineupScenario());
         ALL.put("item_duct", new ItemDuctScenario());
         ALL.put("moon", new MoonScenario());
@@ -62,6 +63,10 @@ public final class ShowcaseScenarios {
         ALL.put("lod", new LodScenario());
         ALL.put("blocky_lod", new BlockyLodScenario());
         ALL.put("space_scene", new SpaceSceneScenario());
+        ALL.put("spaceflight", new SpaceflightScenario());
+        ALL.put("journey", new JourneyScenario());
+        ALL.put("spacecraft_model", new SpacecraftModelScenario());
+        ALL.put("ship_garage", new ShipGarageScenario());
         ALL.put("jei", new JeiScenario(true));
         ALL.put("emi", new JeiScenario(false));
         ALL.put("info", new InfoOverlayScenario());
@@ -112,6 +117,7 @@ public final class ShowcaseScenarios {
         ALL.put("qa_low_gravity", new QaLowGravityScenario());
         ALL.put("qa_crew_hidden", new QaCrewHiddenScenario());
         ALL.put("qa_seamless", new QaSeamlessScenario(new RocketryScenario()));
+        ALL.put("qa_seamless_dh", new QaSeamlessDhScenario(new QaSeamlessScenario(new RocketryScenario())));
         ALL.put("qa_station_play", new QaStationPlayScenario());
     }
 

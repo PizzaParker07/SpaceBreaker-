@@ -77,8 +77,42 @@ public final class ShipCost {
 
     /** The whole bill of a design, items merged, in first-seen order. */
     public static List<Line> of(ShipDesign d) {
+        return merged(parts(d));
+    }
+
+    /** Rough energy behind a design's materials, thousands of FE. */
+    public static int kfe(ShipDesign d) {
+        return parts(d).stream().mapToInt(ShipCost::kfe).sum();
+    }
+
+    /**
+     * The section bill a garage module is charged as, until modules get bills of their own: noses as the cockpit,
+     * bodies as tanks (long ones as the large tank), cargo bodies as the cargo bay, engines by kind, wings as solar
+     * wings, and the small fittings (RCS, sensors, legs, hardpoints, collars) as an RCS cluster.
+     */
+    public static ShipPart billOf(ShipModule m) {
+        return switch (m.slot()) {
+            case NOSE -> ShipPart.COCKPIT;
+            case HAB -> ShipPart.CABIN;
+            case CARGO -> ShipPart.CARGO_BAY;
+            case TANK -> m.length() >= 5 ? ShipPart.TANK_LARGE : ShipPart.TANK_SMALL;
+            case ENGINE -> m == ShipModule.ENGINE_NUCLEAR ? ShipPart.ENGINE_NUCLEAR : ShipPart.ENGINE_CHEMICAL;
+            case WINGS -> ShipPart.SOLAR_WINGS;
+            default -> ShipPart.RCS;
+        };
+    }
+
+    private static List<ShipPart> parts(CraftDesign d) {
+        List<ShipModule> mods = d.modules();
+        List<ShipPart> out = new ArrayList<>();
+        ShipAssembler.spineOf(mods).forEach(m -> out.add(billOf(m)));
+        mods.stream().filter(m -> !m.slot().spine).forEach(m -> out.add(billOf(m)));
+        return out;
+    }
+
+    private static List<Line> merged(List<ShipPart> parts) {
         Map<ResourceLocation, Integer> sum = new LinkedHashMap<>();
-        for (ShipPart p : parts(d)) {
+        for (ShipPart p : parts) {
             for (Line l : of(p)) {
                 sum.merge(l.item(), l.count(), Integer::sum);
             }
@@ -88,8 +122,13 @@ public final class ShipCost {
         return out;
     }
 
-    /** Rough energy behind a design's materials, thousands of FE. */
-    public static int kfe(ShipDesign d) {
+    /** The whole bill of a garage design (collars included), items merged, in first-seen order. */
+    public static List<Line> of(CraftDesign d) {
+        return merged(parts(d));
+    }
+
+    /** Rough energy behind a garage design's materials, thousands of FE. */
+    public static int kfe(CraftDesign d) {
         return parts(d).stream().mapToInt(ShipCost::kfe).sum();
     }
 }

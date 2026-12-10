@@ -116,9 +116,6 @@ def generate():
     for x, z in ((1, 1), (13, 1), (1, 13), (13, 13)):
         els.append(box([x, 5, z], [x + 2, 13, z + 2], 'steel'))
     machine('press', t, els)
-    write('models/block/press_ram.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
-                                          'textures': {'steel': b('press_steel'), 'particle': b('press_steel')},
-                                          'elements': [box([4, 9, 4], [12, 13, 12], 'steel'), box([6, 8, 6], [10, 9, 10], 'steel')]})
 
     # fabricator: cabinet, work table and a small gantry with a tool head
     t = casing_tex('fabricator_front', top='fabricator_top')
@@ -372,7 +369,9 @@ def refinery():
 def parts():
     shapes = {'pumpjack_well': 'pumpjack_well', 'pumpjack_rear': 'pumpjack_rear', 'pumpjack_post': 'pumpjack_post',
               'pumpjack_beam': 'empty_part', 'pumpjack_head': 'empty_part',
-              'refinery_column': 'refinery_column', 'refinery_top': 'refinery_top'}
+              'refinery_column': 'refinery_column', 'refinery_top': 'refinery_top',
+              # the electrolysis plant draws itself (GeckoLib, from its controller); its parts only collide
+              'plant_lower': 'empty_part', 'plant_upper': 'empty_part'}
     variants = {}
     for shape, model in shapes.items():
         for facing, y in ROT.items():

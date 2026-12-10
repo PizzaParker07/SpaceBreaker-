@@ -24,7 +24,21 @@ import java.util.List;
 /** One screen for every machine, drawn from its {@link MachineLayout} with the shared vanilla-style widget sheet. */
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     private static final ResourceLocation TEX = Spacebreaker.id("textures/gui/machine.png");
-    private static final NumberFormat NUM = NumberFormat.getIntegerInstance();
+    private static String numLanguage;
+    private static NumberFormat numFormat = NumberFormat.getIntegerInstance(java.util.Locale.ROOT);
+
+    /**
+     * An integer with the selected game language's digit grouping ("16,000" in English, "16.000" in Turkish), not
+     * the computer's default locale.
+     */
+    static String num(long value) {
+        String lang = Minecraft.getInstance().getLanguageManager().getSelected();
+        if (!lang.equals(numLanguage)) {
+            numLanguage = lang;
+            numFormat = NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag(lang.replace('_', '-')));
+        }
+        return numFormat.format(value);
+    }
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -76,8 +90,18 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         }
     }
 
+    /** Machines drawn in the flagship style (dark glass, schematic): those with a flagship model. */
+    private boolean flagship() {
+        return menu.machine instanceof com.pizzaparker07.spacebreaker.content.machines.base.ProcessingMachineBlockEntity p && p.flagship();
+    }
+
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+        if (flagship()) {
+            FlagshipScreenStyle.background(g, font, leftPos, topPos, imageWidth, imageHeight, layout(), menu,
+                    Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() + partialTick : 0F);
+            return;
+        }
         int x0 = leftPos, y0 = topPos;
         g.blit(TEX, x0, y0, 0, 0, imageWidth, imageHeight);
         MachineLayout l = layout();
@@ -154,7 +178,12 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         String name = shownTitle();
-        g.drawString(font, name, titleLabelX, titleLabelY, 0x404040, false);
+        if (flagship()) {
+            g.drawString(font, name, titleLabelX, titleLabelY, 0xFFD6EEF5, false);
+            g.drawString(font, FlagshipCanvas.code(((com.pizzaparker07.spacebreaker.content.machines.base.ProcessingMachineBlockEntity) menu.machine).modelName()), titleLabelX + font.width(name) + 5, titleLabelY, 0xFF4E8A9C, false);
+        } else {
+            g.drawString(font, name, titleLabelX, titleLabelY, 0x404040, false);
+        }
         if (statusLine() != null) {
             int x = imageWidth - 33, y = 4;
             g.fill(x + 3, y, x + 6, y + 6, 0xFFB02E26);
@@ -209,7 +238,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         ContainerData d = menu.data;
         if (l.hasEnergy() && mx >= l.energyX && mx < l.energyX + 14 && my >= l.energyY && my < l.energyY + 54) {
             g.renderTooltip(font, Component.translatable("gui.spacebreaker.energy",
-                    NUM.format(MachineBlockEntity.combine(d, 2)), NUM.format(MachineBlockEntity.combine(d, 4))), mouseX, mouseY);
+                    num(MachineBlockEntity.combine(d, 2)), num(MachineBlockEntity.combine(d, 4))), mouseX, mouseY);
         }
         for (int t = 0; t < l.tanks.size(); t++) {
             MachineLayout.TankPos p = l.tanks.get(t);
@@ -217,8 +246,8 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
                 FluidStack f = MachineBlockEntity.fluid(d, t);
                 int cap = menu.machine.tank(t).getCapacity();
                 Component line = f.isEmpty()
-                        ? Component.translatable("gui.spacebreaker.tank_empty", NUM.format(cap))
-                        : Component.translatable("gui.spacebreaker.tank", f.getHoverName(), NUM.format(f.getAmount()), NUM.format(cap));
+                        ? Component.translatable("gui.spacebreaker.tank_empty", num(cap))
+                        : Component.translatable("gui.spacebreaker.tank", f.getHoverName(), num(f.getAmount()), num(cap));
                 g.renderComponentTooltip(font, List.of(line.copy().withStyle(ChatFormatting.WHITE)), mouseX, mouseY);
             }
         }

@@ -1564,8 +1564,9 @@ SHEETS = {
 
 def export(save):
     metal = lambda c: None
+    from modules import rocketry_hero
     for name, fn in SHEETS.items():
-        save(fn(), 'block/rocket', name, (110, 30, 0, None), wrap=False)
+        save(rocketry_hero.enhance(name, fn()), 'block/rocket', name, (110, 30, 0, rocketry_hero.spec_rule), wrap=False)
     for name, cv in icons().items():
         save(cv, 'item', name)
 
@@ -1574,6 +1575,10 @@ def export(save):
 
 CONCRETE = ramp('#5a5853', '#6b6963', '#7b7972', '#8a8881', '#99978f', '#a8a69e')
 ORANGE = ramp('#4f1c0c', '#7a2c12', '#a03d18', '#c0521f', '#d7692a', '#e8873e')
+ARM_WHITE = ramp('#7b8088', '#a9aeb5', '#cfd3d8', '#e9ebee', '#f7f8f9')
+AMBER_LAMP = (255, 176, 46)
+TOWER = ramp('#2a2d31', '#3d4146', '#53585e', '#6c7178', '#878c93', '#a5aab0')
+HEAT = ramp('#3b2419', '#5a3622', '#7d5134')
 SCORCH = ramp('#1c1b1a', '#2a2826', '#3a3734')
 SCREEN = ramp('#06140a', '#0b2412', '#12381b', '#1e5a2b', '#3a8f48', '#7ce07a')
 BLUEPRINT = ramp('#0f2445', '#16335e', '#1f4479', '#2d5a94', '#7fa6d6', '#cfe0f4')
@@ -1590,24 +1595,40 @@ def block_noise(seed, r, lo, hi, passes=2, grain=0.25):
     return cv
 
 
-def launch_pad_top():
-    """Heat-resistant concrete slab with an embedded steel plate cross and bolt heads."""
-    cv = block_noise(201, CONCRETE, 1, 4)
+def launch_pad_top(variant=0):
+    """Heat-resistant concrete slab: a sawn joint along two edges only (so the joints run in long lines, not a tile
+    grid), a few aggregate specks; variants add soot, a hairline crack, a burnt patch or a bolted anchor plate."""
+    seed = 201 + variant * 17
+    cv = block_noise(seed, CONCRETE, 2, 4, passes=2, grain=0.2)
+    rng = random.Random(seed + 1)
     for i in range(16):
-        cv[i, 0] = CONCRETE[5]
-        cv[0, i] = CONCRETE[5]
-        cv[i, 15] = CONCRETE[0]
-        cv[15, i] = CONCRETE[0]
-    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
-        cv[x, y] = STEEL[6]
-        cv[x + 1, y + 1] = STEEL[2]
-        cv[x + 1, y] = STEEL[4]
-        cv[x, y + 1] = STEEL[4]
-    # faint soot
-    rng = random.Random(202)
-    for _ in range(10):
-        x, y = rng.randrange(1, 15), rng.randrange(1, 15)
-        cv[x, y] = CONCRETE[0]
+        cv[i, 0] = CONCRETE[1]                     # joint
+        cv[i, 1] = CONCRETE[4] if i % 5 else CONCRETE[3]   # its chamfer catching the light
+        cv[0, i] = CONCRETE[1]
+    for _ in range(5):
+        cv[rng.randrange(2, 15), rng.randrange(2, 15)] = CONCRETE[5]
+    if variant == 1:                               # soot from the last launch
+        for _ in range(22):
+            x, y = rng.randrange(1, 16), rng.randrange(2, 16)
+            cv[x, y] = SCORCH[1] if rng.random() < 0.4 else CONCRETE[1]
+    elif variant == 2:                             # a hairline crack wandering across
+        x = rng.randrange(4, 12)
+        for y in range(2, 16):
+            cv[x, y] = CONCRETE[0]
+            x = max(1, min(15, x + rng.choice((-1, 0, 0, 1))))
+    elif variant == 3:                             # a burnt, glassy patch
+        cx, cy = rng.uniform(5, 11), rng.uniform(5, 11)
+        for y in range(2, 16):
+            for x in range(1, 16):
+                d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+                if d < 3.2 + rng.uniform(-0.6, 0.6):
+                    cv[x, y] = SCORCH[2] if d < 1.8 else CONCRETE[1]
+    elif variant == 4:                             # an anchor plate with four bolts
+        for y in range(5, 11):
+            for x in range(5, 11):
+                cv[x, y] = STEEL[3] if 5 < x < 10 and 5 < y < 10 else STEEL[5]
+        for x, y in ((6, 6), (9, 6), (6, 9), (9, 9)):
+            cv[x, y] = STEEL[1]
     return cv
 
 
@@ -1623,20 +1644,25 @@ def launch_pad_side():
 
 
 def flame_trench_top():
-    """Steel grate over the trench: dark slots with the deflector glimpsed below."""
+    """Heavy steel grating over the trench: bars across, and between them the flame deflector below, a ridge down
+    the middle with its scorched, heat-browned flanks falling away into the dark channel."""
     cv = Canvas()
     for y in range(16):
         for x in range(16):
-            bar = (x % 4 == 0) or (y in (0, 15))
-            if bar:
-                cv[x, y] = STEEL[5] if x % 4 == 0 and y % 5 else STEEL[4]
+            if y % 4 == 0:
+                cv[x, y] = STEEL[5] if x % 5 else STEEL[6]          # cross bar, bolted every 5 px
+            elif y % 4 == 3:
+                cv[x, y] = STEEL[2]                                # the bar's shadow on the deflector
             else:
-                cv[x, y] = SCORCH[0] if (x + y) % 5 else SCORCH[1]
-    for x in range(0, 16, 4):
-        for y in (5, 10):
-            cv[x, y] = STEEL[7]
-    for y in range(16):
-        cv[15, y] = STEEL[2]
+                d = abs(x - 7.5)
+                if d < 1:
+                    cv[x, y] = HEAT[2]                             # deflector ridge catching the light
+                elif d < 3.5:
+                    cv[x, y] = HEAT[1]
+                elif d < 6:
+                    cv[x, y] = HEAT[0]
+                else:
+                    cv[x, y] = SCORCH[0]                           # the channel floor, in shadow
     return cv
 
 
@@ -1652,33 +1678,80 @@ def flame_trench_side():
 
 
 def service_tower():
-    """Painted steel lattice: frame, X bracing and open bays (cut out)."""
+    """Grey steel lattice panel for the item icon and particles: frame and X bracing, open bays cut out."""
     cv = Canvas()
-    O = ORANGE
+    T = TOWER
     for y in range(16):
         for x in range(16):
             frame = x in (0, 1, 14, 15) or y in (0, 1, 14, 15)
             diag = abs(x - y) <= 0 or abs((15 - x) - y) <= 0
             if frame:
-                cv[x, y] = O[4] if (x in (0, 1) or y in (0, 1)) else O[2]
+                cv[x, y] = T[4] if (x in (0, 1) or y in (0, 1)) else T[2]
                 if x in (0, 15) or y in (0, 15):
-                    cv[x, y] = O[3] if (x == 0 or y == 0) else O[1]
+                    cv[x, y] = T[3] if (x == 0 or y == 0) else T[1]
             elif diag:
-                cv[x, y] = O[3] if x < 8 else O[2]
+                cv[x, y] = T[3] if x < 8 else T[2]
             else:
                 cv[x, y] = TRANSPARENT
     for x, y in ((1, 1), (14, 1), (1, 14), (14, 14), (7, 7), (8, 8), (7, 8), (8, 7)):
-        cv[x, y] = STEEL[6]
+        cv[x, y] = T[5]
     return cv
 
 
-def service_tower_top():
-    cv = block_noise(207, ORANGE, 2, 4, grain=0.15)
+def service_tower_paint():
+    """Painted steel plate (mounting plates of the arm and umbilical)."""
+    cv = block_noise(207, TOWER, 2, 4, grain=0.15)
     for i in range(16):
-        cv[i, 0] = ORANGE[5]
-        cv[0, i] = ORANGE[5]
-        cv[i, 15] = ORANGE[1]
-        cv[15, i] = ORANGE[1]
+        cv[i, 0] = TOWER[5]
+        cv[0, i] = TOWER[5]
+        cv[i, 15] = TOWER[1]
+        cv[15, i] = TOWER[1]
+    return cv
+
+
+def tower_beam():
+    """Rolled steel I-beam seen from any side: a lit flange edge, the web in shade, bolt plates."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            v = (4, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1)[x]
+            cv[x, y] = TOWER[v]
+    for y in (0, 8):
+        for x in range(1, 15):
+            cv[x, y] = TOWER[5]
+        cv[4, y + 2] = TOWER[5]
+        cv[11, y + 2] = TOWER[5]
+        cv[4, y + 3] = TOWER[0]
+        cv[11, y + 3] = TOWER[0]
+    return cv
+
+
+def tower_brace():
+    """Diagonal bracing between the posts: two flat bars crossing, everything else open."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            a, b = abs(x - y), abs((15 - x) - y)
+            if a <= 0 or b <= 0:
+                cv[x, y] = TOWER[3] if x < 8 else TOWER[2]
+            elif a == 1 or b == 1:
+                cv[x, y] = TOWER[1]
+            else:
+                cv[x, y] = TRANSPARENT
+    for x, y in ((7, 7), (8, 8), (7, 8), (8, 7)):
+        cv[x, y] = TOWER[5]
+    return cv
+
+
+def tower_grate():
+    """Open bar grating of a tower floor: steel bars every other pixel, seen through."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            if x % 2 == 0 or y % 5 == 0:
+                cv[x, y] = TOWER[3] if y % 5 else TOWER[4]
+            else:
+                cv[x, y] = TRANSPARENT
     return cv
 
 
@@ -1687,19 +1760,43 @@ def tower_steel():
 
 
 def crew_arm_walkway():
+    """Floor of the access arm: light steel grating."""
     cv = Canvas()
     for y in range(16):
         for x in range(16):
             grid = x % 3 == 0 or y % 3 == 0
-            cv[x, y] = STEEL[5] if grid else STEEL[1]
+            cv[x, y] = TOWER[5] if grid else TOWER[2]
     return cv
 
 
 def crew_arm_rail():
+    """White painted frame of the access arm (posts and hand rails)."""
     cv = Canvas()
+    W = ARM_WHITE
     for y in range(16):
         for x in range(16):
-            cv[x, y] = HAZARD[3] if (x + y) % 8 < 4 else CARBON[2]
+            cv[x, y] = W[3] if x < 5 else (W[2] if x < 12 else W[1])
+    for x in range(16):
+        cv[x, 0] = W[4]
+    return cv
+
+
+def crew_arm_panel():
+    """Side wall of the enclosed access arm: white panels, a window band and an amber marker light."""
+    cv = Canvas()
+    W = ARM_WHITE
+    for y in range(16):
+        for x in range(16):
+            cv[x, y] = W[3] if y < 8 else W[2]
+            if x in (0, 8):
+                cv[x, y] = W[1]
+    for y in range(3, 7):
+        for x in range(1, 16):
+            if x != 8:
+                cv[x, y] = GLASS[2] if y > 3 else GLASS[4]
+    for y in (11, 12):
+        cv[13, y] = AMBER_LAMP
+        cv[14, y] = AMBER_LAMP
     return cv
 
 
@@ -2134,24 +2231,93 @@ def rocket_plume_nuclear():
     return cv
 
 
-def rocket_steam(i):
-    """A billow of launch steam (16x16, tinted in game): a dense white-grey core with lumpy, soft translucent edges;
-    three variants so neighbouring puffs never repeat."""
-    rng = random.Random(7101 + i)
-    cv = Canvas(16, 16)
-    lumps = [(rng.uniform(4.5, 11.5), rng.uniform(4.5, 11.5), rng.uniform(3.0, 4.6)) for _ in range(5)]
+def pad_scorch():
+    """The heat stain round a launch mount (seen from above, 32x32): soot darkest near the trench, fading out in
+    ragged tongues along the four directions the flame is thrown, translucent at the edge."""
+    rng = random.Random(611)
+    n = clustered(32, 32, 612, passes=2)
+    cv = Canvas(32, 32)
+    for y in range(32):
+        for x in range(32):
+            dx, dy = (x + 0.5 - 16) / 16, (y + 0.5 - 16) / 16
+            d = (dx * dx + dy * dy) ** 0.5
+            # reaches further along the axes, where the trench throws the flame
+            reach = 0.62 + 0.3 * max(abs(dx), abs(dy)) / max(1e-3, d) ** 0 * (1 - min(abs(dx), abs(dy)) / max(1e-3, max(abs(dx), abs(dy))))
+            t = d / reach + (n[y][x] - 0.5) * 0.35
+            if t >= 1:
+                continue
+            a = int(200 * (1 - t) ** 1.4)
+            c = SCORCH[0] if t < 0.45 else (SCORCH[1] if t < 0.75 else SCORCH[2])
+            cv[x, y] = (c[0], c[1], c[2], a)
+    return cv
+
+
+def docking_flange():
+    """Machined aluminium of a docking collar: brushed, a lit edge and a shaded one, a fine groove."""
+    cv = Canvas()
     for y in range(16):
         for x in range(16):
-            d = min(((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2) ** 0.5 / r for cx, cy, r in lumps)
-            d += rng.uniform(-0.08, 0.08)
-            if d < 0.55:
-                cv[x, y] = (246, 246, 244, 235)
-            elif d < 0.8:
-                cv[x, y] = (226, 226, 224, 180)
-            elif d < 1.0:
-                cv[x, y] = (206, 206, 204, 110)
-            elif d < 1.2:
-                cv[x, y] = (190, 190, 188, 45)
+            v = 4 if y < 2 else (1 if y > 13 else (3 if (x + y * 3) % 7 else 2))
+            cv[x, y] = ALPANEL[v]
+    for x in range(16):
+        cv[x, 8] = ALPANEL[1]
+    return cv
+
+
+def pad_mount():
+    """Painted steel of the launch mount: light grey with a lit edge, a shaded edge and a weld line."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            v = 4 if y < 2 or x < 2 else (1 if y > 13 or x > 13 else 3)
+            cv[x, y] = TOWER[v]
+    for x in range(2, 14):
+        cv[x, 8] = TOWER[2]
+    return cv
+
+
+def pad_marking():
+    """Pad paint, as horizontal strips: rows 0-7 hazard stripes (yellow and black), rows 8-9 a plain yellow line."""
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            if y < 8:
+                cv[x, y] = HAZARD[3] if ((x + y) // 4) % 2 == 0 else CARBON[1]
+            elif y < 10:
+                cv[x, y] = HAZARD[3] if y == 8 else HAZARD[2]
+            else:
+                cv[x, y] = HAZARD[2]
+    return cv
+
+
+def rocket_steam(i):
+    """A billow of launch steam (32x32, tinted in game): a cauliflower of round lumps, each lit from the top-left
+    (bright sunlit crowns, soft grey undersides), with feathered translucent edges; three variants."""
+    rng = random.Random(7101 + i)
+    cv = Canvas(32, 32)
+    lumps = [(rng.uniform(10, 22), rng.uniform(11, 22), rng.uniform(6.0, 9.0)) for _ in range(6)]
+    lumps += [(rng.uniform(6, 26), rng.uniform(8, 26), rng.uniform(3.5, 5.5)) for _ in range(5)]
+    lx, ly, lz = -0.55, -0.65, 0.52
+    for y in range(32):
+        for x in range(32):
+            best, shade = 9.0, 0.0
+            for cx, cy, r in lumps:
+                dx, dy = (x + 0.5 - cx) / r, (y + 0.5 - cy) / r
+                d = (dx * dx + dy * dy) ** 0.5
+                if d < 1.0:
+                    nz = (1 - d * d) ** 0.5
+                    lit = max(0.0, dx * lx + dy * ly + nz * lz)
+                    # the lump in front (drawn last) wins where it overlaps: lower lumps sit in front
+                    if d < best or cy > 16:
+                        best, shade = min(best, d), lit
+                else:
+                    best = min(best, d)
+            if best >= 1.15:
+                continue
+            edge = 1.0 if best < 0.8 else max(0.0, 1 - (best - 0.8) / 0.35)
+            v = 0.62 + 0.38 * shade + rng.uniform(-0.03, 0.03)
+            c = int(150 + 105 * max(0.0, min(1.0, v)))
+            cv[x, y] = (c, c, c - 2, int(235 * edge))
     return cv
 
 
@@ -2386,18 +2552,88 @@ def limit_colours(cv, n=6):
 HULL = ramp('#8c9096', '#b4b8bd', '#cfd2d6', '#e1e3e6', '#eef0f2', '#f8f9fa')
 
 
-def station_hull():
-    """White insulated hull panel with a seam frame and four rivets."""
-    cv = block_noise(301, HULL, 3, 5, passes=1, grain=0.2)
+def station_hull(seed=301):
+    """White insulated hull: four sub-panels with hairline seams (a dark line, a lit edge), rivets where the seams
+    meet the frame, one sub-panel a shade off (real panels never quite match)."""
+    cv = block_noise(seed, HULL, 3, 5, passes=1, grain=0.15)
+    rng = random.Random(seed)
+    odd = rng.randrange(4)
+    for y in range(16):
+        for x in range(16):
+            q = (x >= 8) + 2 * (y >= 8)
+            if q == odd and HULL.index(tuple(cv[x, y][:3])) > 2:
+                cv[x, y] = HULL[HULL.index(tuple(cv[x, y][:3])) - 1]
     for i in range(16):
         cv[i, 0] = HULL[5]
         cv[0, i] = HULL[5]
         cv[i, 15] = HULL[1]
         cv[15, i] = HULL[1]
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        cv[i, 8] = HULL[2]
+        cv[8, i] = HULL[2]
+        cv[i, 9] = HULL[5]
+        cv[9, i] = HULL[5]
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13), (8, 2), (8, 13), (2, 8), (13, 8)):
         cv[x, y] = HULL[0]
-    for x in range(5, 11):
-        cv[x, 8] = HULL[2]                                  # panel seam across the middle
+    return cv
+
+
+def station_wall():
+    """Inside face of a module: a light panel with a recessed handhold and a grey cable run along the bottom."""
+    cv = block_noise(311, HULL, 3, 5, passes=1, grain=0.1)
+    for i in range(16):
+        cv[i, 0] = HULL[5]
+        cv[0, i] = HULL[5]
+        cv[i, 15] = HULL[2]
+        cv[15, i] = HULL[2]
+    for x in range(5, 11):                                  # handhold: a dark slot with a lit lip
+        cv[x, 6] = HULL[0]
+        cv[x, 7] = HULL[1]
+        cv[x, 5] = HULL[5]
+    for x in range(1, 15):                                  # cable run in a grey channel
+        cv[x, 12] = TITAN[1]
+        cv[x, 13] = TITAN[3] if x % 4 else TITAN[2]
+    for x, y in ((2, 2), (13, 2)):
+        cv[x, y] = HULL[1]
+    return cv
+
+
+def station_hull_rail():
+    """Hull panel with a yellow EVA handrail across it on two stand-offs."""
+    cv = station_hull(302)
+    for x in range(2, 14):
+        cv[x, 5] = HAZARD[4]
+        cv[x, 6] = HAZARD[2]
+        cv[x, 7] = HULL[1]                                  # its shadow on the panel
+    for x in (3, 12):
+        cv[x, 8] = HAZARD[2]
+        cv[x, 9] = HULL[0]
+    return cv
+
+
+def station_hull_foil():
+    """Hull panel under a gold multi-layer insulation blanket, taped at the edges, crinkled."""
+    cv = station_hull(303)
+    rng = random.Random(304)
+    G = P.GOLD_FOIL
+    for y in range(2, 14):
+        for x in range(2, 14):
+            if x in (2, 13) or y in (2, 13):
+                cv[x, y] = HULL[4]                          # white tape round the blanket
+            else:
+                v = 2 + (1 if (x + y) % 5 == 0 else 0) + (1 if x < 6 else 0) - (1 if rng.random() < 0.18 else 0)
+                cv[x, y] = G[max(0, min(len(G) - 1, v))]
+    return cv
+
+
+def station_hull_vent():
+    """Hull panel with a small vent grille and a red caution label."""
+    cv = station_hull(305)
+    for y in range(3, 8):
+        for x in range(3, 8):
+            cv[x, y] = HULL[0] if y % 2 else HULL[2]
+    for x in range(10, 14):
+        cv[x, 4] = RED[3]
+        cv[x, 5] = RED[2]
     return cv
 
 
@@ -2649,7 +2885,7 @@ def landing_beacon_side():
     return cv
 
 
-AMBER = ramp('#5a2a04', '#8a4508', '#c06a0e', '#e8901a', '#ffb830', '#ffd870', '#fff2c0')
+AMBER = ramp('#5a2a04', '#6e3604', '#804b0a', '#d0820e', '#ff9614', '#ffdc8c', '#fff2c0')
 
 
 def warning_light_base():
@@ -2679,9 +2915,37 @@ def warning_light_lens(phase=None):
             else:
                 # the mirror's beam: brightest at its centre column, wrapping round the dome
                 d = min((x - phase * 2) % 16, (phase * 2 - x) % 16)
-                c = AMBER[6] if d == 0 else AMBER[5] if d <= 2 else AMBER[4]
-                if rib and d > 2:
+                c = AMBER[5] if d <= 1 else AMBER[4]
+                if rib and d > 1:
                     c = AMBER[3]
+                if y in (0, 15):
+                    c = AMBER[2]
+            cv[x, y] = c
+    return cv
+
+
+GREEN_LENS = ramp('#082a10', '#0d4219', '#0f6928', '#1aa641', '#1ed250', '#aaffbe', '#d4fbd8')
+RED_LENS = ramp('#3a0806', '#5e0d0a', '#73120c', '#c01d14', '#e62319', '#ff9682', '#ffd0c4')
+
+
+def warning_light_lens_red(on=None, lens=None):
+    """Ribbed red dome of an obstruction light: dark when off; on, a bright frame and a dim one (it blinks).
+    With another lens ramp, the same dome in that colour (the green position light)."""
+    RED_LENS = lens or globals()['RED_LENS']
+    cv = Canvas()
+    for y in range(16):
+        for x in range(16):
+            rib = x % 3 == 0
+            if on is None:
+                c = RED_LENS[0] if rib else RED_LENS[1]
+            elif on:
+                # saturated glass (pastel would wash out to white under a shader pack's tone mapping), a warm hot
+                # spot in the middle, a darker ring at the rims to part the lens from its housing
+                c = RED_LENS[3] if rib else (RED_LENS[5] if 5 <= x <= 7 and 5 <= y <= 9 else RED_LENS[4])
+                if y in (0, 15):
+                    c = RED_LENS[2]
+            else:
+                c = RED_LENS[1] if rib else RED_LENS[2]
             cv[x, y] = c
     return cv
 
@@ -2947,7 +3211,13 @@ def habitat_kit_icon():
 def export_facility(save):
     blk = (100, 30, 0, None)
     save(limit_colours(launch_pad_top()), 'block', 'launch_pad_top', blk)
+    for v in range(1, 5):
+        save(limit_colours(launch_pad_top(v), 8), 'block', f'launch_pad_top_{v}', blk)
     save(limit_colours(station_hull()), 'block', 'station_hull', (180, 30, 0, None))
+    save(limit_colours(station_hull_rail(), 8), 'block', 'station_hull_rail', (180, 30, 0, None))
+    save(limit_colours(station_wall(), 8), 'block', 'station_wall', (170, 30, 0, None))
+    save(limit_colours(station_hull_foil(), 8), 'block', 'station_hull_foil', (180, 30, 0, None))
+    save(limit_colours(station_hull_vent(), 8), 'block', 'station_hull_vent', (180, 30, 0, None))
     save(station_window(), 'block', 'station_window', (200, 20, 0, None))
     # split for the composite model: opaque frame (cutout layer) and tinted pane (translucent layer)
     save(window_part(station_window(), True), 'block', 'station_window_frame', (200, 20, 0, None))
@@ -2974,7 +3244,7 @@ def export_facility(save):
     save(limit_colours(door_frame()), 'block', 'sliding_door_frame', (140, 230, 0, None))
     save(limit_colours(hazard_stripe()), 'block', 'hazard_stripe', (120, 230, 0, None))
     save(limit_colours(led_panel()), 'block', 'led_panel', (220, 20, 0, None))
-    save(limit_colours(floodlight_face()), 'block', 'floodlight_face', (220, 20, 0, None))
+    save(limit_colours(floodlight_face()), 'block', 'floodlight_face', (220, 20, 0, lambda c: (220, 20, 0, 254) if c[0] > 200 else None))
     save(limit_colours(floodlight_side()), 'block', 'floodlight_side', (140, 230, 0, None))
     save(limit_colours(cable_duct()), 'block', 'cable_duct', (150, 230, 0, None))
     save(limit_colours(pipe_duct()), 'block', 'pipe_duct', (150, 230, 0, None))
@@ -2995,9 +3265,22 @@ def export_facility(save):
         for y in range(16):
             for x in range(16):
                 frames[x, f * 16 + y] = frame[x, y]
-    path = save(frames, 'block', 'warning_light_lens_on')
+    path = save(frames, 'block', 'warning_light_lens_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
     with open(path + '.mcmeta', 'w') as fh:
         fh.write('{\n  "animation": {\n    "frametime": 2\n  }\n}\n')
+    save(limit_colours(warning_light_lens_red()), 'block', 'warning_light_lens_red', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(None, GREEN_LENS)), 'block', 'warning_light_lens_green', (200, 20, 0, None))
+    save(limit_colours(warning_light_lens_red(True, GREEN_LENS)), 'block', 'warning_light_lens_green_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
+    # red, lit: a slow blink (one second on, one off), the bright frame glowing
+    blink = Canvas(16, 32)
+    for f, on in enumerate((True, False)):
+        frame = warning_light_lens_red(on)
+        for y in range(16):
+            for x in range(16):
+                blink[x, f * 16 + y] = frame[x, y]
+    path = save(blink, 'block', 'warning_light_lens_red_on', (200, 20, 0, lambda c: (200, 20, 0, 254) if c[3] > 0 else None))
+    with open(path + '.mcmeta', 'w') as fh:
+        fh.write('{\n  "animation": {\n    "frametime": 20\n  }\n}\n')
     save(limit_colours(landing_beacon_top()), 'block', 'landing_beacon_top', (180, 30, 0, None))
     save(limit_colours(landing_beacon_side()), 'block', 'landing_beacon_side', (180, 30, 0, None))
     save(limit_colours(station_bunk_top()), 'block', 'station_bunk_top', (180, 30, 0, None))
@@ -3008,8 +3291,12 @@ def export_facility(save):
     save(flame_trench_top(), 'block', 'flame_trench_top', (140, 230, 0, None))
     save(flame_trench_side(), 'block', 'flame_trench_side', (140, 230, 0, None))
     save(service_tower(), 'block', 'service_tower', (90, 30, 0, None), wrap=False)
-    save(service_tower_top(), 'block', 'service_tower_top', (90, 30, 0, None))
+    save(service_tower_paint(), 'block', 'service_tower_paint', (90, 30, 0, None))
     save(tower_steel(), 'block', 'tower_steel', (140, 230, 0, None))
+    save(crew_arm_panel(), 'block', 'crew_arm_panel', (150, 30, 0, None))
+    save(tower_beam(), 'block', 'tower_beam', (120, 230, 0, None))
+    save(tower_brace(), 'block', 'tower_brace', (120, 230, 0, None), wrap=False)
+    save(tower_grate(), 'block', 'tower_grate', (120, 230, 0, None), wrap=False)
     save(crew_arm_walkway(), 'block', 'crew_arm_walkway', (140, 230, 0, None))
     save(crew_arm_rail(), 'block', 'crew_arm_rail', (90, 30, 0, None))
     save(limit_colours(fuel_umbilical_front()), 'block', 'fuel_umbilical_front', (140, 230, 0, None), wrap=False)
@@ -3031,6 +3318,12 @@ def export_facility(save):
     save(moon_map(), 'environment', 'orbit_moon')
     save(disc(earth_map, 2048, 1024, limb=(110, 170, 240, 120)), 'environment', 'orbit_earth_disc')
     save(disc(moon_map, 512, 256), 'environment', 'orbit_moon_disc')
+    save(Canvas(16, 16, (255, 255, 255, 255)), 'entity', 'floodlight_beam')
+    save(pad_scorch(), 'entity', 'pad_scorch')
+    save(pad_mount(), 'entity', 'pad_mount')
+    save(limit_colours(docking_flange(), 8), 'entity', 'docking_flange')
+    save(Canvas(16, 16, (255, 176, 46, 255)), 'entity', 'docking_lamp')
+    save(pad_marking(), 'entity', 'pad_marking')
     save(rocket_plume(), 'entity', 'rocket_plume')
     save(rocket_plume_nuclear(), 'entity', 'rocket_plume_nuclear')
     save(rocket_smoke_column(), 'entity', 'rocket_smoke_column')

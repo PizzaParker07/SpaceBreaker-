@@ -3,7 +3,6 @@ package com.pizzaparker07.spacebreaker.content.suit.block;
 import com.pizzaparker07.spacebreaker.content.suit.ManeuveringUnitItem;
 import com.pizzaparker07.spacebreaker.content.suit.OxygenTankItem;
 import com.pizzaparker07.spacebreaker.content.suit.SuitModule;
-import com.pizzaparker07.spacebreaker.core.body.Bodies;
 import com.pizzaparker07.spacebreaker.core.env.Environment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +31,7 @@ public class OxygenFillerBlockEntity extends GasMachineBlockEntity {
 
     /** The planet's own atmosphere is breathable here (sealed rooms do not count). */
     public static boolean naturalAir(Level level) {
-        return naturalAir(Environment.body(level), Bodies.isOrbit(level));
+        return naturalAir(Environment.body(level), Environment.inSpace(level));
     }
 
     /** Natural air for a body (no body = Earth-like dimension such as the Nether: breathable). */

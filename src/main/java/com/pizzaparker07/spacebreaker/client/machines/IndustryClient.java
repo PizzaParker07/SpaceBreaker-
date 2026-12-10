@@ -27,16 +27,20 @@ public final class IndustryClient {
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(MachinesModule.TANK_BE.get(), TankRenderer::new);
-        event.registerBlockEntityRenderer(MachinesModule.SOLAR_ARRAY_BE.get(), SolarPanelRenderer::array);
+        event.registerBlockEntityRenderer(MachinesModule.SOLAR_ARRAY_BE.get(), SolarArrayGeoRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.POWER_MONITOR_BE.get(), PowerMonitorRenderer::new);
-        event.registerBlockEntityRenderer(MachinesModule.PRESS.type().get(), PressRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.REGOLITH_EXCAVATOR.type().get(), RegolithExcavatorRenderer::new);
         event.registerBlockEntityRenderer(MachinesModule.PUMPJACK.type().get(), PumpjackRenderer::new);
+        // GeckoLib models with a live screen; the types are declared for the shared processing class
+        event.registerBlockEntityRenderer(MachinesModule.ELECTROLYZER.type().get(), FlagshipGeoRenderer::new);
+        event.registerBlockEntityRenderer(MachinesModule.ELECTROLYSIS_PLANT.type().get(), FlagshipGeoRenderer::plant);
+        event.registerBlockEntityRenderer(MachinesModule.CRUSHER.type().get(), FlagshipGeoRenderer::crusher);
+        event.registerBlockEntityRenderer(MachinesModule.ARC_FURNACE.type().get(), FlagshipGeoRenderer::arcFurnace);
+        event.registerBlockEntityRenderer(MachinesModule.PRESS.type().get(), FlagshipGeoRenderer::press);
     }
 
     @SubscribeEvent
     static void models(ModelEvent.RegisterAdditional event) {
-        event.register(PressRenderer.RAM);
         event.register(RegolithExcavatorRenderer.WHEEL);
         event.register(SolarPanelRenderer.ARRAY_HEAD_MODEL);
         event.register(PumpjackRenderer.BEAM);
@@ -75,6 +79,13 @@ public final class IndustryClient {
                 @Override
                 public int getTintColor() {
                     return fluid.tint;
+                }
+
+                @Override
+                public int getTintColor(net.minecraft.world.level.material.FluidState state,
+                                        net.minecraft.world.level.BlockAndTintGetter getter, net.minecraft.core.BlockPos pos) {
+                    var world = fluid.worldTint;
+                    return world != null ? world.applyAsInt(getter, pos) : fluid.tint;
                 }
             }, fluid.type.get());
         }

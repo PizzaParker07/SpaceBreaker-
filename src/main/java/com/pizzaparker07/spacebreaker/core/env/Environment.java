@@ -104,6 +104,20 @@ public final class Environment {
         return Bodies.forLevel(level);
     }
 
+    /**
+     * A flight scene dimension ({@code spacebreaker:space_*}, where a spacecraft flies between bodies): no body of its
+     * own, so it would otherwise get Earth's air and gravity.
+     */
+    public static boolean isFlightScene(net.minecraft.resources.ResourceKey<Level> dimension) {
+        var id = dimension.location();
+        return id.getNamespace().equals(com.pizzaparker07.spacebreaker.Spacebreaker.MOD_ID) && id.getPath().startsWith("space_");
+    }
+
+    /** Open space: an orbit dimension or a flight scene. Vacuum, no pressure, free fall. */
+    public static boolean inSpace(Level level) {
+        return Bodies.isOrbit(level) || isFlightScene(level.dimension());
+    }
+
     /** Real surface gravity in m/s². */
     public static double gravity(Level level) {
         return body(level).map(b -> b.physical().surfaceGravity()).orElse(CelestialBody.EARTH_GRAVITY);
@@ -111,10 +125,10 @@ public final class Environment {
 
     /**
      * Gravity multiplier actually applied to entities, after the server's realism setting.
-     * In orbit dimensions this is 0 (free fall).
+     * In orbit dimensions and flight scenes this is 0 (free fall).
      */
     public static double gravityFactor(Level level) {
-        if (Bodies.isOrbit(level)) {
+        if (inSpace(level)) {
             return 0.0;
         }
         double real = gravity(level) / CelestialBody.EARTH_GRAVITY;
@@ -122,12 +136,12 @@ public final class Environment {
     }
 
     public static boolean isVacuum(Level level) {
-        return body(level).map(b -> b.atmosphere().isVacuum() || Bodies.isOrbit(level)).orElse(false);
+        return inSpace(level) || body(level).map(b -> b.atmosphere().isVacuum()).orElse(false);
     }
 
     /** Whether an unprotected player can breathe at this position. */
     public static boolean canBreathe(Level level, BlockPos pos) {
-        boolean natural = body(level).map(b -> b.atmosphere().breathable() && !Bodies.isOrbit(level)).orElse(true);
+        boolean natural = !inSpace(level) && body(level).map(b -> b.atmosphere().breathable()).orElse(true);
         if (natural) {
             return true;
         }
@@ -154,7 +168,7 @@ public final class Environment {
 
     /** Ambient pressure in kPa. */
     public static double pressureKpa(Level level, BlockPos pos) {
-        if (Bodies.isOrbit(level)) {
+        if (inSpace(level)) {
             return 0.0;
         }
         double p = body(level).map(b -> b.atmosphere().pressureKpa()).orElse(101.325);

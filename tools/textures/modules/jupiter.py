@@ -5,6 +5,7 @@ SO2 frost, red sulfur, basalt, sulfur ore, plume vents), Ganymede (regolith, gro
 Vanilla execution: 4-6 tones per block from one ramp, calm noise, light from the top-left.
 """
 import math
+import os
 import random
 
 from sbtex.core import Canvas, clustered, fbm, parse_mask, mask_from, dome_shade, edge_pixels, pick, hexc
@@ -207,6 +208,73 @@ def vent_side():
         cv[x, 0] = P.SULFUR_SAND[4]
         cv[x, 1] = P.SULFUR_SAND[2] if x % 2 else P.SULFUR_SAND[4]
     return cv
+
+
+# crust colours: three basalt tones, then the seams from cooled red to the white-hot core
+LAVA_CRUST_FRAMES = 8
+
+
+def io_lava_crust():
+    """The cooled skin of an Io lava lake: dark basalt plates split by glowing seams (orange-red along the seams, a
+    yellow-white core where three plates meet). An 8-frame strip: the heat pulses slowly through the seams."""
+    b = P.IONIAN_BASALT
+    rock = [b[1], b[2], b[4]]
+    heat = [hexc('#5a1a10'), hexc('#a8301a'), hexc('#e2601e'), hexc('#ffb03c'), hexc('#fff0bc')]
+    cell, edge, pts = voronoi(10111, 4)
+    grain = clustered(16, 16, 10112, passes=1)
+    order = sorted(v for row in grain for v in row)
+    lo, hi = order[96], order[220]
+
+    def plates(x, y):
+        return {cell[(y + dy) % 16][(x + dx) % 16] for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+    n = LAVA_CRUST_FRAMES
+    cv = Canvas(16, 16 * n)
+    for k in range(n):
+        pulse = 0.5 + 0.5 * math.sin(2 * math.pi * k / n)
+        for y in range(16):
+            for x in range(16):
+                e = edge[y][x]
+                around = len(plates(x, y))
+                # the heat runs along the seams as a slow wave
+                wave = 0.5 + 0.5 * math.sin(2 * math.pi * k / n + (x * 0.7 + y * 0.4))
+                if e < 0.75:
+                    if around >= 3 and e < 0.5:
+                        c = heat[4] if pulse > 0.35 else heat[3]
+                    else:
+                        c = heat[3] if wave > 0.8 else heat[2] if wave > 0.3 else heat[1]
+                elif e < 1.4 and around >= 2:
+                    c = heat[0] if wave > 0.45 else rock[0]
+                else:
+                    g = grain[y][x]
+                    c = rock[0] if g < lo else rock[1] if g < hi else rock[2]
+                cv[x, y + 16 * k] = c
+    return cv
+
+
+def glow_only(cv, keep):
+    """The pixels of cv that pass keep(rgba), the rest transparent: a full-bright overlay for the glowing parts."""
+    out = Canvas(cv.w, cv.h)
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = cv[x, y]
+            if c[3] and keep(c):
+                out[x, y] = c
+    return out
+
+
+def _seam(c):
+    return c[0] > 80 and c[0] > c[2] + 40
+
+
+def io_lava_crust_glow(c):
+    """LabPBR: the seams glow (brighter toward the core), the basalt does not."""
+    if not c[3]:
+        return None
+    if c[0] > 80 and c[0] > c[2] + 40:
+        e = 70 if c[1] < 60 else 110 if c[1] < 120 else 170 if c[1] < 200 else 230
+        return (30, 20, 0, e)
+    return None
 
 
 # --------------------------------------------------------------------------- Ganymede and Callisto
@@ -541,6 +609,16 @@ def export(save):
     glow = lambda c: (60, 30, 0, 200) if c[3] and c[0] > 190 and c[2] < 140 else None
     save(vent_top(), 'block', 'sulfur_vent_top', (40, 12, 20, glow))
     save(vent_side(), 'block', 'sulfur_vent_side', rock)
+    save(io_lava_crust(), 'block', 'io_lava_crust', (40, 12, 20, io_lava_crust_glow))
+    # the animation (and the same frames for the LabPBR maps, so the glow follows the seams)
+    tex = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'src', 'main', 'resources', 'assets', 'spacebreaker',
+                       'textures', 'block')
+    # shader packs in their default mode ignore the _s maps: the seams and the vent throat also get full-bright overlays
+    save(glow_only(io_lava_crust(), _seam), 'block', 'io_lava_crust_glow')
+    save(glow_only(vent_top(), lambda c: c[0] > 190 and c[2] < 140), 'block', 'sulfur_vent_top_glow')
+    for suffix in ('', '_s', '_n', '_glow'):
+        with open(os.path.join(tex, 'io_lava_crust' + suffix + '.png.mcmeta'), 'w') as fh:
+            fh.write('{\n  "animation": {"frametime": 8, "interpolate": true}\n}\n')
     save(grooved_ice(), 'block', 'grooved_ice', ice)
     save(dark_ice_crust(), 'block', 'dark_ice_crust', rock)
     save(callistan_rock(), 'block', 'callistan_rock', rock)
@@ -550,6 +628,5 @@ def export(save):
     save(sulfur_crab(), 'entity', 'jupiter/sulfur_crab')
     save(groove_grazer(), 'entity', 'jupiter/groove_grazer')
     save(crater_hopper(), 'entity', 'jupiter/crater_hopper')
-    import os
     out = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'src', 'main', 'resources', 'assets', 'spacebreaker', 'textures', 'environment')
     jupiter_disc().save(os.path.join(out, 'jupiter_disc.png'))

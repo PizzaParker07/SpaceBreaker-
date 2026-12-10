@@ -51,17 +51,6 @@ def tank_model(name, top):
     })
 
 
-def _sw(col, row, w=4, h=4, du=0):
-    """UV of a patch on the drill swatch sheet (4x4 patches, see textures electric_drill_model)."""
-    return [col * 4 + du, row * 4, col * 4 + du + w, row * 4 + h]
-
-
-def _faces(side, top=None, bottom=None, front=None, back=None, east=None, west=None):
-    top = top or side
-    return {'north': front or side, 'south': back or side, 'east': east or side, 'west': west or side,
-            'up': top, 'down': bottom or top}
-
-
 DRILL_DISPLAY = {
     'thirdperson_righthand': {'rotation': [90, -90, 0], 'translation': [0, 1, 2], 'scale': [0.55, 0.55, 0.55]},
     'thirdperson_lefthand': {'rotation': [90, -90, 0], 'translation': [0, 1, 2], 'scale': [0.55, 0.55, 0.55]},
@@ -71,63 +60,19 @@ DRILL_DISPLAY = {
     'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.45, 0.45, 0.45]},
     'fixed': {'rotation': [0, 90, 0], 'translation': [0, 0, 0], 'scale': [0.8, 0.8, 0.8]},
 }
-DRILL_SPIN = (0, 22.5, 45, -22.5)
-
-
 def electric_drill():
-    """Pistol-grip electric drill, nose towards -z: white motor housing with a cyan band, ribbed rubber grip and
-    trigger, battery pack under the grip, steel chuck and a fluted bit (or the wide-bore titanium crown). Four spin
-    frames per bit turn the bit or crown in 22.5 degree steps and shift its flutes, picked by the spin property."""
-    def els(frame, wide):
-        rot = {'origin': [8, 10, 0], 'axis': 'z', 'angle': DRILL_SPIN[frame]} if DRILL_SPIN[frame] else None
-        e = [
-            cube([6, 8, 4], [10, 12, 13], 'tex', per_face=_faces(_sw(1, 0), top=_sw(0, 0), bottom=_sw(2, 0), back=_sw(3, 0))),  # motor housing
-            cube([6.5, 2, 9], [9.5, 8, 12], 'tex', per_face=_faces(_sw(0, 1)),
-                 rot={'origin': [8, 8, 10.5], 'axis': 'x', 'angle': -22.5}),                                                       # grip
-            cube([7.5, 6, 7.5], [8.5, 7.5, 9], 'tex', per_face=_faces(_sw(3, 1, 1, 2))),                                          # trigger
-            cube([5.5, 0, 8], [10.5, 2.5, 14], 'tex', per_face=_faces(_sw(1, 1), top=_sw(2, 1))),                                 # battery
-            cube([6.5, 8.5, 2], [9.5, 11.5, 4], 'tex', per_face=_faces(_sw(0, 2), front=_sw(1, 2))),                             # chuck
-        ]
-        flutes = _sw(2, 2, 2, 4, du=frame % 2)
-        if wide:
-            e.append(cube([7.5, 9.5, -3], [8.5, 10.5, 2], 'tex', per_face=_faces(flutes, front=_sw(3, 2, 1, 1)), rot=rot))      # short pilot bit
-            e.append(cube([5, 7, 0], [11, 13, 2], 'tex', per_face=_faces(_sw(0, 3), front=_sw(1, 3)), rot=rot))                # titanium crown
-        else:
-            e.append(cube([7.5, 9.5, -4], [8.5, 10.5, 2], 'tex', per_face=_faces(flutes, front=_sw(3, 2, 1, 1)), rot=rot))      # bit
-        return e
-
-    tex = {'tex': i('electric_drill_model'), 'particle': i('electric_drill_model')}
-    for wide in (False, True):
-        for frame in range(4):
-            name = 'electric_drill' + ('_wide' if wide else '') + (f'_spin{frame}' if frame else '')
-            if name == 'electric_drill':
-                continue
-            write(f'models/item/{name}.json', {'parent': 'minecraft:block/block', 'textures': tex, 'elements': els(frame, wide),
-                                                'display': DRILL_DISPLAY})
-    overrides = [{'predicate': {'spacebreaker:spin': f / 4}, 'model': i(f'electric_drill_spin{f}')} for f in (1, 2, 3)]
-    overrides.append({'predicate': {'spacebreaker:wide_bore': 1}, 'model': i('electric_drill_wide')})
-    overrides += [{'predicate': {'spacebreaker:wide_bore': 1, 'spacebreaker:spin': f / 4}, 'model': i(f'electric_drill_wide_spin{f}')}
-                  for f in (1, 2, 3)]
-    write('models/item/electric_drill.json', {'parent': 'minecraft:block/block', 'textures': tex,
-                                              'elements': els(0, False), 'display': DRILL_DISPLAY, 'overrides': overrides})
+    """Pistol-grip electric drill: drawn as its GeckoLib model (modules/geo_tools.py: turning bit or wide-bore crown,
+    trigger, status lamp); this item model only sets the hand and GUI transforms and the breaking particles."""
+    write('models/item/electric_drill.json', {'parent': 'minecraft:builtin/entity',
+                                              'textures': {'particle': i('electric_drill_model')}, 'display': DRILL_DISPLAY})
 
 
 def environment_sensor():
-    """Handheld scanner: a grey case with a glowing readout screen and three keys on the side facing the holder (+z),
-    a battery door on the back and a whip antenna with a red tip."""
-    side = [12, 0, 13, 10]
-    els = [
-        cube([5, 1, 7], [11, 11, 9], 'tex', per_face={'south': [0, 0, 6, 10], 'north': [6, 0, 12, 10], 'east': side, 'west': side,
-                                                      'up': [0, 10, 6, 12], 'down': [6, 10, 12, 12]}),
-        cube([9.5, 11, 7.5], [10.5, 14, 8.5], 'tex', per_face={s: [12, 10, 13, 13] for s in SIDES} | {'up': [13, 10, 14, 11], 'down': [12, 13, 13, 14]}),
-    ]
-    screen = cube([6, 5, 9], [10, 10, 9.02], 'tex', faces=('south',), per_face={'south': [1, 1, 5, 6]})
-    screen['neoforge_data'] = {'block_light': 15, 'sky_light': 15}
-    els.append(screen)
+    """Handheld scanner, drawn as its GeckoLib model (modules/geo_tools.py: glowing readout with a sweep line, keys,
+    whip antenna with a blinking red tip); this item model sets the transforms and the particles."""
     write('models/item/environment_sensor.json', {
-        'parent': 'minecraft:block/block',
-        'textures': {'tex': i('environment_sensor_model'), 'particle': i('environment_sensor_model')},
-        'elements': els,
+        'parent': 'minecraft:builtin/entity',
+        'textures': {'particle': i('environment_sensor_model')},
         'display': {
             'thirdperson_righthand': {'rotation': [-180, -90, 90], 'translation': [0, 1, 1], 'scale': [0.55, 0.55, 0.55]},
             'thirdperson_lefthand': {'rotation': [-180, -90, 90], 'translation': [0, 1, 1], 'scale': [0.55, 0.55, 0.55]},
@@ -191,6 +136,18 @@ def uv_box(fr, to):
     }
 
 
+GLOW_DATA = {'block_light': 15, 'sky_light': 15}
+
+
+def front_glow(fr, to, uv):
+    """The lit texels of a running machine's front (<name>_front_glow), a hair in front of it and full bright, so
+    its lamps and screen glow in the dark and under shader packs whatever their emission settings."""
+    el = cube([fr[0], fr[1], fr[2] - 0.01], [to[0], to[1], fr[2] - 0.01], 'glow', faces=('north',), per_face={'north': uv})
+    el['neoforge_data'] = GLOW_DATA
+    el['shade'] = False
+    return el
+
+
 def machine_states(name, model_off, model_on):
     variants = {}
     for facing, y in FACING_Y.items():
@@ -220,6 +177,9 @@ def oxygen_filler():
             cube([12, 3, 2], [13, 7, 6], 'ring', per_face=uv_box([12, 3, 2], [13, 7, 6])),
             cube([4, 3, 1], [12, 4, 2], 'ring', per_face=uv_box([4, 3, 1], [12, 4, 2])),
         ]
+        if suffix:
+            tex['glow'] = b('oxygen_filler_front_glow')
+            els.append(front_glow([2, 2, 6], [14, 11, 14], uv_box([2, 2, 6], [14, 11, 14])['north']))
         write(f'models/block/oxygen_filler{suffix}.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
                                                             'textures': tex, 'elements': els})
     machine_states('oxygen_filler', 'oxygen_filler', 'oxygen_filler_on')
@@ -240,6 +200,9 @@ def suit_station():
             cube([15, 5, 5], [16, 11, 11], {'east': 'ring', **{s: 'steel' for s in ('north', 'south', 'west')}, 'up': 'steel', 'down': 'steel'},
                  per_face={'east': [5, 5, 11, 11], 'north': [0, 0, 1, 6], 'south': [0, 0, 1, 6], 'west': [0, 0, 6, 6], 'up': [0, 0, 1, 6], 'down': [0, 0, 1, 6]}),
         ]
+        if suffix:
+            tex['glow'] = b('suit_station_front_glow')
+            els.append(front_glow([1, 2, 1], [15, 15, 15], [1, 1, 15, 14]))
         write(f'models/block/suit_station{suffix}.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
                                                            'textures': tex, 'elements': els})
     machine_states('suit_station', 'suit_station', 'suit_station_on')
@@ -263,6 +226,9 @@ def oxygen_distributor():
             cube([6, 5, 14], [10, 9, 15], {'south': 'ring', **{s: 'steel' for s in ('north', 'east', 'west')}, 'up': 'steel', 'down': 'steel'},
                  per_face={'south': [6, 6, 10, 10], 'north': [6, 6, 10, 10], 'east': [0, 0, 1, 4], 'west': [0, 0, 1, 4], 'up': [6, 0, 10, 1], 'down': [6, 0, 10, 1]}),
         ]
+        if suffix:
+            tex['glow'] = b('oxygen_distributor_front_glow')
+            els.append(front_glow([2, 2, 2], [14, 11, 14], [2, 3, 14, 12]))
         write(f'models/block/oxygen_distributor{suffix}.json', {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
                                                                  'textures': tex, 'elements': els})
     machine_states('oxygen_distributor', 'oxygen_distributor', 'oxygen_distributor_on')

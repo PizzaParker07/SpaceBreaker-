@@ -13,7 +13,33 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class CrewArmBlockEntity extends BlockEntity {
+public class CrewArmBlockEntity extends BlockEntity implements software.bernie.geckolib.animatable.GeoBlockEntity {
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+    @org.jetbrains.annotations.Nullable
+    private Boolean shownState;
+    @org.jetbrains.annotations.Nullable
+    private software.bernie.geckolib.animation.RawAnimation shownAnimation;
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
+
+    /**
+     * The animation for a two-state part: first seen, it takes the pose at once; on a change it plays the move
+     * (held at its end).
+     */
+    private software.bernie.geckolib.animation.RawAnimation pick(boolean on, String poseOn, String poseOff, String moveOn, String moveOff) {
+        if (shownState == null) {
+            shownAnimation = software.bernie.geckolib.animation.RawAnimation.begin().thenLoop(on ? poseOn : poseOff);
+        } else if (shownState != on) {
+            shownAnimation = software.bernie.geckolib.animation.RawAnimation.begin().thenPlayAndHold(on ? moveOn : moveOff);
+        }
+        shownState = on;
+        return shownAnimation;
+    }
+
     private BlockPos padCenter;
     private float swing;     // 0 = reaching the rocket, 1 = folded against the tower
     private float swingO;
@@ -58,5 +84,11 @@ public class CrewArmBlockEntity extends BlockEntity {
     @Nullable
     public BlockPos padCenter() {
         return padCenter;
+    }
+
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new software.bernie.geckolib.animation.AnimationController<>(this, "arm", 0, s -> s.setAndContinue(
+                pick(getBlockState().getValue(CrewArmBlock.EXTENDED), "out", "folded", "unfold", "fold"))));
     }
 }

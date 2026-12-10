@@ -1,6 +1,7 @@
 package com.pizzaparker07.spacebreaker.compat.client;
 
 import com.pizzaparker07.spacebreaker.Spacebreaker;
+import com.pizzaparker07.spacebreaker.compat.AsyncProbe;
 import com.pizzaparker07.spacebreaker.compat.Compat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -33,11 +34,19 @@ public final class DhCompat {
     private static boolean hiding;
     private static boolean hidingFog;
     private static boolean fogRequested;
+    private static boolean lodsRequested;
+    private static boolean lodsAuto;
+    /** After leaving an orbit world: the LODs stay held back until this time or the next {@link #hideLods} call. */
+    private static long lodsAutoHoldUntil;
     private static boolean fogAuto;
     private static boolean fogWarned;
     private static Method worldLoaded;
     private static Method singlePlayerLevel;
+    private static Method levelsNamed;
     private static Method columnData;
+    private static Method createSoftCache;
+    /** DH 3.3 refuses column queries without a cache ("Missing [IDhApiTerrainDataCache]"): one soft cache, per world. */
+    private static Object columnCache;
     private static boolean warned;
 
     private static long cachedTick = Long.MIN_VALUE;
@@ -46,10 +55,9 @@ public final class DhCompat {
     private static boolean reported;
     private static int cachedReach;
     private static int cachedCurvature;
-    private static long columnAt;
     private static Object columnLevel;
-    private static int columnX = Integer.MIN_VALUE, columnZ = Integer.MIN_VALUE;
-    private static boolean columnFound;
+    private static final AsyncProbe PROBE = new AsyncProbe("Spacebreaker DH column probe", 1_000_000_000L, 3_000_000_000L,
+            why -> Spacebreaker.LOGGER.warn("Distant Horizons' terrain query stopped answering ({}); LOD-aware effects carry on without it", why));
 
     private DhCompat() {
     }
@@ -125,10 +133,20 @@ public final class DhCompat {
             Class<?> world = find("com.seibel.distanthorizons.api.interfaces.world.IDhApiWorldProxy");
             worldLoaded = world.getMethod("worldLoaded");
             singlePlayerLevel = world.getMethod("getSinglePlayerLevel");
+            try {
+                levelsNamed = world.getMethod("getAllLoadedLevelsWithDimensionNameLike", String.class);
+            } catch (NoSuchMethodException e) {
+                levelsNamed = null; // older DH: the single-player level only
+            }
             Class<?> repo = find("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataRepo");
             Class<?> level = find("com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper");
             Class<?> cache = find("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache");
             columnData = repo.getMethod("getColumnDataAtBlockPos", level, int.class, int.class, cache);
+            try {
+                createSoftCache = repo.getMethod("createSoftCache");
+            } catch (NoSuchMethodException e) {
+                createSoftCache = null; // a DH without caches: queries go without one
+            }
         } catch (ReflectiveOperationException | LinkageError e) {
             columnData = null;
             Spacebreaker.LOGGER.warn("Distant Horizons' terrain data API could not be reached", e);
@@ -165,33 +183,80 @@ public final class DhCompat {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        long now = System.nanoTime();
-        int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (now - columnAt < 1_000_000_000L && mc.level == columnLevel
-                && Math.abs(bx - columnX) < 16 && Math.abs(bz - columnZ) < 16) {
-            return columnFound;
+        if (mc.level != columnLevel) {
+            // another world: forget the answers, close the cache on the probe's own thread
+            PROBE.reset(DhCompat::dropColumnCache);
+            columnLevel = mc.level;
         }
-        columnAt = now;
-        columnLevel = mc.level;
-        columnX = bx;
-        columnZ = bz;
-        columnFound = false;
+        if (mc.level == null) {
+            return false;
+        }
+        int bx = Mth.floor(x), bz = Mth.floor(z);
+        String dimension = mc.level.dimension().location().getPath();
+        if (PROBE.stuck()) {
+            // DH's data store never answered (its query waits on a file-handler task that does not run in single
+            // player): fall back to what DH draws, LOD terrain on a few percent of the screen at least
+            return LodDepth.coverage() > 0.03F;
+        }
+        // never on this thread: DH waits on a future inside the query, which froze the game on the render thread
+        return PROBE.get(AsyncProbe.key(bx >> 4, bz >> 4), () -> queryColumn(bx, bz, dimension));
+    }
+
+    /** One column query, on the probe's thread only. */
+    private static boolean queryColumn(int bx, int bz, String dimension) {
+        boolean columnFound = false;
         try {
             Object proxy = worldProxy.get(null);
             Object repo = terrainRepo.get(null);
-            if (proxy == null || repo == null || !(Boolean) worldLoaded.invoke(proxy)) {
+            if (proxy == null || repo == null) {
+                note("col-api", "lodUnder: DH's world proxy or terrain repository is not set yet");
                 return false;
             }
-            Object level = singlePlayerLevel.invoke(proxy);
-            if (level == null) {
+            if (!(Boolean) worldLoaded.invoke(proxy)) {
+                note("col-world", "lodUnder: DH says no world is loaded");
                 return false;
             }
-            Object result = columnData.invoke(repo, level, bx, bz, null);
-            if (!result.getClass().getField("success").getBoolean(result)) {
+            // the single-player level first, then every level DH has loaded for this dimension: in single player the
+            // one DH answers for may not be the one the client draws from
+            java.util.List<Object> levels = new java.util.ArrayList<>();
+            try {
+                Object sp = singlePlayerLevel.invoke(proxy);
+                if (sp != null) {
+                    levels.add(sp);
+                }
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                note("col-sp", "lodUnder: getSinglePlayerLevel threw " + e.getCause());
+            }
+            if (levelsNamed != null) {
+                Object named = levelsNamed.invoke(proxy, dimension);
+                if (named instanceof Iterable<?> it) {
+                    for (Object l : it) {
+                        if (l != null && !levels.contains(l)) {
+                            levels.add(l);
+                        }
+                    }
+                }
+            }
+            if (levels.isEmpty()) {
+                note("col-nolevel", "lodUnder: DH has no level wrapper for " + dimension);
                 return false;
             }
-            Object points = result.getClass().getField("payload").get(result);
-            columnFound = points instanceof Object[] array && array.length > 0;
+            for (int i = 0; i < levels.size(); i++) {
+                Object level = levels.get(i);
+                Object result = columnData.invoke(repo, level, bx, bz, cache(repo));
+                boolean ok = result.getClass().getField("success").getBoolean(result);
+                Object points = result.getClass().getField("payload").get(result);
+                int n = points instanceof Object[] array ? array.length : -1;
+                if (ok && n > 0) {
+                    columnFound = true;
+                    note("col-ok-" + i, "lodUnder: LOD data found through level wrapper #" + i + " of " + levels.size()
+                            + " (" + level.getClass().getSimpleName() + ")");
+                    break;
+                }
+                note("col-miss-" + i + "-" + ok, "lodUnder: level wrapper #" + i + " of " + levels.size() + " ("
+                        + level.getClass().getSimpleName() + ") at " + bx + " " + bz + ": success " + ok + ", "
+                        + (n < 0 ? "no payload" : n + " points") + ", message '" + result.getClass().getField("message").get(result) + "'");
+            }
         } catch (ReflectiveOperationException | RuntimeException e) {
             warn(e);
         }
@@ -206,9 +271,51 @@ public final class DhCompat {
      * Cheap to call every frame.
      */
     public static void hideLods(boolean hide) {
+        lodsRequested = hide;
+        if (lodsAuto && lodsAutoHoldUntil != 0) {
+            lodsAuto = false; // left an orbit world and the flight has decided for the new one
+            lodsAutoHoldUntil = 0;
+        }
+        applyLods();
+    }
+
+    /**
+     * DH's LOD terrain is always held back in orbit worlds (Earth orbit, the shared orbit, the Earth-Moon scene): they
+     * are open space over a void, and DH would otherwise draw the LODs it builds for them (a flat ocean-blue plane with
+     * stepped edges where the planet ball should be). Surfaces (the Moon, Mars, ...) keep their LODs.
+     */
+    private static void autoLods(Minecraft mc) {
+        boolean orbit = mc.level != null && SpaceSky.kind(mc.level) == com.pizzaparker07.spacebreaker.compat.SpaceWorlds.Kind.ORBIT;
+        // Leaving an orbit world (a re-entry starts high over the planet, LODs hidden behind the ball): keep them back
+        // for a second or until the flight's own view says otherwise with hideLods, so the first frames of the new
+        // world do not flash the LOD terrain before the flight has had its first tick there.
+        long now = System.nanoTime();
+        if (orbit) {
+            lodsAutoHoldUntil = 0;
+        } else if (lodsAuto) {
+            if (lodsAutoHoldUntil == 0) {
+                lodsAutoHoldUntil = now + 1_000_000_000L;
+                return;
+            }
+            if (now < lodsAutoHoldUntil) {
+                return;
+            }
+            lodsAutoHoldUntil = 0;
+        }
+        if (orbit != lodsAuto) {
+            lodsAuto = orbit;
+            applyLods();
+        }
+    }
+
+    private static void applyLods() {
+        boolean hide = lodsRequested || lodsAuto;
         if (hide == hiding) {
             return;
         }
+        Minecraft mc = Minecraft.getInstance();
+        Spacebreaker.LOGGER.info("DH state: LODs {} (asked {}, orbit world {}, dimension {})", hide ? "held back" : "shown",
+                lodsRequested, lodsAuto, mc.level == null ? "none" : mc.level.dimension().location());
         resolve();
         if (loader == null || configs == null) {
             hiding = false;
@@ -217,6 +324,7 @@ public final class DhCompat {
         try {
             if (hide) {
                 DhRenderGate.install();
+                DhDeferredRenderGate.install(); // translucent LODs (water) come in a pass of their own under packs
             }
             DhRenderGate.closed = hide;
             hiding = hide;
@@ -278,6 +386,30 @@ public final class DhCompat {
         }
     }
 
+    private static Object cache(Object repo) throws ReflectiveOperationException {
+        if (columnCache == null && createSoftCache != null) {
+            columnCache = createSoftCache.invoke(repo);
+        }
+        return columnCache;
+    }
+
+    private static void dropColumnCache() {
+        Object c = columnCache;
+        columnCache = null;
+        if (c instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                warn(e);
+            }
+        }
+    }
+
+    /** Share of the screen where DH drew LOD terrain lately (0..1), from its depth texture; 0 without DH. */
+    public static float lodOnScreen() {
+        return active() ? LodDepth.coverage() : 0F;
+    }
+
     /** Once a client tick: keeps the automatic parts (fog in airless worlds) up to date while nothing else asks. */
     public static void tick() {
         if (loader != null || !resolved) {
@@ -287,10 +419,50 @@ public final class DhCompat {
 
     /** Lifts every override (on logout): an override must not outlive the world. */
     public static void reset() {
-        hideLods(false);
+        lodsRequested = false;
+        lodsAuto = false;
+        lodsAutoHoldUntil = 0;
+        applyLods();
+        PROBE.reset(DhCompat::dropColumnCache);
+        columnLevel = null;
+        if (loader != null) {
+            DhFogGate.fade = 0F; // DH's classes are there (the gate class extends one of them)
+        }
         fogRequested = false;
         fogAuto = false;
         applyFog();
+    }
+
+    /**
+     * Fades DH's LOD terrain out gradually ({@code amount} 0..1) by pulling DH's far fog in and thickening it to opaque
+     * in {@code rgb}, per frame through DH's before-fog event (no setting is touched). For a hand-over that should not
+     * be a cut: ramp this up to 1 and then {@link #hideLods}. Works where DH draws its own fog: not while {@link #hideFog}
+     * holds it back (an airless world, or asked for), not with DH's fog switched off by the player, and not under a
+     * shader pack (DH leaves the fog of its LOD terrain to the pack there); in those cases only the hide/show switch
+     * is left. Cheap to call every frame.
+     */
+    public static void fadeLods(float amount, int rgb) {
+        resolve();
+        if (loader == null || configs == null) {
+            return;
+        }
+        try {
+            if (amount > 0F) {
+                DhFogGate.install();
+            }
+            DhFogGate.fadeColor = rgb;
+            DhFogGate.fade = Math.max(0F, Math.min(1F, amount));
+        } catch (RuntimeException | LinkageError e) {
+            if (!fogWarned) {
+                fogWarned = true;
+                Spacebreaker.LOGGER.warn("Could not register with Distant Horizons' fog event; LODs cannot fade", e);
+            }
+        }
+    }
+
+    /** Whether {@link #fadeLods} can have an effect right now (DH's own fog pass runs: no shader pack, fog not held back). */
+    public static boolean canFadeLods() {
+        return active() && !hidingFog && !ShaderState.shaderPackInUse();
     }
 
     /** Whether DH's fog is held back right now (asked for with {@link #hideFog}, or in an airless world). */
@@ -326,6 +498,7 @@ public final class DhCompat {
             }
             Object g = graphics.invoke(config);
             autoFog(mc);
+            autoLods(mc);
             Object rendering = configValue.invoke(renderingEnabled.invoke(g));
             if (!hiding && !Boolean.TRUE.equals(rendering)) {
                 note("rendering-" + rendering, "rendering switch reads {} ({}), reported as off", rendering,

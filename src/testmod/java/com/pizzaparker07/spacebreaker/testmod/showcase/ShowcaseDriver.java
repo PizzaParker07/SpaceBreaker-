@@ -64,6 +64,33 @@ public final class ShowcaseDriver {
      * transition screen is part of what is filmed). Set by a scenario's shot setup.
      */
     public static volatile boolean burst;
+    /**
+     * A shot's own wait condition: while this answers false the shot is not taken (up to {@link #holdLimitTicks} after
+     * its minTicks), e.g. until an LOD mod has built the far terrain. Set and cleared by a scenario's shot setup.
+     */
+    public static volatile java.util.function.BooleanSupplier hold;
+    public static volatile int holdLimitTicks = 12000;
+    private static boolean holding;
+    /**
+     * Promo clips: -PpromoFrames=N turns every matching (non-"stay") shot into N frames, one per rendered frame, saved as
+     * {@code <name>_p000.png}..., while the camera drifts from the shot's spot by -PpromoMove="forward,right,up,yaw,pitch"
+     * (blocks and degrees over the whole clip, relative to the shot's view), eased at both ends so the clip loops when
+     * played forward and back (tools/promo). The world keeps running; -PpromoSettle = rendered frames to wait first.
+     */
+    private static final int PROMO_FRAMES = Integer.getInteger("spacebreaker.promoFrames", 0);
+    private static final double[] PROMO_MOVE = promoMove(System.getProperty("spacebreaker.promoMove", "0,0,0,0,0"));
+    /** -PpromoFrom="forward,right,up,yaw,pitch": where the clip starts, relative to the shot's own view (to frame it). */
+    private static final double[] PROMO_FROM = promoMove(System.getProperty("spacebreaker.promoFrom", "0,0,0,0,0"));
+    private static final int PROMO_SETTLE = Integer.getInteger("spacebreaker.promoSettle", 8);
+    /** -PpromoFov=N: field of view during promo clips (a telephoto look makes a far planet large); 0 = unchanged. */
+    private static final int PROMO_FOV = Integer.getInteger("spacebreaker.promoFov", 0);
+    private static int promoSavedFov = -1;
+    /** -PpromoDayFraction=F: a planet's time of day for promo clips (0.5 = sunset on our planets), set before filming. */
+    private static final double PROMO_DAY = Double.parseDouble(System.getProperty("spacebreaker.promoDayFraction", "-1"));
+    private static boolean promoActive;
+    private static int promoFrame;
+    private static double promoX, promoY, promoZ;
+    private static float promoYaw, promoPitch;
     private static boolean retreating;
     private static int savedRenderDistance;
     private static final String WORLD = "sb_showcase";
@@ -136,7 +163,10 @@ public final class ShowcaseDriver {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (++totalTicks > TIMEOUT_TICKS * (QaUiProbe.active() ? 4 : 1)) {
+        if (!holding) {
+            totalTicks++; // time spent waiting on a shot's own hold condition does not count against the run
+        }
+        if (totalTicks > TIMEOUT_TICKS * (QaUiProbe.active() ? 4 : 1)) {
             log("timed out, stopping");
             finish(mc);
             return;
@@ -269,10 +299,48 @@ public final class ShowcaseDriver {
             }
             return;
         }
+        java.util.function.BooleanSupplier h = hold;
+        if (h != null && ticks < shot.minTicks() + holdLimitTicks && !h.getAsBoolean()) {
+            holding = true;
+            return; // the scenario's own condition is not met yet
+        }
+        holding = false;
         boolean ready = burst && shot.stays() ? ticks >= shot.minTicks()
                 : ticks >= shot.minTicks() && mc.levelRenderer.hasRenderedAllSections() && terrainLoaded(mc);
         if (ready && !QaUiProbe.finished(mc, shot.name())) {
             return; // QA screen probe: tooltips on this shot's screen first
+        }
+        if (promoActive) {
+            return; // a promo clip is being filmed frame by frame (onRenderFrame)
+        }
+        if (PROMO_FRAMES > 0 && !shot.stays() && mc.player != null
+                && (ready || ticks > shot.minTicks() + 400)) {
+            promoX = mc.player.getX();
+            promoY = mc.player.getY();
+            promoZ = mc.player.getZ();
+            promoYaw = mc.player.getYRot();
+            promoPitch = mc.player.getXRot();
+            double yawRad = Math.toRadians(promoYaw);
+            double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
+            promoX += fx * PROMO_FROM[0] - fz * PROMO_FROM[1];
+            promoY += PROMO_FROM[2];
+            promoZ += fz * PROMO_FROM[0] + fx * PROMO_FROM[1];
+            promoYaw += (float) PROMO_FROM[3];
+            promoPitch += (float) PROMO_FROM[4];
+            promoFrame = -PROMO_SETTLE;
+            promoActive = true;
+            if (PROMO_DAY >= 0) {
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> com.pizzaparker07.spacebreaker.content.worldgen.PlanetTime.setDayFraction(
+                        server.getPlayerList().getPlayers().get(0).serverLevel(), PROMO_DAY));
+                promoFrame -= 20; // a moment for the new light to reach the client
+            }
+            if (PROMO_FOV > 0) {
+                promoSavedFov = mc.options.fov().get();
+                fov(PROMO_FOV);
+            }
+            log("promo clip " + shot.name() + ": " + PROMO_FRAMES + " frames");
+            return;
         }
         if (ready || ticks > shot.minTicks() + (QaUiProbe.active() ? 12000 : 400)) {
             String file = PREFIX + "_" + shot.name() + ".png";
@@ -306,6 +374,76 @@ public final class ShowcaseDriver {
             shotIndex++;
             shotApplied = false;
         }
+    }
+
+    /** Places the camera for the next promo frame, before the frame is drawn. */
+    @SubscribeEvent
+    static void onRenderFramePre(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!promoActive || mc.player == null || phase != Phase.SHOTS || mc.player.isPassenger()) {
+            return; // riding something (a capsule under its canopy): film it as it moves, the camera follows
+        }
+        int i = Math.max(0, promoFrame);
+        double t = PROMO_FRAMES <= 1 ? 0 : (1 - Math.cos(Math.PI * i / (PROMO_FRAMES - 1))) / 2;
+        double yawRad = Math.toRadians(promoYaw);
+        double fx = -Math.sin(yawRad), fz = Math.cos(yawRad); // horizontal forward
+        double rx = -fz, rz = fx;                               // right
+        double x = promoX + (fx * PROMO_MOVE[0] + rx * PROMO_MOVE[1]) * t;
+        double y = promoY + PROMO_MOVE[2] * t;
+        double z = promoZ + (fz * PROMO_MOVE[0] + rz * PROMO_MOVE[1]) * t;
+        float yaw = (float) (promoYaw + PROMO_MOVE[3] * t);
+        float pitch = (float) (promoPitch + PROMO_MOVE[4] * t);
+        var p = mc.player;
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        p.setPos(x, y, z);
+        p.xo = p.xOld = x;
+        p.yo = p.yOld = y;
+        p.zo = p.zOld = z;
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        p.yRotO = yaw;
+        p.xRotO = pitch;
+        p.setYHeadRot(yaw);
+        p.yHeadRotO = yaw;
+    }
+
+    /** Saves the promo frame just drawn and moves on; after the last one the shot is done. */
+    @SubscribeEvent
+    static void onRenderFramePost(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!promoActive || phase != Phase.SHOTS || shots == null || shotIndex >= shots.size()) {
+            return;
+        }
+        if (promoFrame >= 0) {
+            String file = String.format(java.util.Locale.ROOT, "%s_%s_p%03d.png", PREFIX, shots.get(shotIndex).name(), promoFrame);
+            Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> { });
+        }
+        promoFrame++;
+        if (promoFrame >= PROMO_FRAMES) {
+            log("promo clip " + shots.get(shotIndex).name() + " saved");
+            promoActive = false;
+            if (promoSavedFov > 0) {
+                mc.options.fov().set(promoSavedFov);
+                promoSavedFov = -1;
+            }
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getPlayerList().getPlayers().get(0).setNoGravity(false));
+            shotIndex++;
+            shotApplied = false;
+        }
+    }
+
+    private static double[] promoMove(String spec) {
+        double[] v = new double[5];
+        String[] parts = spec.split(",");
+        for (int i = 0; i < Math.min(5, parts.length); i++) {
+            try {
+                v[i] = Double.parseDouble(parts[i].trim());
+            } catch (NumberFormatException e) {
+                v[i] = 0;
+            }
+        }
+        return v;
     }
 
     /**

@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [{"item": "spacebreaker:station_wall"}],
+  "result": {"id": "spacebreaker:station_hull", "count": 1}
+}

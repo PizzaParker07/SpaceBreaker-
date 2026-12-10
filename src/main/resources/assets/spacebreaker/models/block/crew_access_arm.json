@@ -2,9 +2,10 @@
   "parent": "minecraft:block/block",
   "textures": {
     "steel": "spacebreaker:block/tower_steel",
-    "orange": "spacebreaker:block/service_tower_top",
+    "orange": "spacebreaker:block/service_tower_paint",
     "grate": "spacebreaker:block/crew_arm_walkway",
     "rail": "spacebreaker:block/crew_arm_rail",
+    "panel": "spacebreaker:block/crew_arm_panel",
     "particle": "spacebreaker:block/tower_steel"
   },
   "elements": [

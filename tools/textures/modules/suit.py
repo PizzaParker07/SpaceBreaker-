@@ -1,6 +1,7 @@
-"""EVA suit Mk1: armour model sheets, overlay sheet and inventory icons.
+"""EVA suit Mk1: armour model sheets and inventory icons.
 
-The box UV layouts mirror client/suit/EvaSuitModel.java (texOffs + box size) — keep them in sync.
+The box UV layouts are the vanilla armour layouts of the earlier box model; the suit is drawn as the GeckoLib model
+from tools/models/modules/geo_suit.py, these sheets stay as the plain-armour fallback and feed the icons.
 
 Minecraft box UV layout, box at (u, v) with size (w, h, d):
   top    (u+d,       v,     w, d)   last row = front
@@ -50,6 +51,11 @@ TORSO = {
     'mmu_r': (0, 48, 2, 10, 3),
     'mmu_l': (10, 48, 2, 10, 3),
     'mmu_bar': (20, 48, 12, 1, 3),
+    'patch': (96, 0, 0, 7, 10),      # SB mission patch, right arm (west face), 10x7 texels on a 4x3 patch
+    'patch_l': (108, 0, 0, 7, 10),   # the same on the left arm (east face)
+    'hose': (96, 16, 1, 1, 6),       # cooling hose along each flank, chest unit to backpack
+    'valve': (112, 16, 1, 1, 1),     # bottle valves
+    'tag': (64, 48, 16, 5, 0),       # unit code tag under the chest unit, double density
 }
 LEGS = {
     'hips': (0, 0, 8, 4, 4),
@@ -62,11 +68,6 @@ BOOTS = {
     'sole': (24, 0, 6, 1, 7),
     'toe': (0, 11, 6, 2, 1),
     'ankle': (24, 8, 6, 1, 6),
-}
-OVERLAY = {
-    'glass': (0, 0, 10, 5, 1),
-    'gold': (0, 8, 10, 5, 1),
-    'gold_up': (0, 16, 8, 1, 1),
 }
 
 
@@ -276,6 +277,85 @@ def eva_torso() -> Canvas:
             return W[4]                          # hem fold above the waist bearing
         if y == h - 1:
             return W[3]
+        if y == 6:
+            return W[4] if x % 2 == 0 else W[5]  # stitched seam: hard upper torso above, soft layers below
+        if y < 6:
+            if x in (0, w - 1):
+                return W[5]                      # shell bevel
+            return W[7] if y == 1 else W[6]      # hard upper torso shell, lit edge
+        if x in (0, w - 1):
+            return W[5]
+        if y == 9 and x in (1, w - 2):
+            return W[4]                          # fabric creases at the sides
+        if y == 8 and x in (1, 6):
+            return S[5]                          # cooling water / vent connectors
+        return chest_fabric(x, y, w, h)
+
+    def back(x, y, w, h):
+        if y == 7:
+            return W[4]
+        return hard(x, y, w, h)
+
+    f = faces(*HELMET['shell_z'])
+    paint(cv, f['north'], front)
+    paint(cv, f['south'], back)
+    # the side strips: column at the front end is under the glass in the visor rows
+    for name in ('west', 'east'):
+        x0, y0, w, h = f[name]
+        for y in range(h):
+            for x in range(w):
+                if x not in (0, w - 1):
+                    c = TRANSPARENT
+                elif 1 <= y <= 5:
+                    # the front end of the strip sits under the wrap-around glass, the back end stays shell
+                    c = hard(x, y, w, h) if _is_back_column(name, x, w) else TRANSPARENT
+                else:
+                    c = hard(x, y, w, h)
+                cv[x0 + x, y0 + y] = c
+    paint(cv, f['top'], lambda x, y, w, h: W[7])
+    paint(cv, f['bottom'], solid(TRANSPARENT))
+
+    # crown and dome: brightest part, small specular highlight at the top-left
+    box(cv, HELMET['crown'], top=lambda x, y, w, h: W[7], sides=lambda x, y, w, h: W[7] if x < w - 1 else W[6],
+        bottom=solid(TRANSPARENT))
+    box(cv, HELMET['dome'], top=lambda x, y, w, h: W[7], sides=solid(W[7]), bottom=solid(TRANSPARENT))
+
+    # neck ring
+    box(cv, HELMET['ring'], sides=ring_side, top=ring_flat, bottom=solid(A[1]))
+
+    # padded liner (seen through the visor on armour stands)
+    box(cv, HELMET['liner'], all=lambda x, y, w, h: R[2] if (x + 2 * y) % 4 else R[1])
+
+    # side lamps: white housing, steel bezel; the lens itself glows in the overlay
+    for name in ('lamp_r', 'lamp_l'):
+        box(cv, HELMET[name], top=solid(W[7]), bottom=solid(W[4]),
+            sides=lambda x, y, w, h: W[6] if y == 0 else W[5], north=solid(L[2]), south=solid(S[4]))
+    # purge valve on the back
+    box(cv, HELMET['valve'], north=solid(S[5]), south=lambda x, y, w, h: S[7] if x == 0 else S[6],
+        top=solid(S[7]), bottom=solid(S[4]), west=solid(S[6]), east=solid(S[5]))
+    return cv
+
+
+def _is_back_column(face, x, w):
+    """West faces run back -> front (column 0 = back), east faces front -> back."""
+    return x == 0 if face == 'west' else x == w - 1
+
+
+# ----------------------------------------------------------------------------------- torso
+
+def eva_torso() -> Canvas:
+    cv = Canvas(128, 64)
+
+    # upper torso (hard upper torso, 8x12x4 texels stretched over the vanilla armour volume)
+    chest_fabric = fabric(21, 6)
+
+    def chest(x, y, w, h):
+        if y == 0:
+            return W[7]
+        if y in (h - 2,):
+            return W[4]                          # hem fold above the waist bearing
+        if y == h - 1:
+            return W[3]
         if x in (0, w - 1) and y > 1:
             return W[5]
         if (x, y) in ((1, 2), (2, 2)):
@@ -304,7 +384,7 @@ def eva_torso() -> Canvas:
     # chest control box: small grey panel, one thin display strip, a knob and a row of switches
     def panel(x, y, w, h):
         if y == 0:
-            return S[1] if x < 3 else S[7]          # display strip (lit from the overlay) and a knob
+            return S[1] if x < 3 else S[2]          # display strip and amber LED seat (both lit from the overlay)
         return S[6] if x % 2 == 0 else S[3]      # switches
     box(cv, TORSO['box'], north=panel, top=solid(S[6]), bottom=solid(S[2]),
         west=solid(S[5]), east=solid(S[3]), south=solid(S[3]))
@@ -354,6 +434,10 @@ def eva_torso() -> Canvas:
     sleeve_fabric = fabric(23, 6)
 
     def sleeve(x, y, w, h):
+        if y in (4, 6) and 1 <= x <= 2:
+            return W[4]                          # fabric folds either side of the elbow joint
+        if y == 1 and x % 2 == 0:
+            return W[5]                          # stitched seam where the sleeve meets the shoulder bearing
         return sleeve_fabric(x, y, w, h)
     box(cv, TORSO['sleeve'], sides=sleeve, top=solid(W[7]), bottom=solid(W[4]))
 
@@ -366,6 +450,37 @@ def eva_torso() -> Canvas:
     box(cv, TORSO['wrist'], sides=ring_side, top=ring_flat, bottom=solid(A[2]))
     for name in ('elbow', 'shoulder'):
         box(cv, TORSO[name], sides=joint_side, top=joint_flat, bottom=solid(W[3]))
+
+    # SB mission patch (10x7 texels on a 4x3 patch): dark blue field and border, white letters, gold edge below
+    SB = ["### ##.", "#.. #.#", "### ##.", "..# #.#", "### ##."]
+    # each arm has its own sheet area; only its outer face is painted (the inner one stays clear, armour is not culled)
+    for name, face_du, mirror in (('patch', 0, False), ('patch_l', 10, False)):
+        pu, pv = TORSO[name][0] + face_du, TORSO[name][1] + 10
+        for y in range(7):
+            for x in range(10):
+                gx, gy = (8 - x if mirror else x - 1), y - 1
+                ch = SB[gy][gx] if 0 <= gy < 5 and 0 <= gx < 7 else '.'
+                cv[pu + x, pv + y] = G[5] if y == 6 else (W[7] if ch == '#' else V[2])
+
+    # cooling hose: ribbed blue line; valves: steel knobs
+    box(cv, TORSO['hose'], sides=lambda x, y, w, h: A[5] if x % 2 else A[3], top=solid(A[5]), bottom=solid(A[3]))
+    box(cv, TORSO['valve'], all=solid(S[6]))
+
+    # unit code tag "SB-01" (16x5 at double density): dark stencil letters straight on the suit fabric
+    glyphs = {'S': ["###", "#..", "###", "..#", "###"], 'B': ["##.", "#.#", "##.", "#.#", "##."],
+              '-': [".", ".", "#", ".", "."], '0': ["###", "#.#", "#.#", "#.#", "###"], '1': [".#", "##", ".#", ".#", ".#"]}
+    tu, tv = TORSO['tag'][0], TORSO['tag'][1]
+    for y in range(5):
+        for x in range(16):
+            cv[tu + x, tv + y] = W[6]
+    x0 = 0
+    for ch in "SB-01":
+        g = glyphs[ch]
+        for y in range(5):
+            for x in range(len(g[0])):
+                if g[y][x] == '#':
+                    cv[tu + x0 + x, tv + y] = S[4]
+        x0 += len(g[0]) + 1
 
     # Maneuvering Unit: white frame towers with steel thruster blocks at the corners
     def tower(x, y, w, h):
@@ -395,10 +510,16 @@ def eva_legs() -> Canvas:
         return leg_fabric(x, y, w, h)
 
     def leg_front(x, y, w, h):
+        if y in (4, 7) and 1 <= x <= 2:
+            return W[4]                           # fabric folds above and below the knee joint
         if y == 6 and 1 <= x <= 2:
             return W[5]                           # knee patch
         return leg(x, y, w, h)
-    box(cv, LEGS['leg'], sides=leg, north=leg_front, top=solid(W[6]), bottom=solid(W[4]))
+    def leg_side(x, y, w, h):
+        if y % 2 == 0 and x == (0 if w > 1 else 0):
+            return W[5]                           # stitched outer seam
+        return leg(x, y, w, h)
+    box(cv, LEGS['leg'], sides=leg_side, north=leg_front, top=solid(W[6]), bottom=solid(W[4]))
     box(cv, LEGS['knee'], sides=joint_side, top=joint_flat, bottom=solid(W[3]))
     return cv
 
@@ -437,60 +558,6 @@ def eva_boots(magnetic=False) -> Canvas:
 
 
 # ----------------------------------------------------------------------------------- overlay (glass, gold, glow)
-
-def eva_suit_overlay() -> Canvas:
-    cv = Canvas(64, 32)
-
-    def glass(x, y, w, h):
-        # smoked glass reflecting the scene like a curved visor: a bright diagonal sky glint at the top-left,
-        # a pale horizon band across the lower third, a small second glint lower right, darker at the chin
-        if (x + y) in (1, 2, 3) and y <= 2 and x <= 3:
-            return (*V[7], 215) if (x + y) == 2 else (*V[6], 170)
-        if (x, y) in ((w - 2, 2), (w - 3, 3)):
-            return (*V[6], 160)
-        if y == 3 and 0 < x < w - 1:
-            return (*V[4], 150)
-        if y == 0:
-            return (*V[1], 170)
-        return (*V[2 if y < 3 else 3], 135)
-
-    def glass_edge(x, y, w, h):
-        return (*V[2], 90)
-
-    box(cv, OVERLAY['glass'], north=glass, west=glass_edge, east=glass_edge, top=glass_edge, bottom=glass_edge,
-        south=solid(TRANSPARENT))
-
-    # gold sun visor: bright sky reflection on top, a crisp horizon, warm ground below
-    rows = [G[6], G[7], G[5], G[4], G[3]]
-
-    def gold(x, y, w, h):
-        c = rows[min(y, len(rows) - 1)]
-        if (x, y) in ((1, 0), (2, 0), (1, 1)):
-            return G[7]
-        if x == w - 1:
-            return G[max(0, G.index(c) - 1)]
-        return c
-    box(cv, OVERLAY['gold'], north=gold, west=lambda x, y, w, h: rows[y], east=lambda x, y, w, h: G[max(0, G.index(rows[y]) - 1)],
-        top=solid(G[6]), bottom=solid(G[2]), south=solid(G[2]))
-    box(cv, OVERLAY['gold_up'], north=lambda x, y, w, h: G[6] if x < w - 2 else G[4], top=solid(G[5]),
-        bottom=solid(G[3]), west=solid(G[5]), east=solid(G[4]), south=solid(G[3]))
-
-    # glowing parts: lamp lenses, chest display, status light
-    cv[24, 0] = L[5]
-    cv[24, 1] = L[3]
-    cv[26, 0] = L[5]
-    cv[26, 1] = L[3]
-    # chest display: one dim, fading three-pixel strip (a single readout, never two "eyes")
-    cv[24, 4] = C[3]
-    cv[25, 4] = C[3]
-    cv[26, 4] = C[2]
-    cv[25, 6] = (90, 220, 110)
-    cv[26, 6] = (90, 220, 110)
-    return cv
-
-
-# ----------------------------------------------------------------------------------- inventory icons
-# Vanilla armour icon style: two-tone outline (dark grey top-left, near black bottom-right).
 
 ICON_HELMET = [
     "................",
@@ -840,6 +907,50 @@ def boots_extras(cv, tier):
         box(cv, (64, 8, 6, 4, 1), north=_flat(LEAD, 6, 5, 3), sides=solid(LEAD[3]), top=solid(LEAD[6]), bottom=solid(LEAD[2]))
 
 
+SHEET_COLOURS = 12
+
+
+def lit_only(off: Canvas, on: Canvas) -> Canvas:
+    """The texels a lit front adds or changes against the unlit one; the rest transparent."""
+    out = Canvas(on.w, on.h)
+    for y in range(on.h):
+        for x in range(on.w):
+            if on[x, y] != off[x, y]:
+                out[x, y] = on[x, y]
+    return out
+
+
+def limit_colours(cv, n=SHEET_COLOURS, keep=()):
+    """Brings a model sheet down to {@code n} opaque colours (STYLE.md: model sheets up to 12): the least used colour
+    is folded into its nearest neighbour until {@code n} are left. Colours in {@code keep} (markings, lights) stay."""
+    from collections import Counter
+    count = Counter()
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = cv.p[x, y]
+            if c[3]:
+                count[c[:3]] += 1
+    keep = {tuple(k) for k in keep}
+    mapping = {c: c for c in count}
+    live = dict(count)
+    while len(live) > n:
+        victims = [c for c in live if c not in keep]
+        if not victims:
+            break
+        v = min(victims, key=lambda c: live[c])
+        target = min((c for c in live if c != v), key=lambda c: sum((a - b) ** 2 for a, b in zip(c, v)))
+        live[target] += live.pop(v)
+        for c, m in mapping.items():
+            if m == v:
+                mapping[c] = target
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = cv.p[x, y]
+            if c[3] and mapping[c[:3]] != c[:3]:
+                cv[x, y] = (*mapping[c[:3]], c[3])
+    return cv
+
+
 def tier_sheets(tier):
     """{texture name: (base, accent)} for the four armour sheets of a tier."""
     primary, accent = TIER_RAMPS[tier]
@@ -848,10 +959,12 @@ def tier_sheets(tier):
                               ('legs', eva_legs, legs_extras), ('boots', eva_boots, boots_extras)):
         cv = _with_ramps(primary, SENT, fn)
         extras(cv, tier)
-        out[f'{tier}_{piece}'] = _split_accent(cv, accent)
+        base, acc = _split_accent(cv, accent)
+        out[f'{tier}_{piece}'] = (limit_colours(base, keep=(C[3], C[5], G[5], V[2])), acc)
     if tier == 'eva':
         cv = _with_ramps(primary, SENT, eva_boots, True)
-        out['magnetic_boots'] = _split_accent(cv, accent)
+        base, acc = _split_accent(cv, accent)
+        out['magnetic_boots'] = (limit_colours(base), acc)
     return out
 
 
@@ -1200,27 +1313,28 @@ SENSOR_FRONT = [
 
 
 def sensor_model() -> Canvas:
-    """Sheet for the 3D Environment Sensor: front (6x10, screen and keys), back, side, top, bottom and antenna."""
-    red = (200, 60, 50)
+    """Sheet for the 3D Environment Sensor: white panels, orange foam grips on the sides, a glowing screen, an amber
+    status LED among the keys and on the antenna tip: front (6x10), back, side, top, bottom and antenna."""
+    amber = (255, 176, 40)
     k = (24, 26, 30)
-    pal = {'H': S[6], 'W': S[5], 'w': S[3], 'k': k, 'C': C[5], 'c': C[3], 'b': S[2], 'r': red}
+    pal = {'H': W[7], 'W': W[6], 'w': W[4], 'k': k, 'C': C[5], 'c': C[3], 'b': k, 'r': amber}
     cv = Canvas()
     for y, row in enumerate(SENSOR_FRONT):
         for x, ch in enumerate(row):
             cv[x, y] = pal[ch]
     for y in range(10):
         for x in range(6):
-            cv[6 + x, y] = S[3] if y in (3, 7) and 0 < x < 5 else (S[6] if y == 0 else S[5])   # back, battery door
-        cv[12, y] = S[5]                                                                    # side
-        cv[13, y] = S[3]
+            cv[6 + x, y] = W[4] if y in (3, 7) and 0 < x < 5 else (W[7] if y == 0 else W[6])   # back, battery door
+        cv[12, y] = ORANGE[5] if y % 2 == 0 else ORANGE[3]                                   # side: orange foam grip
+        cv[13, y] = ORANGE[3]
     for x in range(6):
-        cv[x, 10] = S[6]                                                                    # top
-        cv[x, 11] = S[5]
-        cv[6 + x, 10] = S[3]                                                                # bottom
-        cv[6 + x, 11] = S[2]
+        cv[x, 10] = W[7]                                                                    # top
+        cv[x, 11] = W[6]
+        cv[6 + x, 10] = W[4]                                                                # bottom
+        cv[6 + x, 11] = W[4]
     for y in range(10, 14):
         cv[12, y] = S[6]                                                                    # antenna
-    cv[13, 10] = red                                                                        # antenna tip
+    cv[13, 10] = amber                                                                      # antenna tip, an amber light
     return cv
 
 
@@ -1382,7 +1496,8 @@ ICON_DRILL_HEAD = [
 
 
 def drill_model() -> Canvas:
-    """Swatch sheet for the 3D Electric Drill: sixteen 4x4 material patches the model's faces pick from (9 colours)."""
+    """Swatch sheet for the 3D Electric Drill: sixteen 4x4 material patches the model's faces pick from: white panels,
+    an orange foam grip, an amber status LED, steel chuck and bit (STYLE.md 0: up to 12 colours)."""
     T = P.TITANIUM
     cv = Canvas()
     red = (200, 45, 35)
@@ -1395,17 +1510,17 @@ def drill_model() -> Canvas:
     patch(1, 0, lambda x, y: W[7] if y == 0 else (C[4] if y == 1 else W[6]))                   # body side, cyan band
     patch(2, 0, lambda x, y: S[6])                                                              # body underside
     patch(3, 0, lambda x, y: S[2] if x in (1, 2) and y in (1, 2) else W[6])                    # rear vents
-    patch(0, 1, lambda x, y: R[2] if y % 2 == 0 else S[2])                                     # rubber grip, ribbed
+    patch(0, 1, lambda x, y: ORANGE[5] if y % 2 == 0 else ORANGE[3])                           # orange foam grip, ribbed
     patch(1, 1, lambda x, y: C[4] if y == 1 and 0 < x < 3 else S[4])                           # battery side, charge bar
     patch(2, 1, lambda x, y: S[2])                                                              # battery top / bottom
-    patch(3, 1, lambda x, y: red)                                                               # trigger
+    patch(3, 1, lambda x, y: S[2])                                                              # trigger
     patch(0, 2, lambda x, y: S[6] if y in (0, 2) else S[4])                                    # chuck, ringed
     patch(1, 2, lambda x, y: S[2] if x in (1, 2) and y in (1, 2) else S[4])                    # chuck front
     patch(2, 2, lambda x, y: S[6] if (x + y) % 2 == 0 else S[4])                               # bit flutes (spiral)
     patch(3, 2, lambda x, y: S[6])                                                              # bit tip
     patch(0, 3, lambda x, y: T[6] if (x + y) % 3 else S[4])                                    # wide head rim, teeth
     patch(1, 3, lambda x, y: S[2] if x in (1, 2) and y in (1, 2) else (S[4] if x in (0, 3) or y in (0, 3) else T[6]))  # crown face: teeth rim, hub
-    patch(2, 3, lambda x, y: T[6])
+    patch(2, 3, lambda x, y: (255, 176, 40))                                                    # amber status LED
     patch(3, 3, lambda x, y: S[4])
     return cv
 
@@ -1434,7 +1549,6 @@ def export(save):
     for name in TOOL_ICONS:
         save(tool_icon(name), 'item', name)
     export_tiers(save)
-    save(eva_suit_overlay(), 'models/armor', 'eva_suit_overlay')
     save(lamp_beam(), 'misc', 'helmet_lamp_beam')
 
 
@@ -1667,6 +1781,10 @@ def export_blocks(save):
     save(distributor_front(True), 'block', 'oxygen_distributor_front_on', paint, wrap=False)
     save(station_front(), 'block', 'suit_station_front', paint, wrap=False)
     save(station_front(True), 'block', 'suit_station_front_on', paint, wrap=False)
+    # the lit texels alone, drawn full bright over the front while running (shader packs that skip the _s emission
+    # in their default settings still show them lit)
+    for name, fn in (('oxygen_filler', filler_front), ('oxygen_distributor', distributor_front), ('suit_station', station_front)):
+        save(lit_only(fn(), fn(True)), 'block', name + '_front_glow')
     save(station_top(), 'block', 'suit_station_top', metal, wrap=False)
     save(airlock_frame(), 'block', 'airlock_door_frame', metal, wrap=False)
     save(airlock_panel(), 'block', 'airlock_door_panel', paint, wrap=False)

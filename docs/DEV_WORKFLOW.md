@@ -41,6 +41,7 @@ a small API in `core/`.
 ## Build and test
 ```
 python3 tools/textures/generate.py && python3 tools/models/gen_assets.py
+python3 tools/qa/generated_check.py   # before committing: the generators must not change any file (CI checks this on 1.21.1)
 ./gradlew runData                  # lang, loot, tags
 ./gradlew build                    # jar
 ./gradlew runGameTestServer        # all GameTests must pass

@@ -1106,3 +1106,98 @@ There are two layers, so the station never has to move:
 - It also implements `PressurizedVehicle`, with a radiation factor of 0.4 in deep space and 0.3 inside the
   Earth–Moon magnetosphere.
 - The cockpit HUD (client/hud) reads a `FlightReadout`.
+
+### The spacecraft (stage b, `content/spaceflight`)
+
+`ShipEntity` ("spacecraft") flies in one of three modes, picked from the level it is in (`ShipEntity.modeFor`):
+
+| Mode | Where | Physics |
+|---|---|---|
+| scene | `space_earth_moon` | real-metre state relative to Earth (`StateVector`), the pull of Earth and the Moon (`Gravity`), leapfrog substeps (`ShipRules.substeps`); drawn at `SpaceScene.toBlocks` |
+| surface | a world's surface | Minecraft movement at 1 block = 1 m under the world's gravity; parachute fall speed where there is air |
+| pocket | an orbit pocket (`Bodies.isOrbit`) | zero-g, attitude thrusters only |
+
+- **Server authority.** `getControllingPassenger` is null; the server reads the pilot's keys (W/S along the view,
+  A/D sideways, jump up). The pilot gets a `StatePayload` every 5 ticks; the client builds the `FlightReadout`
+  (with `OrbitPredictor`) for `CockpitHud`.
+- **Scene clock.** The scene keeps its own time (`SpaceScene.Clock`, saved data) so a pilot flies in real time and
+  warps through coasts (×1 … ×10,000, `ShipRules.WARP_LEVELS`; engines fire only up to ×10). Warp is per scene,
+  shared by everyone in it. With nobody in the scene it follows the world clock again. `BodyAdapter.registerClock`
+  makes `BodyAdapter.simTime(level)` return scene time there, so the sky renderer follows it with no change.
+- **Flight assist** (V) eases the orbit round about the dominant body with the attitude thrusters, paying the Δv.
+- **Drawing near a moon.** The Moon is drawn at least 24 blocks across, about twelve times its true local size, so
+  inside its sphere of influence `ShipFlight.drawn` stretches the craft's height above it to match. Low lunar orbit
+  is drawn 4 blocks above the drawn surface. The stretch blends back into the plain compression and meets it exactly
+  at the sphere's edge.
+- **Landing.** A body is reached at its entry interface: the top of the air, or half the low-orbit height on an
+  airless world (43 km on the Moon). That is also where the craft's picture reaches the drawn body. The landing costs
+  `ShipRules.landingDeltaV` from there. With enough propellant the craft arrives above that latitude/longitude on
+  the surface (`SurfacePoint.mapXZ`, 100 blocks per degree), 40 blocks over the build limit, and flies down under
+  power; without it, it swings back out and the pilot is told the cost. Touching down faster than 10 m/s hurts the
+  crew; Minecraft's fall distance never does.
+- **Time-warp limit.** The craft's picture may move at most 4 blocks a tick (`ShipFlight.MAX_DRAWN_STEP`). Faster,
+  it outran the chunks its crew's client tracks, and the client dropped the pilot out of the craft. The server holds
+  the scene's warp down (`ShipFlight.warpLimit`): about ×100 in low Earth orbit, ×10,000 in the open coast. It says so
+  when it does.
+- **Hull.** A GeckoLib model built by sbgeo (`tools/models/modules/geo_spacecraft.py`): docking port, capsule with
+  windows and a heat-shield ring, octagonal service module with a foil band, four RCS quads, a high-gain antenna,
+  solar wings, and an engine bell. A glowing plume shows while the engine fires. In space the hull pitches with the
+  pilot's view; on a surface it stays level. A shipyard design gives its part list with `ShipEntity.setLayout`,
+  and the shipyard's client draws it through `ShipRenderer.setHullRenderer`.
+- **Exhaust plumes** (`client/spaceflight/PlumeRenderer`): light, not blocks. Each plume is three nested tapering
+  cones of vertex colour, blended additively with no depth writes: a short white-blue core, an orange body, and a
+  long red sheath that fades out at the tip. The length follows `throttle(partialTick)` and the thickness the
+  nozzle's scale. In vacuum the plume spreads wide and faint; in air it stays narrow. The standard hull and every
+  designed hull's nozzles use it. Before/after: `docs/screenshots/spaceflight/plume_before_after.jpg`.
+- **Shipyard hooks** (for rocketry's garage):
+  - `setDesignTag(CompoundTag)`: synced and saved, opaque to the craft.
+  - `setHullSize(length, width, height)`: clamped to 29 × 13 × 13. The hitbox is width × height, because Minecraft
+    boxes are square across. A hull longer than it is wide also gets three square `ShipPart` segments at each end,
+    covering its length. Segments are not saved, have no packets of their own and pass hits and clicks to the craft.
+    They are swept through the blocks with the craft's own box, so a long nose stops at a wall. The standard hull
+    has no segments. The length also sets the drawing bounds and the third-person camera distance.
+  - `setNozzles(List<Nozzle(pos, dir, scale)>)`: the plumes come out of these on a designed hull, drawn here.
+  - `setSeats(List<Vec3>)`: the crew seats, from the cockpit part. The number of seats is the crew.
+  - `throttle()` (with `throttle(partialTick)` eased on the client), `landed()` and `gearDown()` (on a surface,
+    within 40 blocks of the ground): for the engine glow and the landing legs.
+- **Landing assist.** On a surface with flight assist (V) on, and the pilot not on the jump or sneak keys, within
+  40 blocks of the ground: the engine holds the descent at 3 m/s at most and aims for 1.5 m/s at touchdown
+  (`ShipRules.landingAssistThrottle`, run on the server from its own height and speed, so FPS does not matter). The
+  HUD shows "LANDING ASSIST". It honestly spends propellant, and with empty tanks it gives up silently. Under
+  parachutes on a world with air, engine thrust also slows the chute fall. A full default craft cannot hover on
+  Earth (3.2 m/s² against 9.8), so there it slows the chute fall to about 5 m/s instead of holding 3.
+- **Flight computer.** `LunarAutopilot` flies low Earth orbit → Moon surface using only the pilot's controls:
+  1. departure burn until the apoapsis reaches the Moon;
+  2. Lambert mid-course correction after 4 h;
+  3. sideways correction inside the Moon's sphere of influence;
+  4. orbit insertion at the closest approach;
+  5. de-orbit and descent.
+
+  `LunarAutopilotTest` runs it tick by tick under the game's rules: 2.6 days, 9.3 real minutes, departure 3.18 km/s,
+  low lunar orbit 235 km, landing 1.74 km/s, 2.5 km/s left after landing. The showcase scenario `spaceflight` flies
+  it in the game.
+- **Take-off.** Climbing 64 blocks over the build limit costs `ShipRules.ascentDeltaV` and puts the craft on a low
+  circular orbit over the same spot, in the scene. Only bodies of the scene (Earth, Moon) lead there for now.
+- **Pocket ⇄ scene.** Leaving is a decision, never an accident. From 200 blocks off the pocket origin the HUD
+  says "Edge of the station's orbit: press <pocket key> to set out on a journey". A soft wall from 225 blocks eases
+  the craft back, so it can never pass 256 on its own. Pressing the key at the edge enters the scene on the 400 km
+  equatorial station orbit. In the scene, the same key drops back into the pocket when `ShipRules.pocketReady`
+  (the HUD says so).
+- **Pocket thrusters.** In a pocket the craft moves on its attitude thrusters, never slower than 4 m/s² even for
+  low-thrust designs: by default the larger of 10 % of the engine and 4 m/s² × mass, at Isp 220 s from the main
+  tank. A design can set its own with `ShipEntity.setRcs(thrustN, isp)` (saved with the craft).
+- **Cockpit view.** A crew member's eyes sit where their seat puts them in the hull as it is turned (yaw, and in
+  space pitch about the hull's middle), so a first-person camera turns with the cockpit. The hull swings round to
+  the pilot's view (40 % of the gap a tick) rather than snapping to it; the pilot's own client works the turn out
+  itself, so the cockpit never lags or shakes against the view. Thrust still goes where the pilot looks. In first
+  person the standard hull leaves out everything ahead of the eyes; designed-hull renderers get
+  `ShipRenderer.cameraInside`/`cameraEye` to do the same. `SpaceflightClient.cockpit()` gives the instruments
+  (fuel share, Δv, speed, climb rate, height, apoapsis/periapsis in the scene, throttle, gear, flight computer,
+  landing assist, warp).
+- **Emergency return.** In the scene, holding sneak for 3 s (with a countdown on the HUD) brings craft and crew to
+  the station pocket's arrival point, with the tanks as they are. Without a pocket, the crew goes to their respawn
+  point and the craft parks beside the world spawn. Nobody can be shut in.
+- **Crew** stay seated through every hand-over (the rocketry recipe); a `HandOffPayload` lets the client call
+  `SeamlessHandOff.expect`. Nobody can step out into the scene.
+- **Default figures:** 5 t dry, 32 t propellant, 120 kN, Isp 450 s (≈ 8.8 km/s): enough for low Earth orbit →
+  Moon landing → back to Earth. The shipyard sets its own with `ShipEntity.setSpec(dry, propellant, thrust, isp)`.

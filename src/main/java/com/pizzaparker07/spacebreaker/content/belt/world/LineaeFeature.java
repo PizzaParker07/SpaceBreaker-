@@ -30,11 +30,12 @@ import java.util.Optional;
  * @param stripes     optional parallel stripes: spacing in blocks (0 = none)
  * @param stripeLatitude stripes only poleward of this latitude (negative = south)
  * @param where       "any", "lowlands" or "highlands": where the cracks run (chaos and stripes ignore it)
+ * @param margin      width of the stained margins beyond the ridges (crack half-widths; Europa's broad reddish bands)
  */
 public class LineaeFeature extends Feature<LineaeFeature.Config> {
     public record Config(BlockState stain, Optional<BlockState> ridge, double scale, double width, double ridgeHeight, int sets,
                          Optional<BlockState> chaos, double chaosScale, double chaosThreshold, double stripes, double stripeLatitude,
-                         String where) implements FeatureConfiguration {
+                         String where, double margin) implements FeatureConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockState.CODEC.fieldOf("stain").forGetter(Config::stain),
                 BlockState.CODEC.optionalFieldOf("ridge").forGetter(Config::ridge),
@@ -47,8 +48,14 @@ public class LineaeFeature extends Feature<LineaeFeature.Config> {
                 Codec.DOUBLE.optionalFieldOf("chaos_threshold", 0.55).forGetter(Config::chaosThreshold),
                 Codec.DOUBLE.optionalFieldOf("stripes", 0.0).forGetter(Config::stripes),
                 Codec.DOUBLE.optionalFieldOf("stripe_latitude", -70.0).forGetter(Config::stripeLatitude),
-                Codec.STRING.optionalFieldOf("where", "any").forGetter(Config::where)
+                Codec.STRING.optionalFieldOf("where", "any").forGetter(Config::where),
+                Codec.DOUBLE.optionalFieldOf("margin", 1.6).forGetter(Config::margin)
         ).apply(i, Config::new));
+
+        public Config(BlockState stain, Optional<BlockState> ridge, double scale, double width, double ridgeHeight, int sets,
+                      Optional<BlockState> chaos, double chaosScale, double chaosThreshold, double stripes, double stripeLatitude, String where) {
+            this(stain, ridge, scale, width, ridgeHeight, sets, chaos, chaosScale, chaosThreshold, stripes, stripeLatitude, where, 1.6);
+        }
     }
 
     /** What the feature does to one column. */
@@ -129,7 +136,7 @@ public class LineaeFeature extends Feature<LineaeFeature.Config> {
             return new Mark(-2, Mark.CHAOS);
         }
         double d = crack(t, cfg, x, z);
-        if (d > 3.2) {
+        if (d > 1.6 + cfg.margin()) {
             return Mark.EMPTY;
         }
         if (d < 0.45) {
@@ -141,7 +148,7 @@ public class LineaeFeature extends Feature<LineaeFeature.Config> {
         }
         // stained flanks fade out irregularly
         SimplexNoise n = Columns.noise(t.seed(), 78);
-        return n.getValue(x / 7.0, z / 7.0) > (d - 1.6) / 1.6 * 1.6 - 0.6 ? new Mark(0, Mark.STAIN) : Mark.EMPTY;
+        return n.getValue(x / 7.0, z / 7.0) > (d - 1.6) / cfg.margin() * 1.6 - 0.6 ? new Mark(0, Mark.STAIN) : Mark.EMPTY;
     }
 
     @Override

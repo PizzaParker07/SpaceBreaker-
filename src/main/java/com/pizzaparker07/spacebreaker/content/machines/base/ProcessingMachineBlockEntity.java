@@ -18,13 +18,91 @@ import java.util.List;
  * A machine that runs {@link ProcessingRecipe}s: picks the recipe matching its input slots / tool slot /
  * input tank, draws FE every tick while working and delivers items to output slots and fluids to output tanks.
  */
-public class ProcessingMachineBlockEntity extends MachineBlockEntity {
+public class ProcessingMachineBlockEntity extends MachineBlockEntity implements software.bernie.geckolib.animatable.GeoBlockEntity {
     protected final MachineSpec spec;
     @Nullable protected ProcessingRecipe current;
 
     public ProcessingMachineBlockEntity(MachineSpec spec, BlockPos pos, BlockState state) {
         super(spec.type().get(), pos, state, spec.layout(), spec.energyCapacity(), spec.maxReceive(), 0, spec.tanks());
         this.spec = spec;
+    }
+
+    // ------------------------------------------------------------------ flagship look (GeckoLib model, live screen)
+
+    /** This machine's id; its GeckoLib model, if it has one, is geo/block/&lt;id&gt;.geo.json. */
+    public String modelName() {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath();
+    }
+
+    /** Drawn as a GeckoLib model with a live screen (listed in MachinesModule.ANIMATED_MODELS). */
+    public boolean flagship() {
+        return com.pizzaparker07.spacebreaker.content.machines.MachinesModule.ANIMATED_MODELS.contains(modelName());
+    }
+
+    @Override
+    protected boolean liveScreen() {
+        return flagship();
+    }
+
+    public boolean running() {
+        return getBlockState().hasProperty(MachineBlock.LIT) && getBlockState().getValue(MachineBlock.LIT);
+    }
+
+    private software.bernie.geckolib.animation.RawAnimation anim(String name) {
+        return software.bernie.geckolib.animation.RawAnimation.begin().thenLoop("animation." + modelName() + "." + name);
+    }
+
+    private final software.bernie.geckolib.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+
+    /**
+     * Three controllers, used only when the machine is drawn as a GeckoLib model: the machine (its working
+     * animation or idle, blended over 8 ticks so moving parts run down), the light rail by state (chase while
+     * running, amber blink without power, red blink with a full output) and the beacon. Every flagship model has
+     * these animations (tools/models/sbgeo: parts.flagship_animations).
+     */
+    @Override
+    public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
+        var working = anim("working");
+        var idle = anim("idle");
+        var lightsWorking = anim("lights_working");
+        var lightsNoPower = anim("lights_no_power");
+        var lightsFault = anim("lights_fault");
+        var lightsOff = anim("lights_off");
+        var beacon = anim("beacon");
+        controllers.add(new software.bernie.geckolib.animation.AnimationController<>(this, "machine", 8,
+                s -> s.setAndContinue(running() ? working : idle)));
+        controllers.add(new software.bernie.geckolib.animation.AnimationController<>(this, "lights", 0, s -> s.setAndContinue(switch (status) {
+            case 1 -> lightsNoPower;
+            case 2 -> lightsFault;
+            default -> running() ? lightsWorking : lightsOff;
+        })));
+        controllers.add(new software.bernie.geckolib.animation.AnimationController<>(this, "beacon", 0, s -> s.setAndContinue(beacon)));
+    }
+
+    @Override
+    public software.bernie.geckolib.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache() {
+        return geoCache;
+    }
+
+    /** Client only: the charge graph on the live screen, one sample per half second, newest last (0..1). */
+    public final float[] chargeHistory = new float[40];
+    /** Client only: game time of the last graph sample, -1 before the first. */
+    public long chargeSampledAt = -1;
+
+    /** Client: takes a graph sample every 10 ticks (the renderer calls this each frame). */
+    public void sampleCharge(long gameTime) {
+        if (chargeSampledAt >= 0 && gameTime - chargeSampledAt < 10) {
+            return;
+        }
+        float f = energy.getEnergyStored() / (float) Math.max(1, energy.getMaxEnergyStored());
+        if (chargeSampledAt < 0) {
+            java.util.Arrays.fill(chargeHistory, f);
+        } else {
+            System.arraycopy(chargeHistory, 1, chargeHistory, 0, chargeHistory.length - 1);
+            chargeHistory[chargeHistory.length - 1] = f;
+        }
+        chargeSampledAt = gameTime;
     }
 
     public @Nullable ProcessingRecipe currentRecipe() {

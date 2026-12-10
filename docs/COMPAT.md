@@ -87,7 +87,7 @@ follow the Sun, which only the Overworld programs give. So we keep the Overworld
 | `client/ClippedLines` | outline boxes cut just in front of the camera: Iris's line programs stretch an edge that runs behind the camera across the view. |
 | `client/LodDepth` | Distant Horizons' depth texture through its API, so the sky and haze passes keep LOD terrain. |
 | `ShaderSkyPass.spaceView` | a hook (default off) for features that turn a vanilla-sky world's sky into space for a while (rocketry's seamless ascent and descent on Earth): while it answers true, the pack's sky and clouds are replaced there as in our space worlds, so the climb ends in the same sky the orbit shows. |
-| `client/DhCompat` | what Distant Horizons draws, by reflection: `active()`, `lodReachBlocks()` (its LOD distance), `curvatureRatio()` (its earth curvature setting), `lodUnder(x, z)` (LOD data in that column), `hideLods(boolean)` and `hideFog(boolean)` hold DH's LOD pass and its fog pass back by cancelling DH's before-render and before-fog events (`DhRenderGate`, `DhFogGate`, compiled against DH but loaded only when it is there), lifted on logout. No DH setting is touched. **Do not override DH's `renderingEnabled` through its config API:** in DH 3.3 that setting is linked to its quick render toggle, whose listener saves the override to `config/DistantHorizons.toml` (`rendererMode = "DISABLED"`), so a player's LODs stayed off for good after one rocket flight (found by the integrator, b302218e and earlier). Cancelling the before-render event is what DH itself does for dimensions the player told it to ignore. Verified by the integrator on f08bce96 with DH 3.3.3 (whole 69+70 flight): `rendererMode` stays `DEFAULT` after the run, DH is seen (LOD reach 4096 blocks), the sky wedge and band are gone, and DH's fog is off in space worlds (black Moon sky). The state is read again every game tick, and at the latest every quarter second or on a world change (DH's API objects appear only after its start-up; game time can stand still); the first reading in a world is logged once ("Distant Horizons seen: …"). Every reason it reports DH as off is logged once as an INFO line starting "DH state:" (not in the mod list or classes not visible, `Delayed.configs` still null, the rendering switch's value and type). DH's classes are taken from the class loader of its NeoForge entry class. In airless worlds (orbits, the Moon) DH's fog is always held back (it would paint them with the Overworld's haze), on top of what `hideFog` asks for; a client tick keeps this current. The curvature and terrain-data parts are looked up separately, so one a DH version lacks only switches off what needs it. For effects that hand the ground over high up (the seamless ascent's planet ball): DH draws its LODs after our terrain passes wherever the depth is still far, so far LOD ground shows around a ball that only covers the normal terrain. |
+| `client/DhCompat` | what Distant Horizons draws, by reflection: `active()`, `lodReachBlocks()` (its LOD distance), `curvatureRatio()` (its earth curvature setting), `lodUnder(x, z)` (LOD data in that column), `hideLods(boolean)` and `hideFog(boolean)` hold DH's LOD pass and its fog pass back by cancelling DH's before-render and before-fog events (`DhRenderGate`, `DhFogGate`, compiled against DH but loaded only when it is there), lifted on logout. No DH setting is touched. **Do not override DH's `renderingEnabled` through its config API:** in DH 3.3 that setting is linked to its quick render toggle, whose listener saves the override to `config/DistantHorizons.toml` (`rendererMode = "DISABLED"`), so a player's LODs stayed off for good after one rocket flight (found by the integrator, b302218e and earlier). `lodUnder` passes DH a soft terrain-data cache (`createSoftCache`, one per world, closed on logout): DH 3.3.3 refuses a column query without one ("Missing [IDhApiTerrainDataCache]"), so every query failed and LOD-aware hand-overs never saw LOD ground (integrator, r67). Under a shader pack DH draws its translucent LODs (water) in a deferred pass announced by its own `DhApiBeforeDeferredRenderEvent`, which DH fires by that class: `DhDeferredRenderGate` cancels it too, or the LOD water stays as a pale square sheet 4096 blocks across over the planet ball (integrator, r66). Cancelling the before-render event is what DH itself does for dimensions the player told it to ignore. In orbit worlds (`SpaceWorlds.Kind.ORBIT`: Earth orbit, the shared orbit, the Earth–Moon scene) the LODs are always held back, on top of what `hideLods` asks for (a client tick keeps it current): DH builds LODs for those void pocket worlds too and drew them as a flat, light blue plane with stepped edges where the Earth ball should be (integrator, ship garage under Complementary with DH, dd85fa04). Surfaces (Moon, Mars, ...) keep their LODs. DH still builds LOD data for those worlds ("Unknown Chunk Generator detected: PlanetChunkGenerator"); stopping that would need DH's per-dimension settings, which live in the player's config file, so it is left alone. Verified by the integrator on f08bce96 with DH 3.3.3 (whole 69+70 flight): `rendererMode` stays `DEFAULT` after the run, DH is seen (LOD reach 4096 blocks), the sky wedge and band are gone, and DH's fog is off in space worlds (black Moon sky). The state is read again every game tick, and at the latest every quarter second or on a world change (DH's API objects appear only after its start-up; game time can stand still); the first reading in a world is logged once ("Distant Horizons seen: …"). Every reason it reports DH as off is logged once as an INFO line starting "DH state:" (not in the mod list or classes not visible, `Delayed.configs` still null, the rendering switch's value and type). DH's classes are taken from the class loader of its NeoForge entry class. In airless worlds (orbits, the Moon) DH's fog is always held back (it would paint them with the Overworld's haze), on top of what `hideFog` asks for; a client tick keeps this current. The curvature and terrain-data parts are looked up separately, so one a DH version lacks only switches off what needs it. For effects that hand the ground over high up (the seamless ascent's planet ball): DH draws its LODs after our terrain passes wherever the depth is still far, so far LOD ground shows around a ball that only covers the normal terrain. |
 
 Full-screen effects and HUDs stay in the GUI layer (drawn on top of the pack's final frame) — unchanged.
 
@@ -269,7 +269,15 @@ are far below a real GPU; the relative numbers matter) and GL timer queries (`-D
 - Sodium is slower than vanilla on llvmpipe (it is tuned for GPUs); not a mod issue. Chunk generation is the same with
   and without Sodium/Iris (server side), Mars being the most expensive terrain.
 - `GhostBlocks`: 16 ghost blocks ≈ 0.15–0.23 ms/frame GPU (vanilla, llvmpipe).
-- Optimisations: the duplicate sky inside the pack's world pass is skipped (`SkipPackSkyMixin`); the haze pass only
+- Optimisations: the duplicate sky inside the pack's world pass is skipped (`SkipPackSkyMixin`), but only while
+  ours replaces it fully (`ShaderSkyPass.replacesPackSkyFully()`: a space world, or the space view at full strength);
+  during a partial hand-over of the seamless ascent ours is blended over the pack's, which is then still drawn
+  (3fd0468b; checked by the integrator with DH + Complementary, k 0.05–0.89: no cut or black band. Also checked without DH
+  under BSL v10.1.9 and MakeUp UltraFast 9.6b, which draw the sky through `gbuffers_skybasic`: the whole climb and
+  the re-entry blend smoothly from the pack's day sky into ours, no cut, no black band, no second sun; the night pad's
+  floodlight beams keep their fades; the Moon's sky is black with the Earth in place. Contact sheets
+  `docs/screenshots/compat/skybasic_{bsl,makeup}_ascent_pad_moon.jpg`. Pack look, not ours: MakeUp lights the rocket
+  in the mid climb almost black from behind and washes the ball in its teal fog until the space view is in); the haze pass only
   runs where it changes something and can be switched off (`atmosphereHaze`). Further steps if needed on real
   hardware: half-resolution sky target, merging the two haze draws.
 
@@ -482,6 +490,61 @@ environment; the plugins compile against both APIs and the line itself is covere
   (`station_stage1_machines_vanilla_vs_iris.jpg`: rows 55, 56 before, 56 with the clipped outline, 57, 58, and the
   excavator with its bucket wheel; vanilla left, Complementary right). The station modules, the voxel Earth below,
   and the reworked and animated machines (`machine_lineup`) look the same under the pack apart from its lighting.
+
+- **Light beams under a pack (`LateEffects.drawAfterPack`, rocketry 0e1873e3):** the pad floodlight beams are soft
+  `beaconBeam` cones that fade along their length and towards their silhouette through the vertex alpha. Complementary's
+  program for beacon beams ignores that alpha, so they became bright opaque sheets filling the sky behind the pad, cut
+  by the pack's clouds. `drawAfterPack` defers such draws to the end of the frame whenever a pack is active (in any
+  world, unlike `drawOrDefer`), where they are drawn with the vanilla shader over the finished image and the scene's
+  depth: the fades are back and the tower and the rocket still hide the beam behind them
+  (`floodlight_beams_after_pack.jpg`: night top, dusk bottom; columns no pack, pack before, pack after). The beams get
+  none of the pack's fog or lighting, which suits light.
+
+- **Our `_n` / `_s` maps and Complementary's material mode:** Complementary Reimagined ships with
+  `RP_MODE=1` ("Integrated PBR+"): it works out materials and glows itself, from the vanilla block ids in its
+  `block.properties`, and reads no resource-pack or mod `_n` / `_s` maps at all. Our maps (normals, smoothness, metalness,
+  emission in the alpha of `_s`, 0–254 = glowing, 255 = none) are used only with `RP_MODE=3` (labPBR, an option in the
+  pack's menu; for tests `run-showcase/shaderpacks/<pack>.zip.txt` with `RP_MODE=3`). With it the station's rivets and
+  panel seams get their relief, the floodlight faces and the tower's lamp boxes glow, and the position-light lenses
+  brighten (`complementary_default_vs_labpbr.jpg`, rocketry 3f4d978e: left default, right labPBR; station, night pad,
+  tower). So the look of a modded block under a pack's default settings rests on its base texture, its model and the
+  light it gives off; maps are a bonus for labPBR players. A lens that must read as lit with any pack needs light
+  emission (block light level) or full-bright faces as well as `_s` emission. Earlier notes here that "the `_s` maps
+  give the metal shine" under Complementary were wrong: that shine was the pack's own integrated PBR.
+
+- **New space dimensions must be classified (`SpaceWorlds.classify`):** a dimension our sky draws but `classify`
+  does not know counts as `VANILLA`, so under a pack the pack's own day sky, clouds and fog fill it. The Earth–Moon
+  travel scene (`spacebreaker:space_earth_moon`, spaceflight stage b) showed exactly that with Complementary: a pale
+  blue day sky with clouds around the spacecraft. It is now `ORBIT` (`CompatGameTests` checks it). Any new space or
+  orbit dimension needs a line there (or a celestial body whose `orbitDimension` names it).
+
+- **Distant Horizons' terrain queries never complete in single player (draft bug report, not filed):** our
+  `lodUnder` asks DH which columns hold LOD data. Drafted for DH's issue tracker, to be filed by the owner if wanted:
+
+  > **DH version:** 3.3.3 (NeoForge 1.21.1, file `DistantHorizons-3.3.3-1.21.1-fabric-neoforge.jar`), with Sodium
+  > 0.8.13 and Iris 1.8.14-beta.1 (Complementary Reimagined r5.9.3); same without a shader pack.
+  > **Call:** `DhApi.Delayed.terrainRepo.getColumnDataAtBlockPos(levelWrapper, x, z, terrainRepo.createSoftCache())`
+  > from a mod, in single player, with the level wrapper from `DhApi.Delayed.worldProxy.getSinglePlayerLevel()` (also
+  > tried every wrapper from `getAllLoadedLevelsWithDimensionNameLike`: `ClientLevelWrapper` and `ServerLevelWrapper`).
+  > **Expected:** a `DhApiResult` with the column's data points (LOD terrain is visibly drawn around the player), or a
+  > failure result.
+  > **Actual:** with a `null` cache the call fails at once ("Missing [IDhApiTerrainDataCache] ..."). With a soft cache it
+  > never returns: `DhApiTerrainDataRepo.getTerrainDataColumnArray` calls `FullDataSourceProviderV2.getAsync(sectionPos)`,
+  > which is `CompletableFuture.supplyAsync(..., ThreadPoolUtil.getFileHandlerExecutor())`, then `get()` without a
+  > timeout; the task is never picked up (a thread dump shows no file-handler thread working, DH's other threads idle:
+  > Full Data Migration waiting in `take`, DataSource Request Ticker and Chunk Update Queue sleeping, World Gen Queue
+  > waiting). Called on the render thread this freezes the game for good.
+  > **Steps:** new single-player world with DH (distant generation on), wait until LODs are drawn around the spawn,
+  > call the method above from any thread (e.g. a client tick handler), see it never return (jstack: parked in
+  > `CompletableFuture.get` at `DhApiTerrainDataRepo.getTerrainDataColumnArray:260`).
+  > **Suggestion:** a timeout on that `get`, or a failure result when the file handler executor cannot take the task.
+
+  Our side: queries run on their own thread (`compat.AsyncProbe`); after 3 s without an answer they stop and
+  `lodUnder` falls back to `LodDepth.coverage()` (share of the screen where DH's depth texture shows LOD terrain, a
+  16×9 grid read back through a pixel-pack buffer, only while something asks for it). Verified by the integrator (r71, 4c5f656f,
+  llvmpipe + Iris + Complementary + DH 3.3.3): "dh-wait: 16/16 … ready" and "LOD flight true" at the start of the
+  flight. DH needs a while after a world loads before it draws LODs (about 2900 ticks, ~2.5 min, in that run); until
+  then `lodFlight` starts false, and a launch before that point hands over the old way, without LOD ground.
 
 ## 8. Notes for 1.1, dynamic lights
 

@@ -565,7 +565,13 @@ public final class BlockyBodyRenderer {
                     return;
                 }
                 ring = null;
-                alpha *= 1F - ball;
+                // the cube gives way faster than the ball comes in, so its dark night side does not hang over the ball
+                // as a see-through box while both are half drawn
+                alpha *= (1F - ball) * (1F - ball);
+            } else if (n == APPROACH) {
+                // flying in: keep the ball's level of detail following the size while the cube still shows, so the ball
+                // comes in at the right fineness (with its colours ready) instead of starting coarse and stepping up
+                lod(map, BlockyBodyMesh.Style.VOXEL, body, LEVELS[LEVELS.length - 1]);
             }
             flatCube = true;
             try {
@@ -625,6 +631,11 @@ public final class BlockyBodyRenderer {
             if (t < 1F) {
                 // cross-fade: the old level underneath, the new one fading in over it
                 cached(pose, style, lod.previous, map, body, sun, night, tint, alpha);
+                if (!sceneDepth) {
+                    // the two levels' steps cross each other: with a shared depth the new one would show only where it
+                    // sticks out, in stripes; in the sky it is simply laid over the old one
+                    RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+                }
                 cached(pose, style, lod.current, map, body, sun, night, tint, alpha * t);
             } else {
                 lod.previous = 0;
@@ -1292,14 +1303,37 @@ public final class BlockyBodyRenderer {
                 ColorMap m = texture(Spacebreaker.id("textures/environment/orbit_moon.png"));
                 return m;
             });
-            // these maps start at longitude 0 on the left edge
-            case "mars", "venus", "mercury" -> SURFACES.computeIfAbsent(body, k -> {
+            // these maps start at longitude 0 on the left edge (the outer worlds' maps are drawn bold enough for
+            // balls of 8 to 24 blocks, so they need no extra features like Mars)
+            case "mars", "venus", "mercury", "jupiter", "saturn", "uranus", "neptune", "io", "europa", "ganymede", "callisto",
+                 "titan", "enceladus", "triton" -> SURFACES.computeIfAbsent(body, k -> {
                 ColorMap m = texture(Spacebreaker.id("textures/environment/orbit_" + k + ".png"));
                 ColorMap base = k.equals("mars") ? marsFeatures(m) : m;
                 ColorMap shifted = (lon, lat) -> base.argb(lon + Math.PI, lat);
                 PIXEL_MAPS.put(shifted, new PixelMap(Spacebreaker.id("textures/environment/orbit_" + k + ".png"), null, 1F));
                 return shifted;
             });
+            default -> null;
+        };
+    }
+
+    /** A thin band of air along a body's outline, for {@link #drawLimb}: colour (rgb), opacity and thickness. */
+    public record Limb(int rgb, float alpha, float thickness) {
+    }
+
+    /**
+     * The air band round an outer world seen from space, or null for a body without one worth drawing (Io, Europa,
+     * Ganymede, Callisto, Enceladus): the giants' high haze, Titan's thick orange smog (the plainest of all), and
+     * Triton's very thin nitrogen.
+     */
+    public static Limb limb(String body) {
+        return switch (body) {
+            case "jupiter" -> new Limb(0xE8DCC0, 0.5F, 0.015F);
+            case "saturn" -> new Limb(0xF0E2B8, 0.45F, 0.015F);
+            case "uranus" -> new Limb(0xB8E8EC, 0.6F, 0.02F);
+            case "neptune" -> new Limb(0x7FA8F0, 0.6F, 0.02F);
+            case "titan" -> new Limb(0xE89A40, 0.9F, 0.06F);
+            case "triton" -> new Limb(0xC8D8F0, 0.25F, 0.008F);
             default -> null;
         };
     }

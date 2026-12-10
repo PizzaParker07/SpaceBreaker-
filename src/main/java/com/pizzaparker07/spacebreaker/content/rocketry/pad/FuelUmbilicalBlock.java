@@ -21,8 +21,25 @@ public class FuelUmbilicalBlock extends TowerAttachmentBlock {
     public static final MapCodec<FuelUmbilicalBlock> CODEC = simpleCodec(FuelUmbilicalBlock::new);
     private static final VoxelShape SHAPE = Block.box(3, 2, 3, 13, 14, 16);
 
+    /** True while the lines reach the rocket; false once they have let go at liftoff (they hang down). */
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty CONNECTED =
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("connected");
+
     public FuelUmbilicalBlock(Properties properties) {
         super(properties);
+        registerDefaultState(defaultBlockState().setValue(CONNECTED, true));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(CONNECTED);
+    }
+
+    /** Drawn by its block entity (GeckoLib); the JSON model stays for the item and particles. */
+    @Override
+    protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override
@@ -42,6 +59,7 @@ public class FuelUmbilicalBlock extends TowerAttachmentBlock {
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? createTickerHelper(type, RocketryModule.FUEL_UMBILICAL_BE.get(), FuelUmbilicalBlockEntity::clientTick) : null;
+        return createTickerHelper(type, RocketryModule.FUEL_UMBILICAL_BE.get(),
+                level.isClientSide ? FuelUmbilicalBlockEntity::clientTick : FuelUmbilicalBlockEntity::serverTick);
     }
 }

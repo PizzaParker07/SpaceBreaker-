@@ -32,7 +32,9 @@ public class WarningLightRenderer implements BlockEntityRenderer<WarningLightBlo
     @Override
     public void render(WarningLightBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         BlockState state = be.getBlockState();
-        if (be.getLevel() == null || !state.hasProperty(WarningLightBlock.LIT) || !state.getValue(WarningLightBlock.LIT)) {
+        if (be.getLevel() == null || !state.hasProperty(WarningLightBlock.LIT) || !state.getValue(WarningLightBlock.LIT)
+                || state.getValue(WarningLightBlock.COLOR) != WarningLightBlock.Colour.AMBER) {
+            // (red and green lights only blink or glow: their lens textures do that)
             return;
         }
         float turn = ((be.getLevel().getGameTime() % TURN_TICKS) + partialTick) / TURN_TICKS * 360F;

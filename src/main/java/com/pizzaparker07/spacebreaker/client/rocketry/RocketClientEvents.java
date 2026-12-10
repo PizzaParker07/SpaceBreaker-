@@ -32,6 +32,7 @@ public final class RocketClientEvents {
     private static int unseated;
     private static final java.util.Map<Integer, EngineSound> SOUNDS = new java.util.HashMap<>();
     private static final java.util.Map<Integer, EngineSound> ENTRY_SOUNDS = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, EngineSound> BUFFET_SOUNDS = new java.util.HashMap<>();
 
     private RocketClientEvents() {
     }
@@ -88,6 +89,7 @@ public final class RocketClientEvents {
             staging(level, rocket, rocket == ridden, quality);
             loop(mc, rocket, SOUNDS, EngineSound.Kind.ENGINE);
             loop(mc, rocket, ENTRY_SOUNDS, EngineSound.Kind.REENTRY);
+            loop(mc, rocket, BUFFET_SOUNDS, EngineSound.Kind.BUFFET);
             if (rocket.burning()) {
                 boolean riding = rocket == ridden;
                 double ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, rocket.getBlockX(), rocket.getBlockZ());
@@ -113,6 +115,7 @@ public final class RocketClientEvents {
         shake = Mth.lerp(0.25F, shake, targetShake);
         SOUNDS.values().removeIf(EngineSound::isStopped);
         ENTRY_SOUNDS.values().removeIf(EngineSound::isStopped);
+        BUFFET_SOUNDS.values().removeIf(EngineSound::isStopped);
         MissionVoice.tick(ridden);
     }
 
@@ -185,7 +188,7 @@ public final class RocketClientEvents {
         if ((state == FlightState.IDLE || state == FlightState.COUNTDOWN) && !airless && rocket.fuelFraction() > 0.05 && rng.nextInt(4) == 0) {
             double h = rng.nextDouble() * geo.payloadBottom() / 16.0;
             double a = rng.nextDouble() * Math.PI * 2;
-            level.addParticle(ParticleTypes.CLOUD, x + Math.cos(a) * 1.05, y + h, z + Math.sin(a) * 1.05,
+            level.addParticle(ParticleTypes.WHITE_SMOKE, x + Math.cos(a) * 1.05, y + h, z + Math.sin(a) * 1.05,
                     Math.cos(a) * 0.03, -0.01, Math.sin(a) * 0.03);
         }
         if (!rocket.burning()) {
@@ -234,6 +237,22 @@ public final class RocketClientEvents {
             double vz = along ? side * speed * 0.55 : rng.nextGaussian() * 0.07;
             level.addAlwaysVisibleParticle(com.pizzaparker07.spacebreaker.content.rocketry.RocketryParticles.STEAM.get(), true,
                     x + vx * 4, ground + 1.0 + rng.nextDouble() * 0.8, z + vz * 4, vx, 0.004 + rng.nextDouble() * 0.01, vz);
+        }
+        // sparks and burning debris thrown out of the trench with the flame
+        if (state == FlightState.ASCENT && h < 20 || state == FlightState.COUNTDOWN && rocket.timer() < RocketEntity.IGNITION_TICKS - 10) {
+            for (int i = 0; i < quality; i++) {
+                int side = rng.nextBoolean() ? 1 : -1;
+                double sp = 0.4 + rng.nextDouble() * 0.6;
+                level.addParticle(rng.nextInt(3) == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME, x + side * 1.6, ground + 0.6, z + rng.nextGaussian() * 0.6,
+                        side * sp, 0.12 + rng.nextDouble() * 0.25, rng.nextGaussian() * 0.15);
+            }
+        }
+        // and the cloud boiling up out of the trench itself: billows rising beside the rocket, faster at full thrust
+        if (rng.nextFloat() < quality * 0.18F * power) {
+            double a = rng.nextDouble() * Math.PI * 2, r = 2.2 + rng.nextDouble() * 1.5;
+            level.addAlwaysVisibleParticle(com.pizzaparker07.spacebreaker.content.rocketry.RocketryParticles.STEAM.get(), true,
+                    x + Math.cos(a) * r, ground + 0.6, z + Math.sin(a) * r,
+                    Math.cos(a) * 0.05, 0.08 + rng.nextDouble() * 0.1 * power, Math.sin(a) * 0.05);
         }
     }
 
