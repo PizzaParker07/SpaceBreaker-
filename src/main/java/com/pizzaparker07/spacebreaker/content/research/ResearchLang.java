@@ -117,6 +117,14 @@ final class ResearchLang {
         l.add("gui.spacebreaker.tablet.footer", "1-5: apps · Esc: close", "1-5: uygulamalar · Esc: kapat");
         l.add("gui.spacebreaker.tablet.footer.app", "0: home · 1-5: apps · Esc: back", "0: ana ekran · 1-5: uygulamalar · Esc: geri");
         l.add("gui.spacebreaker.tablet.tab.map", "Map", "Harita");
+        // cockpit displays (labels fitted by client/ui/TextFit; see CockpitLayout)
+        l.add("cockpit.spacebreaker.lamp.low_fuel", "LOW FUEL", "DÜŞÜK YAKIT");
+        l.add("cockpit.spacebreaker.lamp.gear", "LANDING GEAR", "İNİŞ TAKIMI");
+        l.add("cockpit.spacebreaker.lamp.assist", "LANDING ASSIST", "DESTEK");
+        l.add("cockpit.spacebreaker.lamp.emergency", "EMERGENCY RETURN", "ACİL DÖNÜŞ");
+        l.add("cockpit.spacebreaker.page.thrust", "THRUST / FUEL", "İTKİ / YAKIT");
+        l.add("cockpit.spacebreaker.page.flight", "FLIGHT", "UÇUŞ");
+        l.add("cockpit.spacebreaker.page.nav", "NAV", "NAV");
         l.add("gui.spacebreaker.tablet.planets.orbit", "%s AU from the Sun · day %s · year %s", "Güneş'e %s AB · gün %s · yıl %s");
         l.add("gui.spacebreaker.tablet.planets.days", "days", "gün");
         l.add("gui.spacebreaker.tablet.planets.years", "years", "yıl");

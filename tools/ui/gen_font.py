@@ -5,6 +5,7 @@
 Writes
   src/main/resources/assets/spacebreaker/textures/font/flight.png   (16 glyphs a row, 64x96 px cells, white on clear)
   src/main/resources/assets/spacebreaker/font/flight.json           (a bitmap provider: 12 GUI px tall, ascent 9)
+  src/main/resources/assets/spacebreaker/ui/flight_widths.json      (each glyph's advance as the game measures it)
   docs/screenshots/ui/font_specimen.png                             (every glyph, plus sample lines)
 The atlas is drawn at 4 px per font unit, so it is about four times the resolution of the GUI at scale 1 and stays
 sharp at GUI scale 2 to 4.
@@ -72,8 +73,30 @@ def main():
     with open(os.path.join(font_dir, 'flight.json'), 'w', encoding='utf-8') as f:
         json.dump(provider, f, indent=2, ensure_ascii=False)
         f.write('\n')
+    widths(atlas, chars, provider)
     specimen()
     print(f'{len(chars)} glyphs, atlas {atlas.size[0]}x{atlas.size[1]}')
+
+
+def widths(atlas, chars, provider):
+    """The advance of every glyph in GUI pixels exactly as the game works it out for a bitmap font (the rightmost
+    non-clear column of the cell, scaled to the provider's height, rounded, plus one), for TextFit's tests."""
+    height = provider['providers'][1]['height']
+    scale = height / CELL_H
+    alpha = atlas.getchannel('A')
+    out = {}
+    for i, ch in enumerate(chars):
+        cx, cy = (i % COLS) * CELL_W, (i // COLS) * CELL_H
+        cell = alpha.crop((cx, cy, cx + CELL_W, cy + CELL_H))
+        bbox = cell.getbbox()
+        w = 0 if bbox is None else bbox[2]
+        out[ch] = int(0.5 + w * scale) + 1
+    out[' '] = provider['providers'][0]['advances'][' ']
+    path = os.path.join(ASSETS, 'ui', 'flight_widths.json')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'height': height, 'advances': out}, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write('\n')
 
 
 def specimen():
