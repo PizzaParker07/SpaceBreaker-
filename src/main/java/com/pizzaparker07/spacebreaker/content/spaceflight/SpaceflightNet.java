@@ -44,12 +44,14 @@ public final class SpaceflightNet {
         }
     }
 
-    /** A pilot's command: flight assist, time warp, drop into the station pocket. */
+    /** A pilot's command: flight assist, time warp, drop into the station pocket, hold for the emergency return. */
     public record ControlPayload(int entityId, int action) implements CustomPacketPayload {
         public static final int TOGGLE_ASSIST = 0;
         public static final int WARP_UP = 1;
         public static final int WARP_DOWN = 2;
         public static final int POCKET = 3;
+        /** Sent every tick while the pilot holds sneak: the emergency return's countdown runs on it. */
+        public static final int EMERGENCY = 4;
         public static final Type<ControlPayload> TYPE = new Type<>(Spacebreaker.id("ship_control"));
         public static final StreamCodec<ByteBuf, ControlPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, ControlPayload::entityId, ByteBufCodecs.VAR_INT, ControlPayload::action, ControlPayload::new);

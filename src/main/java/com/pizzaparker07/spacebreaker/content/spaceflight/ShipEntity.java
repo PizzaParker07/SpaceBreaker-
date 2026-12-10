@@ -74,7 +74,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
     /** From here a soft wall eases the craft back; it can never pass {@link #POCKET_EXIT} on its own, blocks. */
     public static final double POCKET_WALL = 225;
     /** Where a craft entering a pocket appears (and faces the origin from). */
-    public static final Vec3 POCKET_ARRIVAL = new Vec3(0, 160, 200);
+    public static final Vec3 POCKET_ARRIVAL = new Vec3(0, 160, 120);
     /** Altitude of a station's orbit (the pocket's), m. */
     public static final double STATION_ALTITUDE = 400_000;
     /** Surface map scale for landing spots: blocks per degree of longitude. */
@@ -644,7 +644,21 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     /** Crew may not step out into the travel scene: it is only a picture of space, with nothing to stand on. */
     public boolean mayDismount(Entity passenger) {
-        return moving || mode() != SCENE || !passenger.isAlive() || isRemoved();
+        return moving || !passenger.isAlive() || isRemoved() || (mode() != SCENE && !crewHeld());
+    }
+
+    /** How long the crew stays seated after an emergency return, ticks (sneak may still be held from the countdown). */
+    public static final int EMERGENCY_SETTLE = 40;
+    private long holdCrewUntil = Long.MIN_VALUE;
+
+    /** Keeps the crew seated for a while (a fresh press of sneak afterwards lets them out as usual). */
+    public void holdCrew(int ticks) {
+        holdCrewUntil = level().getGameTime() + ticks;
+    }
+
+    /** Whether the crew is still being kept seated after an emergency return. */
+    public boolean crewHeld() {
+        return level().getGameTime() < holdCrewUntil;
     }
 
     @Override
@@ -778,6 +792,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                     player.displayClientMessage(Component.translatable("message.spacebreaker.ship.warp", next), true);
                 }
             }
+            case SpaceflightNet.ControlPayload.EMERGENCY -> holdEmergency();
             case SpaceflightNet.ControlPayload.POCKET -> {
                 if (atPocketEdge() && level() instanceof ServerLevel here) {
                     leavePocket(here);
@@ -1314,9 +1329,23 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
      * orbit the pocket key does not work either. Holding sneak for {@link #EMERGENCY_HOLD} ticks counts down (the HUD
      * shows it), then {@link #emergencyReturn} brings craft and crew home.
      */
+    /** The tick the pilot's client last said sneak was held (the server's own sneak flag is reset while riding). */
+    private int emergencyHeldAt = Integer.MIN_VALUE / 2;
+
+    /** Whether the pilot holds sneak now: their client says so every tick (a tick or two late is still held). */
+    public boolean emergencyHeld() {
+        Player p = pilot();
+        return p != null && (p.isShiftKeyDown() || tickCount - emergencyHeldAt <= 3);
+    }
+
+    /** Counts a tick of the pilot holding sneak, as their client reports it (for tests and the client's packet). */
+    public void holdEmergency() {
+        emergencyHeldAt = tickCount;
+    }
+
     private boolean tickEmergency(ServerLevel level) {
         Player p = pilot();
-        if (mode() != SCENE || p == null || !p.isShiftKeyDown()) {
+        if (mode() != SCENE || p == null || !emergencyHeld()) {
             emergencyTicks = 0;
             return false;
         }
@@ -1346,7 +1375,11 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
             }
         }
         if (pocket != null) {
-            handOff(pocket, POCKET_ARRIVAL, Vec3.ZERO, POCKET);
+            // the pilot may still be holding sneak from the countdown: do not tip them out into the pocket
+            ShipEntity home = handOff(pocket, POCKET_ARRIVAL, Vec3.ZERO, POCKET);
+            if (home != null) {
+                home.holdCrew(EMERGENCY_SETTLE);
+            }
             return;
         }
         // no pocket to go to: the crew to their respawn point, the craft parked on the ground by the world spawn
