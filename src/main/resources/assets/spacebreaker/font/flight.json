@@ -1,0 +1,26 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        " ": 3.5
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "spacebreaker:font/flight.png",
+      "height": 12,
+      "ascent": 9,
+      "chars": [
+        "ABCDEFGHIJKLMNOP",
+        "QRSTUVWXYZÇĞİÖŞÜ",
+        "ÂÎÛabcdefghiıjkl",
+        "mnopqrstuvwxyzçğ",
+        "öşüâîû0123456789",
+        ".,:;·-–+=×/%°Δ()",
+        "[]!?<>'\"|_#←→↑↓▲",
+        "▼\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ]
+    }
+  ]
+}
