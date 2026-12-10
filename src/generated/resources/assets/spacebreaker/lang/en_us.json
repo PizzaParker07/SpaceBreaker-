@@ -1446,6 +1446,7 @@
   "key.spacebreaker.launch": "Launch / abort countdown",
   "key.spacebreaker.research": "Mission tablet: research tree",
   "key.spacebreaker.ship_assist": "Spacecraft: Flight Assist",
+  "key.spacebreaker.ship_free_look": "Spacecraft: Look Around (hold)",
   "key.spacebreaker.ship_pocket": "Spacecraft: Join Station Orbit",
   "key.spacebreaker.ship_warp_down": "Spacecraft: Slower Time",
   "key.spacebreaker.ship_warp_up": "Spacecraft: Faster Time",

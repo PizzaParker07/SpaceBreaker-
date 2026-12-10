@@ -52,6 +52,8 @@ public final class SpaceflightNet {
         public static final int POCKET = 3;
         /** Sent every tick while the pilot holds sneak: the emergency return's countdown runs on it. */
         public static final int EMERGENCY = 4;
+        /** Sent every tick while the pilot holds the free-look key: the hull holds its heading. */
+        public static final int FREE_LOOK = 5;
         public static final Type<ControlPayload> TYPE = new Type<>(Spacebreaker.id("ship_control"));
         public static final StreamCodec<ByteBuf, ControlPayload> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, ControlPayload::entityId, ByteBufCodecs.VAR_INT, ControlPayload::action, ControlPayload::new);

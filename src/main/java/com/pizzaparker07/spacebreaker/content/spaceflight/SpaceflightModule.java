@@ -73,6 +73,7 @@ public final class SpaceflightModule implements SbModule {
         lang.add("key.spacebreaker.ship_warp_up", "Spacecraft: Faster Time", "Uzay Aracı: Zamanı Hızlandır");
         lang.add("key.spacebreaker.ship_warp_down", "Spacecraft: Slower Time", "Uzay Aracı: Zamanı Yavaşlat");
         lang.add("key.spacebreaker.ship_pocket", "Spacecraft: Join Station Orbit", "Uzay Aracı: İstasyon Yörüngesine Gir");
+        lang.add("key.spacebreaker.ship_free_look", "Spacecraft: Look Around (hold)", "Uzay Aracı: Etrafa Bak (basılı tut)");
         lang.add("message.spacebreaker.ship.assist_on", "Flight assist on", "Uçuş desteği açık");
         lang.add("message.spacebreaker.ship.assist_off", "Flight assist off", "Uçuş desteği kapalı");
         lang.add("message.spacebreaker.ship.warp", "Time ×%s", "Zaman ×%s");

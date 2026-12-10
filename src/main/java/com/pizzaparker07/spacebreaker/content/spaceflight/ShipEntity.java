@@ -548,8 +548,30 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
 
     /** Turns the hull a step towards the pilot's view (the same on the server and on the pilot's own client). */
     private void followView(Player p) {
+        if (freeLook()) {
+            return;   // the pilot looks around; the hull holds its heading
+        }
         setYRot(getYRot() + Mth.wrapDegrees(p.getYRot() - getYRot()) * HULL_FOLLOW);
         setXRot(Mth.clamp(getXRot() + (p.getXRot() - getXRot()) * HULL_FOLLOW, -90F, 90F));
+    }
+
+    /** Set by this client while its pilot holds the free-look key (the hull is then left as it is). */
+    public static volatile boolean localFreeLook;
+    private int freeLookAt = Integer.MIN_VALUE / 2;
+
+    /** The pilot's client reports the free-look key held (sent every tick while it is). */
+    public void holdFreeLook() {
+        freeLookAt = tickCount;
+    }
+
+    /** While the pilot looks around freely the hull holds its heading and thrust goes along the hull, not the view. */
+    public boolean freeLook() {
+        return level().isClientSide ? pilotedHere() && localFreeLook : tickCount - freeLookAt <= 3;
+    }
+
+    /** Which way the nose points (unit, world frame). */
+    public Vec3 noseDirection() {
+        return Vec3.directionFromRotation(getXRot(), getYRot());
     }
 
     /** Flown by the player of this client: its turning is worked out here, not taken late from the server. */
@@ -793,6 +815,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
                 }
             }
             case SpaceflightNet.ControlPayload.EMERGENCY -> holdEmergency();
+            case SpaceflightNet.ControlPayload.FREE_LOOK -> holdFreeLook();
             case SpaceflightNet.ControlPayload.POCKET -> {
                 if (atPocketEdge() && level() instanceof ServerLevel here) {
                     leavePocket(here);
@@ -811,7 +834,7 @@ public class ShipEntity extends Entity implements PressurizedVehicle, TetherAnch
         if (p == null) {
             return Vec3.ZERO;
         }
-        Vec3 look = p.getLookAngle();
+        Vec3 look = freeLook() ? noseDirection() : p.getLookAngle();
         Vec3 left = new Vec3(look.z, 0, -look.x);
         left = left.lengthSqr() < 1e-6 ? Vec3.ZERO : left.normalize();
         Vec3 v = look.scale(Mth.clamp(p.zza, -1F, 1F)).add(left.scale(Mth.clamp(p.xxa, -1F, 1F)));

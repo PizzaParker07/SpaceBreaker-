@@ -518,6 +518,27 @@ public final class SpaceflightGameTests {
         });
     }
 
+    /** While the pilot holds free look the hull keeps its heading; once the reports stop it follows the view again. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void freeLookHoldsTheHull(GameTestHelper helper) {
+        ShipEntity ship = place(helper, new Vec3(4, 2, 4));
+        ship.setNoGravity(true);
+        var pilot = helper.makeMockServerPlayerInLevel();
+        pilot.startRiding(ship, true);
+        ship.setYRot(0);
+        pilot.setYRot(90);
+        ship.holdFreeLook();
+        ship.tick();
+        helper.assertTrue(Math.abs(ship.getYRot()) < 1e-6, "the hull turned during free look: " + ship.getYRot());
+        helper.assertTrue(ship.noseDirection().distanceTo(new Vec3(0, 0, 1)) < 1e-6, "nose " + ship.noseDirection());
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(ship.getYRot() > 45, "the hull did not follow the view again: " + ship.getYRot());
+            pilot.stopRiding();
+            ship.discard();
+            helper.succeed();
+        });
+    }
+
     /** The fuel gauge reads the tanks' share left, 0 to 1. */
     @GameTest(template = "empty")
     public static void fuelGaugeReadsTheTanks(GameTestHelper helper) {

@@ -36,6 +36,8 @@ public final class SpaceflightClient {
     public static final KeyMapping WARP_UP = key("ship_warp_up", GLFW.GLFW_KEY_PERIOD);
     public static final KeyMapping WARP_DOWN = key("ship_warp_down", GLFW.GLFW_KEY_COMMA);
     public static final KeyMapping POCKET = key("ship_pocket", GLFW.GLFW_KEY_O);
+    /** Held: the pilot looks around the cockpit and the hull holds its heading; let go, the view returns to the nose. */
+    public static final KeyMapping FREE_LOOK = key("ship_free_look", GLFW.GLFW_KEY_LEFT_ALT);
     /** Prediction horizon and sampling for the cockpit's orbit readout, s. */
     static final double HORIZON = 10 * 86_400, STEP = 120;
 
@@ -59,6 +61,7 @@ public final class SpaceflightClient {
         event.register(WARP_UP);
         event.register(WARP_DOWN);
         event.register(POCKET);
+        event.register(FREE_LOOK);
     }
 
     @SubscribeEvent
@@ -144,6 +147,7 @@ public final class SpaceflightClient {
     private static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.player.getVehicle() instanceof ShipEntity ship)) {
+            ShipEntity.localFreeLook = false;
             if (readout != null) {
                 readout = null;
                 CockpitHud.setSource(null);
@@ -154,6 +158,15 @@ public final class SpaceflightClient {
         send(ship, WARP_UP, SpaceflightNet.ControlPayload.WARP_UP);
         send(ship, WARP_DOWN, SpaceflightNet.ControlPayload.WARP_DOWN);
         send(ship, POCKET, SpaceflightNet.ControlPayload.POCKET);
+        // free look: the hull holds its heading while the key is held; let go, the view swings back to the nose
+        boolean looking = FREE_LOOK.isDown();
+        if (looking) {
+            PacketDistributor.sendToServer(new SpaceflightNet.ControlPayload(ship.getId(), SpaceflightNet.ControlPayload.FREE_LOOK));
+        } else if (ShipEntity.localFreeLook) {
+            mc.player.setYRot(ship.getYRot());
+            mc.player.setXRot(ship.getXRot());
+        }
+        ShipEntity.localFreeLook = looking;
         // sneak held: say so every tick (vanilla's own sneak flag flickers on the server while riding)
         SpaceflightNet.StatePayload st = last;
         if (mc.options.keyShift.isDown() && st != null && st.mode() == ShipEntity.SCENE) {
